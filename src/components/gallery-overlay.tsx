@@ -32,6 +32,7 @@ import type { Rect } from '#/lib/gallery-flight-geometry'
 import { decodedImage, decodedNow } from '#/lib/gallery-images'
 import { masonryColumns, tileCells } from '#/lib/gallery-masonry'
 import type { PhotoZoomTuning } from '#/lib/gallery-photo-zoom'
+import { galleryTuning } from '#/lib/gallery-settings'
 import type { LiveGlassSource } from '#/lib/live-glass-source'
 import { fullScaleRect, recedeClass } from '#/lib/page-recede'
 import { SEE_MORE_CELL_RADIUS, seeMoreCellRect, seeMoreRestZoom } from '#/lib/see-more-grid'
@@ -83,13 +84,19 @@ function cellPose(cell: HTMLElement): FlightPose {
 }
 
 /**
- * Photos of `aspects` in the tile's cells, a grid `columns` square, its box at `rect`, magnified
- * as the tile shows them now: a 4x4 grid whole when zoomed out, else at its 2x crop, where the
- * flight's clip (tileClip) hides the outer cells behind the tile's edge; a 2x2 grid always whole.
- * Each has turned into the tile's own photo, so the flight's last frame is the tile's.
+ * How far the tile, its box `rect` wide, magnifies its grid, `columns` square, as it shows it
+ * now: a 4x4 grid whole when zoomed out, else at its 2x crop, where the flight's clip (tileClip)
+ * hides the outer cells behind the tile's edge; a 2x2 grid always whole.
  */
-function tilePoses(aspects: readonly number[], rect: Rect, zoomedOut: boolean, columns: number) {
-  const zoom = columns === 4 && !zoomedOut ? seeMoreRestZoom(rect.width) : 1
+const tileZoom = (rect: Rect, zoomedOut: boolean, columns: number) =>
+  columns === 4 && !zoomedOut ? seeMoreRestZoom(rect.width) : 1
+
+/**
+ * Photos of `aspects` in the tile's cells, a grid `columns` square, its box at `rect`, magnified
+ * `zoom` times about its middle. Each has turned into the tile's own photo, so the flight's last
+ * frame is the tile's.
+ */
+function tilePoses(aspects: readonly number[], rect: Rect, zoom: number, columns: number) {
   return aspects.map((aspect, index): FlightPose => ({
     corners: quadOf(seeMoreCellRect(rect, index, zoom, columns)),
     texels: quadOf(coverCrop(aspect, 1)),
@@ -135,6 +142,16 @@ function closingCells(
     if (!own) throw new Error(`The See more overlay has no cell ${index}`)
     return { cell: own, image: hero }
   })
+}
+
+/**
+ * How far the tile's grid has shrunk under a press (SeeMoreTile), where the open takes off from:
+ * the press has just lifted as the click opens it, so it is on its way back.
+ */
+function pressScale(tile: HTMLElement) {
+  const pressed = tile.querySelector('[data-see-more-press]')
+  const scale = pressed ? Number.parseFloat(getComputedStyle(pressed).scale) : Number.NaN
+  return scale > 0 ? scale : 1
 }
 
 /** The tile's box, at `rect`, and its corner radius, which the flying cells are clipped to. */
@@ -241,7 +258,7 @@ export function useSeeMoreOverlay({
     const from = tilePoses(
       photos.map((photo) => photo.width / photo.height),
       tileRect,
-      zoomedOutRef.current,
+      tileZoom(tileRect, zoomedOutRef.current, columns) * pressScale(tile),
       columns,
     )
     let cells: HTMLElement[] = []
@@ -307,10 +324,20 @@ export function useSeeMoreOverlay({
     const from = flown.map(({ cell }) => cellPose(cell))
     // Where the tile will be once the page behind the overlay has grown back.
     const tileRect = fullScaleRect(tile)
-    const to = tilePoses(sources.map(imageAspect), tileRect, zoomedOutRef.current, columns)
+    const aspects = sources.map(imageAspect)
+    // The flight lands in the whole grid a little small, and springs on from there into the
+    // tile as it shows it, in one motion (Flight.flyCells' `settle`).
+    const { landing: settle } = galleryTuning
+    const to = tilePoses(aspects, tileRect, settle.scale, columns)
+    const rest = tilePoses(
+      aspects,
+      tileRect,
+      tileZoom(tileRect, zoomedOutRef.current, columns),
+      columns,
+    )
     // Measured first: the flown cells leave the overlay as it fades.
     for (const { cell } of flown) cell.setAttribute('data-lifted', '')
-    const landing = flight.flyCells({
+    const landed = flight.flyCells({
       photos: sources,
       into: heroes,
       from,
@@ -318,6 +345,7 @@ export function useSeeMoreOverlay({
       lags: cellLags(from, to, 'close'),
       direction: 'close',
       clip: tileClip(tile, tileRect),
+      settle: { to: rest, motion: settle.motion, start: settle.start },
     })
     setShown({ ...shown, phase: 'closing', lifted: true })
     stage.show()
@@ -328,7 +356,7 @@ export function useSeeMoreOverlay({
       // Landed photos fade into the lit tile; ones cut short by a failure just go.
       stage.hide(landed)
     }
-    landing.then(close, () => close(false))
+    landed.then(close, () => close(false))
   }
 
   return {

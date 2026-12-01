@@ -1,9 +1,11 @@
 import { Dialog } from '@base-ui/react/dialog'
 import { useRef } from 'react'
-import type { RefObject } from 'react'
+import type { CSSProperties, RefObject } from 'react'
 
 import { useGalleryRenderer } from '#/components/use-gallery-renderer'
+import { cssSpring, cssTransition } from '#/lib/flight-springs'
 import type { GalleryPhoto } from '#/lib/gallery'
+import { galleryTuning } from '#/lib/gallery-settings'
 import type { GalleryWarp, WarpTuning } from '#/lib/gallery-warp'
 import { coarsePointerQuery } from '#/lib/media-query'
 import { tw } from '#/lib/tw'
@@ -22,6 +24,13 @@ const seeMoreCellSizes = '(min-width: 592px) 132px, calc((100vw - 64px) / 4)'
 
 // The thumbnails' long side, from tools/gallery/import.sh.
 const thumbLongSide = 240
+
+// Pressed, the grid shrinks as small as the overlay's close lands it (galleryTuning.landing), on
+// a spring, and the open takes off from there (useSeeMoreOverlay reads its scale).
+const pressStyle: CSSProperties & { '--press-scale': number } = {
+  '--press-scale': galleryTuning.landing.scale,
+  transition: cssTransition('scale', cssSpring(galleryTuning.landing.press)),
+}
 
 /**
  * A 4x4 grid of thumbnails shown at 2x, so its middle 2x2 fills the tile. Hover or focus zooms
@@ -125,34 +134,40 @@ export function SeeMoreTile({
       {/* Empty while its photos are out in the overlay (data-lifted). */}
       <span
         ref={tileRef}
-        className="relative block aspect-square w-full overflow-hidden rounded-xl data-lifted:invisible"
+        className="relative block aspect-square w-full rounded-xl data-lifted:invisible"
       >
         <span
-          className={cn(
-            'absolute grid content-start gap-0.5',
-            warps
-              ? cn('-inset-px scale-200 grid-cols-4', ready ? 'invisible' : seeMoreZoomClass)
-              : 'inset-0 grid-cols-2',
-          )}
+          data-see-more-press
+          style={pressStyle}
+          className="absolute inset-0 overflow-hidden rounded-xl group-active:scale-(--press-scale) motion-reduce:transition-none"
         >
-          {photos.map((photo) => (
-            <img
-              key={photo.id}
-              src={photo.thumb}
-              srcSet={`${photo.thumb} ${thumbLongSide}w, ${photo.small} 640w`}
-              sizes={seeMoreCellSizes}
-              alt=""
-              loading="lazy"
-              decoding="async"
-              className="aspect-square w-full rounded-md bg-neutral-200 object-cover dark:bg-neutral-800"
-            />
-          ))}
+          <span
+            className={cn(
+              'absolute grid content-start gap-0.5',
+              warps
+                ? cn('-inset-px scale-200 grid-cols-4', ready ? 'invisible' : seeMoreZoomClass)
+                : 'inset-0 grid-cols-2',
+            )}
+          >
+            {photos.map((photo) => (
+              <img
+                key={photo.id}
+                src={photo.thumb}
+                srcSet={`${photo.thumb} ${thumbLongSide}w, ${photo.small} 640w`}
+                sizes={seeMoreCellSizes}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                className="aspect-square w-full rounded-md bg-neutral-200 object-cover dark:bg-neutral-800"
+              />
+            ))}
+          </span>
+          <canvas
+            ref={canvasRef}
+            aria-hidden
+            className={cn('absolute inset-0 size-full', !ready && 'invisible')}
+          />
         </span>
-        <canvas
-          ref={canvasRef}
-          aria-hidden
-          className={cn('absolute inset-0 size-full', !ready && 'invisible')}
-        />
       </span>
       <span className="pointer-events-none absolute inset-x-0 top-full mt-2 translate-y-1 text-center text-sm text-neutral-600 opacity-0 transition-[opacity,translate] duration-300 ease-out group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100 motion-reduce:transition-none dark:text-neutral-400 pointer-coarse:translate-y-0 pointer-coarse:opacity-100">
         See more
