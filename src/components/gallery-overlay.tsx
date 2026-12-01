@@ -373,6 +373,7 @@ export function useSeeMoreOverlay({
       direction: 'close',
       clip: tileClip(tile, tileRect),
       settle: { to: rest, motion: settle.motion, start: settle.start },
+      motion: { config: settle.flight, spread: settle.spread },
     })
     setShown({ ...shown, phase: 'closing', lifted: true })
     stage.show()

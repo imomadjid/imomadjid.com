@@ -12,7 +12,7 @@ import {
   stepDelayed,
 } from '#/lib/flight-mesh'
 import type { DelayedLeg } from '#/lib/flight-mesh'
-import { springOf, springResponse, springStep } from '#/lib/flight-springs'
+import { springOf, springStep } from '#/lib/flight-springs'
 import type { Spring, SpringState } from '#/lib/flight-springs'
 import { imageAspect } from '#/lib/gallery-flight-geometry'
 import type { Quad, Rect } from '#/lib/gallery-flight-geometry'
@@ -106,7 +106,8 @@ export type Flight = {
    * to 1, shown as object-fit: cover shows it in the cell's shape at the time.
    *
    * With `settle`, the cells go on from `to` to `settle.to` on `settle.motion`'s spring, let go
-   * `settle.start` of the flight's response in, laid over the flight rather than after it, so
+   * `settle.start` times the slowest point's way in (its delay and its spring's response), so
+   * every cell has made `to` first, laid over the flight rather than after it, so
    * the two make one motion: the See more close lands in the whole grid a little small and
    * springs on into the tile's 2x crop. It must zoom the grid `to` lays out about `clip`'s
    * middle. Then each cell is clipped where its place in `to` shows, zoomed as far as the settle
@@ -122,6 +123,8 @@ export type Flight = {
     direction: Direction
     clip: { rect: Rect; radius: number }
     settle?: { to: readonly FlightPose[]; motion: TransitionConfig; start: number }
+    /** The flight's spring and its spread, in place of the tuning's open or close and spread. */
+    motion?: { config: TransitionConfig; spread: number }
   }) => Promise<boolean>
   /**
    * Swaps the photo being flown, `from`, for a sharper copy of it, `to`, mid-flight or landed, so
@@ -405,12 +408,14 @@ export async function startGalleryFlight(
         lags,
         direction,
         settle,
+        motion: own,
       }: {
         from: readonly FlightPose[]
         to: readonly FlightPose[]
         lags: readonly (readonly number[])[]
         direction: Direction
         settle?: { to: readonly FlightPose[]; motion: TransitionConfig; start: number }
+        motion?: { config: TransitionConfig; spread: number }
       },
     ) {
       // A flight still in the air with the same photos turns around where it is, at its speed,
@@ -439,13 +444,16 @@ export async function startGalleryFlight(
         const values = valuesOf(from)
         motion = { kind, photos, state: { values, velocities: values.map(() => 0) } }
       }
-      const config = direction === 'open' ? tuning.open : tuning.close
+      const config = own?.config ?? (direction === 'open' ? tuning.open : tuning.close)
+      const legTuning = own ? { ...tuning, spread: own.spread } : tuning
       const targets = valuesOf(to)
       const settleTo = settle && valuesOf(settle.to)
       const offsets = settleTo?.map((value, index) => value - targets[index])
       const longest = Math.max(0, ...(offsets ?? []).map(Math.abs))
       const { springs, delays, ramps, tolerances } =
-        kind === 'photo' ? meshMotion(config, lags[0], tuning) : cellsMotion(config, lags, tuning)
+        kind === 'photo'
+          ? meshMotion(config, lags[0], legTuning)
+          : cellsMotion(config, lags, legTuning)
       // From rest, a point waiting to set off waits where it is.
       const held = before ?? [...(motion?.state.values ?? targets)]
       return new Promise<boolean>((land) => {
@@ -464,7 +472,15 @@ export async function startGalleryFlight(
               ? {
                   offsets,
                   spring: springOf(settle.motion),
-                  at: settle.start * springResponse(config),
+                  // Counted from the slowest point's way, its delay and response, so every photo
+                  // has made the grid the settle starts from.
+                  at:
+                    settle.start *
+                    Math.max(
+                      ...springs.map(
+                        (spring, index) => delays[index] + (2 * Math.PI) / spring.omega,
+                      ),
+                    ),
                   tolerance: 0.1 / longest,
                 }
               : undefined,
@@ -497,7 +513,7 @@ export async function startGalleryFlight(
         loadPhoto(photo)
         return start('photo', [photo], { from: [from], to: [to], lags: [lags], direction })
       },
-      flyCells({ photos, into = photos, from, to, lags, direction, clip, settle }) {
+      flyCells({ photos, into = photos, from, to, lags, direction, clip, settle, motion: own }) {
         life.assertLive()
         if (photos.length > MAX_CELLS) throw new Error(`A flight draws at most ${MAX_CELLS} cells`)
         if (!cellPhotos) {
@@ -540,7 +556,7 @@ export async function startGalleryFlight(
             ratio: width(settle.to[0]) / width(to[0]),
           },
         }
-        return start('cells', photos, { from, to, lags, direction, settle })
+        return start('cells', photos, { from, to, lags, direction, settle, motion: own })
       },
       sharpen(from, to) {
         if (life.disposed() || motion?.kind !== 'photo' || motion.photos[0] !== from) return
