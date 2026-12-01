@@ -163,6 +163,24 @@ function settleStep(settle: Settle, elapsed: number) {
 const settled = (values: readonly number[], settle: Settle | undefined, step: number) =>
   settle ? values.map((value, index) => value + settle.offsets[index] * step) : [...values]
 
+// How much faster than its own way a cell's clip makes room for how far its place reaches past
+// the box: all of it by the time the cell has gone half as far.
+const OVERHANG_LEAD = 2
+
+/** How far past `clip`'s rounded box a pose's farthest corner reaches, or 0 if inside. */
+function overhang({ corners }: FlightPose, clip: { rect: Rect; radius: number }) {
+  const { x, y, width, height } = clip.rect
+  const half = [width / 2, height / 2]
+  const radius = Math.min(clip.radius, half[0], half[1])
+  const outside = corners.map(([px, py]) => {
+    // The rounded box's signed distance, as rings.wgsl's roundedBox.
+    const qx = Math.abs(px - x - half[0]) - half[0] + radius
+    const qy = Math.abs(py - y - half[1]) - half[1] + radius
+    return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - radius
+  })
+  return Math.max(0, ...outside)
+}
+
 // A cell's values: its mesh's (meshValues), then how far it has turned into the photo it becomes.
 const CELL_VALUES = meshLength(CELL_GRID) + 1
 const CELL_POINTS = CELL_GRID * CELL_GRID
@@ -256,6 +274,8 @@ export async function startGalleryFlight(
         places: number[][]
       }
       places: readonly number[]
+      /** How far each cell's place reaches past the box at most, in CSS pixels (overhang). */
+      overhangs: readonly number[]
       /**
        * With a settle, the zoom it carries the grid the cells land in through: the point it is
        * about, and how far it has magnified that grid once settled.
@@ -291,7 +311,7 @@ export async function startGalleryFlight(
      */
     function renderCells(values: readonly number[], flown: readonly number[], zoomed: number) {
       if (!cells) return
-      const { places, zoom } = cells
+      const { places, overhangs, zoom } = cells
       const count = values.length / CELL_VALUES
       const cell = (index: number) => values.slice(index * CELL_VALUES, (index + 1) * CELL_VALUES)
       // The uniform arrays are fixed-size; cells past `count` are never drawn.
@@ -306,8 +326,11 @@ export async function startGalleryFlight(
         const at = (list: readonly number[]) =>
           list.slice(index * CELL_VALUES, (index + 1) * CELL_VALUES)
         // As wide as the cell's farthest point still is from its place, so a cell whose place is
-        // inside the box is never cut, while it flies, by what's left of its way.
-        const margin = farthestPoint(at(flown), at(places), CELL_GRID, CELL_VALUES)
+        // inside the box is never cut, while it flies, by what's left of its way. One whose place
+        // reaches past the box (a 2x crop's outer cells) slides out from under its edge, the box
+        // making room for that reach too, all of it by the time the cell has gone half as far.
+        const way = farthestPoint(at(flown), at(places), CELL_GRID, CELL_VALUES)
+        const margin = way + Math.min(overhangs[index], OVERHANG_LEAD * way)
         return [own[CELL_VALUES - 2], own[CELL_VALUES - 1], margin, 0]
       })
       cellsFlight.set({
@@ -510,6 +533,7 @@ export async function startGalleryFlight(
             ),
           },
           places: homes.flatMap(cellValues),
+          overhangs: homes.map((pose) => overhang(pose, clip)),
           // A settle zooms the grid the cells land in about the box's middle.
           zoom: settle && {
             middle: [clip.rect.x + clip.rect.width / 2, clip.rect.y + clip.rect.height / 2],
