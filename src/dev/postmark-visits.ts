@@ -1,6 +1,8 @@
+import { generator, hash } from '#/lib/seeded-random'
+
 import { dealPostmark } from './postmark-deal'
 import type { Deal } from './postmark-deal'
-import { generator, hash, visitorPrint } from './postmark-kit'
+import { visitorPrint } from './postmark-kit'
 import type { PostmarkPlace, Print } from './postmark-kit'
 
 // The postmark footer is a pile of visitors' postmarks at the foot of the page. Each visitor's stamp is saved

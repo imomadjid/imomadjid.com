@@ -65,9 +65,9 @@ export const galleryTuning = {
     /** How large the grid the photos land in is, against the tile: 0.88 is 88%. */
     scale: 0.88,
     /**
-     * The photos' flight into that grid: tuned in DialKit (stiffness 791, damping 85, mass 3),
-     * which is a 0.39 s response with a bounce of 0.13, so the photos ease into the small 4x4
-     * and settle with the faintest give (0.4% past it).
+     * The photos' flight into that grid, tuned in DialKit: a 0.39 s response with a bounce of
+     * 0.13, so the photos ease into the small 4x4 and settle with the faintest give (0.4% past
+     * it).
      */
     flight: spring(0.39, 0.13),
     /**
@@ -81,8 +81,9 @@ export const galleryTuning = {
      */
     motion: spring(0.7, 0.3),
     /**
-     * When the spring on sets off: once the slowest photo has made this share of its way into
-     * the small grid (counting its delay), so the whole 4x4 shows before it springs on. It starts from rest, so the turn is one motion.
+     * When the spring on sets off: once every photo has made this share of its way into the
+     * small grid, so the whole 4x4 shows before it springs on. It starts from rest, so the turn is
+     * one motion.
      */
     start: 0.99,
     /** The See more tile's grid shrinking to `scale` while pressed, and back. */

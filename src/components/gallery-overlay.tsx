@@ -357,8 +357,7 @@ export function useSeeMoreOverlay({
     if (hovered && !zoomedOutRef.current) zoomTileRef.current?.(true)
     // The flight lands in the whole grid a little small, and springs on from there into the
     // tile as it shows it, in one motion (Flight.flyCells' `settle`).
-    const settle = landing
-    const to = tilePoses(aspects, tileRect, settle.scale, columns)
+    const to = tilePoses(aspects, tileRect, landing.scale, columns)
     const rest = tilePoses(
       aspects,
       tileRect,
@@ -375,8 +374,8 @@ export function useSeeMoreOverlay({
       lags: cellLags(from, to, 'close'),
       direction: 'close',
       clip: tileClip(tile, tileRect),
-      settle: { to: rest, motion: settle.motion, start: settle.start },
-      motion: { config: settle.flight, spread: settle.spread },
+      settle: { to: rest, motion: landing.motion, start: landing.start },
+      tuning: { close: landing.flight, spread: landing.spread },
     })
     setShown({ ...shown, phase: 'closing', lifted: true })
     stage.show()

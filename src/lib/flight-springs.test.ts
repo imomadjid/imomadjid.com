@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 
-import { cssSpring, springOf, springReaches, springStep, stepSprings } from './flight-springs'
+import { cssSpring, springOf, springStep, stepSprings } from './flight-springs'
 
 const run = (response: number, seconds: number) => {
   const state = { values: [0], velocities: [0] }
@@ -70,15 +70,4 @@ void test('springStep follows the spring equation from rest, with or without bou
   const bouncy = { omega: 12, zeta: 0.8 }
   const most = Math.max(...Array.from({ length: 100 }, (_, i) => springStep(bouncy, i / 50).value))
   assert.ok(most > 1)
-})
-
-void test('springReaches finds when a spring first makes a share of its way', () => {
-  for (const bounce of [0.3, 0, -1]) {
-    const spring = springOf({ type: 'spring', visualDuration: 0.3, bounce })
-    for (const share of [0.5, 0.9, 0.99]) {
-      const t = springReaches(spring, share)
-      assert.ok(Math.abs(springStep(spring, t).value - share) < 1e-6)
-      assert.ok(springStep(spring, t * 0.98).value < share)
-    }
-  }
 })

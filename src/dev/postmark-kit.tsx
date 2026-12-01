@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 
+import { generator, hash } from '#/lib/seeded-random'
+
 import metrics from './postmark-metrics.json'
 import { pictorials, pictorialStroke } from './postmark-pictorials'
 
@@ -98,27 +100,6 @@ export function inkOf(name: InkName) {
 }
 
 const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
-
-export function hash(text: string) {
-  let value = 2166136261
-  for (let index = 0; index < text.length; index += 1) {
-    value ^= text.charCodeAt(index)
-    value = Math.imul(value, 16777619)
-  }
-  return value >>> 0
-}
-
-// mulberry32: a small seeded generator, so designs survive reloads and server rendering.
-export function generator(seed: number) {
-  let state = seed >>> 0
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0
-    let t = state
-    t = Math.imul(t ^ (t >>> 15), t | 1)
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
 
 export function pick<T>(next: () => number, list: readonly T[]): T {
   const item = list[Math.floor(next() * list.length)] ?? list[0]
