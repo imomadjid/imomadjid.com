@@ -64,10 +64,17 @@ export const galleryTuning = {
   landing: {
     /** How large the grid the photos land in is, against the tile: 0.88 is 88%. */
     scale: 0.88,
-    /** The spring on into the tile. A little bounce, so it springs rather than eases. */
-    motion: spring(0.5, 0.2),
-    /** How far into the close's response the spring on sets off, under way before they land. */
-    start: 0.75,
+    /**
+     * The spring on into the tile: relaxed, so the whole grid shows a moment before it eases on,
+     * with a little bounce, so it springs rather than eases.
+     */
+    motion: spring(0.65, 0.15),
+    /**
+     * How far into the close's response the spring on sets off: as the photos land in the small
+     * grid (a spring without bounce is within 1% of its target 1.06 responses in), so it reads
+     * as a 4x4 before it springs on. It starts from rest, so the turn is one motion.
+     */
+    start: 1.2,
     /** The See more tile's grid shrinking to `scale` while pressed, and back. */
     press: spring(0.3, 0.15),
   },
