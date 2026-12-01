@@ -3,13 +3,18 @@ import type { Spring, SpringState } from '#/lib/flight-springs'
 import type { Quad } from '#/lib/gallery-flight-geometry'
 import type { TransitionConfig } from '#/lib/transition'
 
-// A single photo's flight as a mesh: a grid of points spread over the photo, each moving on its
-// own spring and setting off on its own beat, so the photo bends on the way instead of staying a
-// four-cornered quad. src/shaders/gallery-flight.wgsl draws it.
+// A flying photo as a mesh: a grid of points spread over the photo, each moving on its own spring
+// and setting off on its own beat, so the photo bends on the way instead of staying a
+// four-cornered quad. src/shaders/gallery-flight.wgsl draws a single photo's,
+// src/shaders/gallery-cells-flight.wgsl the See more cells'.
 
-/** Points along each side of the mesh; the shader's GRID matches it. */
+/** Points along each side of a single photo's mesh; gallery-flight.wgsl's GRID matches it. */
 export const FLIGHT_GRID = 17
-const POINTS = FLIGHT_GRID * FLIGHT_GRID
+/**
+ * Points along each side of a See more cell's mesh, a few hundred pixels at most;
+ * gallery-cells-flight.wgsl's GRID matches it.
+ */
+export const CELL_GRID = 9
 // Each point's values: its x and y on screen and its texture coordinate's u and v.
 const POINT_VALUES = 4
 
@@ -24,17 +29,28 @@ function bilinear(corners: readonly number[], u: number, v: number) {
 }
 
 /** Each point's place on the photo, 0 to 1 across and down, row by row from the top left. */
-const plane = Array.from({ length: POINTS }, (_, index) => ({
-  u: (index % FLIGHT_GRID) / (FLIGHT_GRID - 1),
-  v: Math.floor(index / FLIGHT_GRID) / (FLIGHT_GRID - 1),
-}))
+const planes = new Map<number, readonly { u: number; v: number }[]>()
+function planeOf(grid: number) {
+  let plane = planes.get(grid)
+  if (!plane) {
+    plane = Array.from({ length: grid * grid }, (_, index) => ({
+      u: (index % grid) / (grid - 1),
+      v: Math.floor(index / grid) / (grid - 1),
+    }))
+    planes.set(grid, plane)
+  }
+  return plane
+}
+
+/** How many values a mesh of `grid` points a side has: its points', then its radius. */
+export const meshLength = (grid: number) => grid * grid * POINT_VALUES + 1
 
 /** A pose as the mesh's values: every point's position and texel, then the radius. */
-export function meshValues({ corners, texels, radius }: MeshPose): number[] {
+export function meshValues({ corners, texels, radius }: MeshPose, grid = FLIGHT_GRID): number[] {
   const along = (quad: Quad, axis: 0 | 1) => quad.map((point) => point[axis])
   const [x, y, s, t] = [along(corners, 0), along(corners, 1), along(texels, 0), along(texels, 1)]
   return [
-    ...plane.flatMap(({ u, v }) => [
+    ...planeOf(grid).flatMap(({ u, v }) => [
       bilinear(x, u, v),
       bilinear(y, u, v),
       bilinear(s, u, v),
@@ -45,11 +61,33 @@ export function meshValues({ corners, texels, radius }: MeshPose): number[] {
 }
 
 /** The mesh's points for the shader, one vec4 each (position, texel), and its radius. */
-export function meshPoints(values: readonly number[]) {
+export function meshPoints(values: readonly number[], grid = FLIGHT_GRID) {
   return {
-    points: plane.map((_, index) => values.slice(index * POINT_VALUES, (index + 1) * POINT_VALUES)),
-    radius: values[POINTS * POINT_VALUES],
+    points: planeOf(grid).map((_, index) =>
+      values.slice(index * POINT_VALUES, (index + 1) * POINT_VALUES),
+    ),
+    radius: values[grid * grid * POINT_VALUES],
   }
+}
+
+/**
+ * How far any point of the meshes in `values` (each `grid` points a side, `stride` values apart)
+ * still is from its place in `places`, laid out the same, at the farthest.
+ */
+export function farthestPoint(
+  values: readonly number[],
+  places: readonly number[],
+  grid: number,
+  stride: number,
+) {
+  let farthest = 0
+  for (let base = 0; base < values.length; base += stride)
+    for (let point = 0; point < grid * grid; point += 1) {
+      const x = base + point * POINT_VALUES
+      const off = Math.hypot(values[x] - places[x], values[x + 1] - places[x + 1])
+      farthest = Math.max(farthest, off)
+    }
+  return farthest
 }
 
 // A spring without bounce is within 1% of its target 1.06 responses in, where a move looks
@@ -65,32 +103,37 @@ const QUICKEST = 0.5
  * its lag times its share of the largest lag: the delay grows with the square of the lag, so the
  * points around the leading corner set off nearly with it and it keeps the spring's snap off the
  * mark. A delay varying across an edge is what bends it. A late point eases into its spring over
- * `ease` of the response times that share (see DelayedLeg's `ramps`), so the line between the
- * points under way and those still waiting curves rather than creases; the leader, with none,
- * pulls hardest at once as a spring does. And a late point's spring is quickened by its delay
+ * `ease` of the response times that share and the bend, up to 1 (see DelayedLeg's `ramps`), so
+ * the line between the points under way and those still waiting curves rather than creases; the
+ * leader, with none, pulls hardest at once as a spring does. And a late point's spring is quickened by its delay
  * (and half its ramp, the ramp's own lateness), so it lands when it would have without them:
  * the bend costs no time. No spring is quickened past QUICKEST, and a delay closes in on what
  * that can make up. The radius moves on the spring itself, at once.
+ *
+ * Meshes that fly together, as the See more cells do, are led across all of them: `across` holds
+ * every one's lags, whose middle and largest the shares and responses are taken from.
  */
 export function meshMotion(
   config: TransitionConfig,
   lags: readonly number[],
   { spread, bend, ease }: { spread: number; bend: number; ease: number },
+  { grid = FLIGHT_GRID, across = lags }: { grid?: number; across?: readonly number[] } = {},
 ) {
-  const middle = (Math.min(...lags) + Math.max(...lags)) / 2
+  const middle = (Math.min(...across) + Math.max(...across)) / 2
   const scales = lags.map((lag) => Math.max(0.1, 1 + 2 * spread * (lag - middle)))
-  const most = Math.max(...lags)
+  const most = Math.max(...across)
   const response = springResponse(config)
   const springs: Spring[] = []
   const delays: number[] = []
   const ramps: number[] = []
   const tolerances: number[] = []
-  for (const { u, v } of plane) {
+  for (const { u, v } of planeOf(grid)) {
     const scale = bilinear(scales, u, v)
     const lag = bilinear(lags, u, v)
     const share = most > 0 ? lag / most : 0
-    // A mesh that doesn't bend has no line between moving and waiting points to smooth.
-    const ramp = bend > 0 ? ease * response * share : 0
+    // The line between moving and waiting points is as sharp as the delays are steep, so a mesh
+    // that bends less needs less smoothing, and one that doesn't bend needs none.
+    const ramp = ease * response * share * Math.min(1, bend)
     // As late as its quickest spring can make up, landing when its own spring would have,
     // closing in on that smoothly: a hard cut would crease the photo where it starts.
     const room = Math.max(0, (1 - QUICKEST) * scale * LANDS * response - ramp / 2)

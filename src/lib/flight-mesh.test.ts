@@ -2,6 +2,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 
 import {
+  CELL_GRID,
   FLIGHT_GRID,
   headings,
   meshMotion,
@@ -229,4 +230,71 @@ void test("the leading corner keeps the spring's snap off the mark", () => {
     stepDelayed(bent.state, bent.leg, 1 / 60)
   }
   assert.deepEqual(point(bent.state.values, c, r), point(alone.state.values, c, r))
+})
+
+/**
+ * The See more grid, 4 x 4 cells of a tile low on the left, flying out to four full-width columns
+ * as one sheet: its cells led across all of them, as the overlay leads them.
+ */
+function sheet(bend: number) {
+  const cell = (x: number, y: number, size: number, height = size): Rect => ({
+    x,
+    y,
+    width: size,
+    height,
+  })
+  const from: Rect[] = []
+  const to: Rect[] = []
+  for (let row = 0; row < 4; row += 1)
+    for (let column = 0; column < 4; column += 1) {
+      from.push(cell(120 + column * 66, 520 + row * 66, 62))
+      to.push(cell(24 + column * 352, 24 + row * 300, 340, 290))
+    }
+  const flat = cornerLags(
+    from.flatMap((rect) => quadOf(rect)),
+    to.flatMap((rect) => quadOf(rect)),
+    diagonal(screen),
+  )
+  const lags = from.map((_, index) => flat.slice(index * 4, index * 4 + 4))
+  const motions = lags.map((cellLags) =>
+    meshMotion(
+      open,
+      cellLags,
+      { spread: 0.5, bend, ease: 0.25 },
+      { grid: CELL_GRID, across: flat },
+    ),
+  )
+  const values = from.flatMap((rect) => meshValues(poseOf(rect), CELL_GRID))
+  const leg: DelayedLeg = {
+    targets: to.flatMap((rect) => meshValues(poseOf(rect), CELL_GRID)),
+    held: [...values],
+    springs: motions.flatMap((motion) => motion.springs),
+    delays: motions.flatMap((motion) => motion.delays),
+    ramps: motions.flatMap((motion) => motion.ramps),
+    tolerances: motions.flatMap((motion) => motion.tolerances),
+    elapsed: 0,
+  }
+  const state = { values, velocities: values.map(() => 0) }
+  const start = [...values]
+  const stride = CELL_GRID * CELL_GRID * 4 + 1
+  // How much of its way each cell's middle point has covered, on average.
+  const middle = ((CELL_GRID * CELL_GRID - 1) / 2) * 4
+  const covered = () =>
+    from.reduce((sum, _, index) => {
+      const at = index * stride + middle
+      const way = Math.hypot(leg.targets[at] - start[at], leg.targets[at + 1] - start[at + 1])
+      const gone = Math.hypot(state.values[at] - start[at], state.values[at + 1] - start[at + 1])
+      return sum + gone / way
+    }, 0) / from.length
+  for (let frame = 1; frame < 600; frame += 1) {
+    stepDelayed(state, leg, 1 / 240)
+    if (covered() >= 0.99) return frame / 240
+  }
+  return Number.POSITIVE_INFINITY
+}
+
+void test('the See more sheet bends at no cost in time either', () => {
+  const alone = sheet(0)
+  const bent = sheet(0.2)
+  assert.ok(Math.abs(bent - alone) < 0.06, `${bent} against ${alone}`)
 })

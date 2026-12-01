@@ -42,8 +42,14 @@ export const galleryTuning = {
      */
     bend: 1.2,
     /**
-     * How long the far side eases into its spring, in responses, tapering to nothing at the
-     * leading corner, so the line between the points under way and those still waiting curves
+     * `bend` for the See more grid flying into the overlay, as one sheet led from its far
+     * corner. The sheet spans the screen, so at the photo's bend its near side would hold back
+     * long enough to pinch it into blades. On the dev site, `?flight.cellsBend=`.
+     */
+    cellsBend: 0.2,
+    /**
+     * How long the far side eases into its spring, in responses at a bend of 1 or more (less at
+     * a slighter bend), tapering to nothing at the leading corner, so the line between the points under way and those still waiting curves
      * rather than creases. On the dev site, `?flight.ease=`.
      */
     ease: 0.25,
