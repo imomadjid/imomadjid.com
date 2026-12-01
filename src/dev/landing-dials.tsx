@@ -14,9 +14,9 @@ const { landing } = galleryTuning
 const { visualDuration = 0.4, bounce = 0 } = landing.flight.type === 'spring' ? landing.flight : {}
 const stiffness = ((2 * Math.PI) / visualDuration) ** 2
 
-// DialKit's spring editor stops at a bounce of 0 in its Time mode, and the flight is overdamped,
-// so it opens in Physics mode: the same spring as stiffness and damping at a mass of 1, which
-// springOf reads alike (damping ratio = damping / 2√stiffness).
+// The flight opens in DialKit's Physics mode: the same spring as stiffness and damping at a mass
+// of 1, which springOf reads exactly (damping ratio = damping / 2√stiffness). Its Time mode stops
+// at a bounce of 0, so an overdamped flight can only be tried there.
 const landingControls = {
   flight: {
     type: 'spring',
