@@ -12,21 +12,25 @@ type Landing = GalleryTuning['landing']
 
 const { landing } = galleryTuning
 const { visualDuration = 0.4, bounce = 0 } = landing.flight.type === 'spring' ? landing.flight : {}
+const stiffness = ((2 * Math.PI) / visualDuration) ** 2
 
-// DialKit's spring control stops at a bounce of 0, and the flight is overdamped, so its spring
-// is two sliders: its response and its damping ratio (1 less its bounce).
+// DialKit's spring editor stops at a bounce of 0 in its Time mode, and the flight is overdamped,
+// so it opens in Physics mode: the same spring as stiffness and damping at a mass of 1, which
+// springOf reads alike (damping ratio = damping / 2√stiffness).
 const landingControls = {
   flight: {
-    response: [visualDuration, 0.05, 1, 0.005],
-    damping: [1 - bounce, 0.5, 3, 0.05],
-    spread: [landing.spread, 0, 0.9, 0.01],
+    type: 'spring',
+    stiffness: Math.round(stiffness),
+    damping: Math.round(2 * (1 - bounce) * Math.sqrt(stiffness)),
+    mass: 1,
   },
+  /** How far the farthest photo trails the nearest, as a share of the flight's response. */
+  spread: [landing.spread, 0, 0.9, 0.01],
   /** How large the grid the photos land in is, against the tile. */
   scale: [landing.scale, 0.6, 1, 0.01],
   /** The share of its way the slowest photo has made when the spring on sets off. */
   springOnAt: [landing.start, 0.5, 0.999, 0.001],
   springOn: landing.motion,
-  press: landing.press,
 } satisfies DialConfig
 
 /** DialKit's spring control can switch to an easing; the landing's springs stay springs. */
@@ -39,17 +43,17 @@ const asSpring = (motion: TransitionConfig) =>
  * `galleryTuning.landing` and leaves DialKit out).
  */
 export function useLandingDials(): Landing {
-  const { flight, scale, springOnAt, springOn, press } = useDialKit(
+  const { flight, spread, scale, springOnAt, springOn } = useDialKit(
     'See more close',
     landingControls,
   )
   return {
-    flight: spring(flight.response, 1 - flight.damping),
-    spread: flight.spread,
+    flight: asSpring(flight),
+    spread,
     start: springOnAt,
     scale,
     motion: asSpring(springOn),
-    press: asSpring(press),
+    press: landing.press,
   }
 }
 
