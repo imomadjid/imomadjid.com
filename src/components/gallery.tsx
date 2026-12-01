@@ -117,73 +117,76 @@ function Gallery({
   }, [])
 
   return (
-    <Dialog.Root
-      open={overlay.open}
-      onOpenChange={overlay.onOpenChange}
-      onOpenChangeComplete={overlay.onOpenChangeComplete}
-      // The page scrolls the overlay on touch screens, so it mustn't lock.
-      modal={scrollsPage ? 'trap-focus' : true}
-    >
-      {/* Inside the See more dialog's root, so a photo opened from its grid nests in it: closing
-          the photo returns to the grid. */}
-      {lightbox.element}
+    <>
+      {/* Outside the See more dialog's tree, so the panel isn't part of the overlay. */}
       {import.meta.env.DEV_TOOLS && <LandingDialRoot />}
-      <div ref={sectionRef} className="flex flex-col gap-10">
-        <div className="flex items-center justify-between gap-6 sm:gap-8">
-          <img
-            src={cameraPhoto}
-            alt="FUJIFILM X-T30 III camera"
-            width={270}
-            height={175}
-            className="h-auto w-[17%] max-w-22.5 shrink-0"
-          />
-          <p className="grid gap-y-1.5 text-right text-xs font-semibold">
-            <span className="text-neutral-900 dark:text-neutral-100">
-              <Figures text="FUJIFILM X-T30 III" />
-            </span>
-            <span className="text-neutral-500">
-              <Figures text="FUJINON XC13-33mmF3.5-6.3 OIS" />
-            </span>
-          </p>
-        </div>
-        <ul data-gallery-set className="grid w-full grid-cols-3 gap-2">
-          {featured.map((photo) => (
-            <li key={photo.id}>
-              <FeaturedPhoto photo={photo} tuning={galleryTuning.photo} onOpen={openFeatured} />
-            </li>
-          ))}
-          <li>
-            <SeeMoreTile
-              photos={preview}
-              columns={columns}
-              total={photos.length}
-              tuning={galleryTuning.seeMore}
-              tileRef={tileRef}
-              zoomedOutRef={zoomedOutRef}
-              zoomTileRef={zoomTileRef}
-              landing={landing}
-              onIntent={overlay.prepare}
+      <Dialog.Root
+        open={overlay.open}
+        onOpenChange={overlay.onOpenChange}
+        onOpenChangeComplete={overlay.onOpenChangeComplete}
+        // The page scrolls the overlay on touch screens, so it mustn't lock.
+        modal={scrollsPage ? 'trap-focus' : true}
+      >
+        {/* Inside the See more dialog's root, so a photo opened from its grid nests in it: closing
+          the photo returns to the grid. */}
+        {lightbox.element}
+        <div ref={sectionRef} className="flex flex-col gap-10">
+          <div className="flex items-center justify-between gap-6 sm:gap-8">
+            <img
+              src={cameraPhoto}
+              alt="FUJIFILM X-T30 III camera"
+              width={270}
+              height={175}
+              className="h-auto w-[17%] max-w-22.5 shrink-0"
             />
-          </li>
-        </ul>
-      </div>
+            <p className="grid gap-y-1.5 text-right text-xs font-semibold">
+              <span className="text-neutral-900 dark:text-neutral-100">
+                <Figures text="FUJIFILM X-T30 III" />
+              </span>
+              <span className="text-neutral-500">
+                <Figures text="FUJINON XC13-33mmF3.5-6.3 OIS" />
+              </span>
+            </p>
+          </div>
+          <ul data-gallery-set className="grid w-full grid-cols-3 gap-2">
+            {featured.map((photo) => (
+              <li key={photo.id}>
+                <FeaturedPhoto photo={photo} tuning={galleryTuning.photo} onOpen={openFeatured} />
+              </li>
+            ))}
+            <li>
+              <SeeMoreTile
+                photos={preview}
+                columns={columns}
+                total={photos.length}
+                tuning={galleryTuning.seeMore}
+                tileRef={tileRef}
+                zoomedOutRef={zoomedOutRef}
+                zoomTileRef={zoomTileRef}
+                pressScale={landing.scale}
+                onIntent={overlay.prepare}
+              />
+            </li>
+          </ul>
+        </div>
 
-      <GalleryOverlay
-        photos={overlayPhotos}
-        columns={columns}
-        scrollsPage={scrollsPage}
-        photoTuning={galleryTuning.photo}
-        listRef={overlay.listRef}
-        flies={overlay.flies}
-        cellsLifted={overlay.cellsLifted}
-        flightAirborne={stage.airborne}
-        closing={overlay.closing}
-        onClose={overlay.close}
-        onOpenPhoto={openInOverlay}
-        finalFocus={overlay.finalFocus}
-      />
-      {stage.canvas}
-    </Dialog.Root>
+        <GalleryOverlay
+          photos={overlayPhotos}
+          columns={columns}
+          scrollsPage={scrollsPage}
+          photoTuning={galleryTuning.photo}
+          listRef={overlay.listRef}
+          flies={overlay.flies}
+          cellsLifted={overlay.cellsLifted}
+          flightAirborne={stage.airborne}
+          closing={overlay.closing}
+          onClose={overlay.close}
+          onOpenPhoto={openInOverlay}
+          finalFocus={overlay.finalFocus}
+        />
+        {stage.canvas}
+      </Dialog.Root>
+    </>
   )
 }
 

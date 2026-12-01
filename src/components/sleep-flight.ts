@@ -66,16 +66,11 @@ export function createFlight(
 ): SleepFlight {
   const between = (min: number, max: number) => randomBetween(min, max, random)
   return {
+    ...stream,
     start,
-    // Every Z leaves from the same point and floats as far over as long, so the one behind never
-    // gains on the one ahead as it slows near the top. Jitter there (±0.5 px at the head, ±2% of
-    // the time, ±1.5 px of the way) let a quick, far-floating Z close in on a slow, short one and
-    // reach it; varying only its heading and sway keeps every draw clear of the one ahead.
-    duration: stream.duration,
-    originX: stream.originX,
-    originY: stream.originY,
+    // Its start, timing and reach are the stream's own: a Z quicker or reaching farther than the
+    // one ahead can catch it as it slows near the top. Its look and heading vary.
     heading: stream.heading + between(-3, 3),
-    distance: stream.distance,
     size: between(0.94, 1.02),
     sway: between(2.5, 4.5) * (random() < 0.5 ? -1 : 1),
     swayCycles: between(0.75, 1.25),

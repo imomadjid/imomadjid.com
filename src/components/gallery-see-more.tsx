@@ -5,7 +5,7 @@ import type { CSSProperties, RefObject } from 'react'
 import { useGalleryRenderer } from '#/components/use-gallery-renderer'
 import { cssSpring, cssTransition } from '#/lib/flight-springs'
 import type { GalleryPhoto } from '#/lib/gallery'
-import type { GalleryTuning } from '#/lib/gallery-settings'
+import { galleryTuning } from '#/lib/gallery-settings'
 import type { GalleryWarp, WarpTuning } from '#/lib/gallery-warp'
 import { coarsePointerQuery } from '#/lib/media-query'
 import { tw } from '#/lib/tw'
@@ -25,16 +25,13 @@ const seeMoreCellSizes = '(min-width: 592px) 132px, calc((100vw - 64px) / 4)'
 // The thumbnails' long side, from tools/gallery/import.sh.
 const thumbLongSide = 240
 
-// Pressed, the grid shrinks as small as the overlay's close lands it (galleryTuning.landing), on
-// a spring, and the open takes off from there (useSeeMoreOverlay reads its scale).
-function pressStyle(
-  landing: GalleryTuning['landing'],
-): CSSProperties & { '--press-scale': number } {
-  return {
-    '--press-scale': landing.scale,
-    transition: cssTransition('scale', cssSpring(landing.press)),
-  }
-}
+// Pressed, the grid shrinks to `pressScale`, as small as the overlay's close lands it, on a
+// spring, and the open takes off from there (useSeeMoreOverlay reads its scale).
+const pressTransition = cssTransition('scale', cssSpring(galleryTuning.landing.press))
+const pressStyle = (scale: number): CSSProperties & { '--press-scale': number } => ({
+  '--press-scale': scale,
+  transition: pressTransition,
+})
 
 /**
  * A 4x4 grid of thumbnails shown at 2x, so its middle 2x2 fills the tile. Hover or focus zooms
@@ -63,7 +60,7 @@ export function SeeMoreTile({
   tileRef,
   zoomedOutRef,
   zoomTileRef,
-  landing,
+  pressScale,
   onIntent,
 }: {
   photos: readonly GalleryPhoto[]
@@ -80,8 +77,8 @@ export function SeeMoreTile({
    * under the pointer lands in the hovered tile's whole grid, which can't wait for the hover.
    */
   zoomTileRef: RefObject<((zoomedOut: boolean) => void) | null>
-  /** The overlay close's landing, whose size and spring the press shares. */
-  landing: GalleryTuning['landing']
+  /** How small the grid shrinks while pressed: the size the overlay's close lands it at. */
+  pressScale: number
   /** A hover or focus that may open the overlay. */
   onIntent: () => void
 }) {
@@ -160,7 +157,7 @@ export function SeeMoreTile({
       >
         <span
           data-see-more-press
-          style={pressStyle(landing)}
+          style={pressStyle(pressScale)}
           className="absolute inset-0 overflow-hidden rounded-xl group-active:scale-(--press-scale) motion-reduce:transition-none"
         >
           <span

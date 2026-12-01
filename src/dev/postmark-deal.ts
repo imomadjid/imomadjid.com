@@ -1,3 +1,5 @@
+import { generator, hash } from '#/lib/seeded-random'
+
 import { classic } from './postmark-classic'
 import { familyLayouts } from './postmark-families'
 import type { Drawn } from './postmark-families'
@@ -5,8 +7,6 @@ import {
   accepts,
   axisValues,
   families,
-  generator,
-  hash,
   pick,
   postmarkDesign,
   postmarkStyle,

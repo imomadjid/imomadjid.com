@@ -1,6 +1,7 @@
 import { DialRoot, useDialKit } from 'dialkit'
 import type { DialConfig, TransitionConfig } from 'dialkit'
 
+import { springOf } from '#/lib/flight-springs'
 import { galleryTuning } from '#/lib/gallery-settings'
 import type { GalleryTuning } from '#/lib/gallery-settings'
 import { useTheme } from '#/lib/theme'
@@ -11,17 +12,16 @@ import dialkitCss from 'dialkit/styles.css?url'
 type Landing = GalleryTuning['landing']
 
 const { landing } = galleryTuning
-const { visualDuration = 0.4, bounce = 0 } = landing.flight.type === 'spring' ? landing.flight : {}
-const stiffness = ((2 * Math.PI) / visualDuration) ** 2
+const { omega, zeta } = springOf(landing.flight)
 
 // The flight opens in DialKit's Physics mode: the same spring as stiffness and damping at a mass
-// of 1, which springOf reads exactly (damping ratio = damping / 2√stiffness). Its Time mode stops
-// at a bounce of 0, so an overdamped flight can only be tried there.
+// of 1, which springOf reads exactly. Its Time mode stops at a bounce of 0, so an overdamped
+// flight can be tried only there.
 const landingControls = {
   flight: {
     type: 'spring',
-    stiffness: Math.round(stiffness),
-    damping: Math.round(2 * (1 - bounce) * Math.sqrt(stiffness)),
+    stiffness: Math.round(omega ** 2),
+    damping: Math.round(2 * zeta * omega),
     mass: 1,
   },
   /** How far the farthest photo trails the nearest, as a share of the flight's response. */

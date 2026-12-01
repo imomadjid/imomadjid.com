@@ -1,26 +1,16 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 
-import { createFlight, createStream, emitEvery, flightPose, maxBank } from './sleep-flight'
-import type { Random, SleepFlight } from './sleep-flight'
+import { generator } from '#/lib/seeded-random'
 
-// Mulberry32: a small seeded generator, so a failing sleep reproduces from its seed.
-function seeded(seed: number): Random {
-  let state = seed >>> 0
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0
-    let t = state
-    t = Math.imul(t ^ (t >>> 15), t | 1)
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
+import { createFlight, createStream, emitEvery, flightPose, maxBank } from './sleep-flight'
+import type { SleepFlight } from './sleep-flight'
 
 // Sleeps of a minute's Z's each, let out as the particles let them out. `SLEEP_SEED` shifts the
 // seeds, to try other draws.
 const firstSeed = Number(process.env.SLEEP_SEED ?? 0)
 function sleep(seed: number): SleepFlight[] {
-  const random = seeded(seed)
+  const random = generator(seed)
   const stream = createStream(random)
   const flights: SleepFlight[] = []
   let start = 0

@@ -57,26 +57,6 @@ export function springStep({ omega, zeta }: Spring, t: number) {
   }
 }
 
-/**
- * How long `spring` takes from rest to first reach `share` of its way, in seconds: found by
- * walking its step response a hundredth of a response at a time, then halving in on it.
- */
-export function springReaches(spring: Spring, share: number) {
-  const stride = (2 * Math.PI) / spring.omega / 100
-  let before = 0
-  let after = stride
-  while (springStep(spring, after).value < share && after < 1e3 * stride) {
-    before = after
-    after += stride
-  }
-  for (let round = 0; round < 30; round++) {
-    const middle = (before + after) / 2
-    if (springStep(spring, middle).value < share) before = middle
-    else after = middle
-  }
-  return after
-}
-
 /** Values moving on springs, with their speeds in units a second. */
 export type SpringState = { values: number[]; velocities: number[] }
 

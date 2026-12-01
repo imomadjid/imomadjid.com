@@ -12,7 +12,7 @@ import {
   stepDelayed,
 } from '#/lib/flight-mesh'
 import type { DelayedLeg } from '#/lib/flight-mesh'
-import { springOf, springReaches, springStep } from '#/lib/flight-springs'
+import { springOf, springStep } from '#/lib/flight-springs'
 import type { Spring, SpringState } from '#/lib/flight-springs'
 import { imageAspect } from '#/lib/gallery-flight-geometry'
 import type { Quad, Rect } from '#/lib/gallery-flight-geometry'
@@ -106,10 +106,9 @@ export type Flight = {
    * to 1, shown as object-fit: cover shows it in the cell's shape at the time.
    *
    * With `settle`, the cells go on from `to` to `settle.to` on `settle.motion`'s spring, let go
-   * `settle.start` times the slowest point's way in (its delay and its spring's response), so
-   * every cell has made `to` first, laid over the flight rather than after it, so
-   * the two make one motion: the See more close lands in the whole grid a little small and
-   * springs on into the tile's 2x crop. It must zoom the grid `to` lays out about `clip`'s
+   * once every point has made `settle.start` of its way, so every cell has nearly made `to`. It is
+   * laid over the flight rather than after it, so the two make one motion: the See more close
+   * lands in the whole grid a little small and springs on into the tile's 2x crop. It must zoom the grid `to` lays out about `clip`'s
    * middle. Then each cell is clipped where its place in `to` shows, zoomed as far as the settle
    * has gone, rather than where it flies: nothing is cut on the way, and once home the box's own
    * edge cuts the grid, as the tile's cuts it.
@@ -123,8 +122,8 @@ export type Flight = {
     direction: Direction
     clip: { rect: Rect; radius: number }
     settle?: { to: readonly FlightPose[]; motion: TransitionConfig; start: number }
-    /** The flight's spring and its spread, in place of the tuning's open or close and spread. */
-    motion?: { config: TransitionConfig; spread: number }
+    /** Tuning laid over the flight's own for this leg only, such as its spring and spread. */
+    tuning?: Partial<FlightTuning>
   }) => Promise<boolean>
   /**
    * Swaps the photo being flown, `from`, for a sharper copy of it, `to`, mid-flight or landed, so
@@ -152,10 +151,25 @@ type Leg = DelayedLeg & {
 type Settle = {
   offsets: readonly number[]
   spring: Spring
+  /** When the settle sets off, once every value has made `share` of its way from `from`. */
   at: number
+  share: number
+  from: readonly number[]
   /** How near 1 the step must be to count as settled: a tenth of a pixel of the longest offset. */
   tolerance: number
 }
+
+/** Whether every value has made `share` of its way from `from` to `targets`. */
+const madeShare = (
+  values: readonly number[],
+  from: readonly number[],
+  targets: readonly number[],
+  share: number,
+) =>
+  targets.every(
+    (target, index) =>
+      Math.abs(target - values[index]) <= (1 - share) * Math.abs(target - from[index]),
+  )
 
 /** How far `settle` has stepped `elapsed` seconds into its leg, and how fast it moves. */
 function settleStep(settle: Settle, elapsed: number) {
@@ -376,6 +390,13 @@ export async function startGalleryFlight(
       }
       const flown = reducedMotion.matches || stepDelayed(motion.state, leg, dt)
       const { settle } = leg
+      // Measured as the springs go, so a point that sets off late, eases its target in or turns
+      // around mid-flight still makes its share before the settle lets go.
+      if (
+        settle?.at === Infinity &&
+        madeShare(motion.state.values, settle.from, leg.targets, settle.share)
+      )
+        settle.at = leg.elapsed
       const settling = settle && settleStep(settle, leg.elapsed)
       const landed =
         flown &&
@@ -408,14 +429,14 @@ export async function startGalleryFlight(
         lags,
         direction,
         settle,
-        motion: own,
+        tuning: override,
       }: {
         from: readonly FlightPose[]
         to: readonly FlightPose[]
         lags: readonly (readonly number[])[]
         direction: Direction
         settle?: { to: readonly FlightPose[]; motion: TransitionConfig; start: number }
-        motion?: { config: TransitionConfig; spread: number }
+        tuning?: Partial<FlightTuning>
       },
     ) {
       // A flight still in the air with the same photos turns around where it is, at its speed,
@@ -444,8 +465,8 @@ export async function startGalleryFlight(
         const values = valuesOf(from)
         motion = { kind, photos, state: { values, velocities: values.map(() => 0) } }
       }
-      const config = own?.config ?? (direction === 'open' ? tuning.open : tuning.close)
-      const legTuning = own ? { ...tuning, spread: own.spread } : tuning
+      const legTuning = { ...tuning, ...override }
+      const config = legTuning[direction]
       const targets = valuesOf(to)
       const settleTo = settle && valuesOf(settle.to)
       const offsets = settleTo?.map((value, index) => value - targets[index])
@@ -472,13 +493,10 @@ export async function startGalleryFlight(
               ? {
                   offsets,
                   spring: springOf(settle.motion),
-                  // Once the slowest point has made `start` of its way, so every photo has made
-                  // the grid the settle starts from.
-                  at: Math.max(
-                    ...springs.map(
-                      (spring, index) => delays[index] + springReaches(spring, settle.start),
-                    ),
-                  ),
+                  // Set in step(), once every point has made `start` of its way.
+                  at: Infinity,
+                  share: settle.start,
+                  from: [...(motion?.state.values ?? targets)],
                   tolerance: 0.1 / longest,
                 }
               : undefined,
@@ -511,7 +529,7 @@ export async function startGalleryFlight(
         loadPhoto(photo)
         return start('photo', [photo], { from: [from], to: [to], lags: [lags], direction })
       },
-      flyCells({ photos, into = photos, from, to, lags, direction, clip, settle, motion: own }) {
+      flyCells({ photos, into = photos, from, to, lags, direction, clip, settle, tuning }) {
         life.assertLive()
         if (photos.length > MAX_CELLS) throw new Error(`A flight draws at most ${MAX_CELLS} cells`)
         if (!cellPhotos) {
@@ -554,7 +572,7 @@ export async function startGalleryFlight(
             ratio: width(settle.to[0]) / width(to[0]),
           },
         }
-        return start('cells', photos, { from, to, lags, direction, settle, motion: own })
+        return start('cells', photos, { from, to, lags, direction, settle, tuning })
       },
       sharpen(from, to) {
         if (life.disposed() || motion?.kind !== 'photo' || motion.photos[0] !== from) return
