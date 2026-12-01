@@ -1,8 +1,11 @@
-import { draw, effect } from 'vgpu'
+import { draw } from 'vgpu'
 
 import {
+  CELL_GRID,
   FLIGHT_GRID,
+  farthestPoint,
   headings,
+  meshLength,
   meshMotion,
   meshPoints,
   meshValues,
@@ -10,9 +13,9 @@ import {
 } from '#/lib/flight-mesh'
 import type { DelayedLeg } from '#/lib/flight-mesh'
 import { springOf } from '#/lib/flight-springs'
-import type { Spring, SpringState } from '#/lib/flight-springs'
+import type { SpringState } from '#/lib/flight-springs'
 import { imageAspect } from '#/lib/gallery-flight-geometry'
-import type { Point, Quad, Rect } from '#/lib/gallery-flight-geometry'
+import type { Quad, Rect } from '#/lib/gallery-flight-geometry'
 import {
   acquireGalleryGpu,
   drawPass,
@@ -46,11 +49,16 @@ export type FlightTuning = {
    */
   spread: number
   /**
-   * How late a single photo's far corner sets off, in responses of its spring, for a corner that
-   * lags by the viewport's whole diagonal (cornerLags), and every point between in proportion, so
-   * its edges bend on the way. 0 keeps them nearly straight. The See more cells don't bend.
+   * How late a photo's far corner sets off, in responses of its spring, for a corner that lags
+   * by the viewport's whole diagonal (cornerLags), and every point between in proportion, so its
+   * edges bend on the way (meshMotion). 0 keeps them straight.
    */
   bend: number
+  /**
+   * `bend` for the See more cells, led across all of them so they bend as one sheet. That sheet
+   * spans the screen, so its far side would wait on its leader for far longer than a photo's.
+   */
+  cellsBend: number
   /** How long each of its points eases into its spring, in responses (meshMotion). */
   ease: number
   /** Seconds a photo landed back in its tile takes to fade into the lit tile beneath. */
@@ -88,10 +96,10 @@ export type Flight = {
     direction: Direction
   }) => Promise<boolean>
   /**
-   * Moves up to 16 photos at once, as `fly` moves one: photo i from `from[i]` to `to[i]` with
-   * `lags[i]`. Their texels are each photo's own coordinates, whole photo 0 to 1. They are clipped
+   * Moves up to 16 photos at once, as `fly` moves one, each a smaller mesh: photo i from `from[i]`
+   * to `to[i]` with `lags[i]`, led across all of them (meshMotion's `across`). Their texels are each photo's own coordinates, whole photo 0 to 1. They are clipped
    * to `clip` (a rounded box) grown by how far they still are from their poses at its end (`from`
-   * opening, `to` closing), at the farthest corner of any, with an edge as soft as half that: far
+   * opening, `to` closing), at the farthest point of any, with an edge as soft as half that: far
    * from the box they are free of it, and as they all near it, cells whose places lie outside it
    * slide under its rim, fading. A cell whose place is inside the box is never clipped.
    * Cell i crossfades into `into[i]`, if given and another photo, as its pose's blend goes from 0
@@ -124,102 +132,47 @@ type Leg = DelayedLeg & {
   land: (landed: boolean) => void
 }
 
-// A cell's pose's values: its corners' x and y, its texels' u and v, its radius and its blend. A
-// single photo's are its mesh's (meshValues).
-const POSE_VALUES = 18
-// Each value snaps on once this close: a tenth of a pixel, a ten-thousandth of the photo.
-const POSE_TOLERANCES = [
-  ...Array.from({ length: 8 }, () => 0.1),
-  ...Array.from({ length: 8 }, () => 1e-4),
-  0.1,
-  1e-3,
-]
+// A cell's values: its mesh's (meshValues), then how far it has turned into the photo it becomes.
+const CELL_VALUES = meshLength(CELL_GRID) + 1
+const CELL_POINTS = CELL_GRID * CELL_GRID
 
-function poseValues(pose: FlightPose): number[] {
-  return [...pose.corners.flat(), ...pose.texels.flat(), pose.radius, pose.blend ?? 0]
-}
-
-function poseAt(values: readonly number[], index: number): FlightPose {
-  const base = index * POSE_VALUES
-  const point = (offset: number): Point => [values[base + offset], values[base + offset + 1]]
-  const quad = (offset: number): Quad => [
-    point(offset),
-    point(offset + 2),
-    point(offset + 4),
-    point(offset + 6),
-  ]
-  return {
-    corners: quad(0),
-    texels: quad(8),
-    radius: values[base + 16],
-    blend: values[base + 17],
-  }
+function cellValues(pose: FlightPose): number[] {
+  return [...meshValues(pose, CELL_GRID), pose.blend ?? 0]
 }
 
 /**
- * Each value's spring: a corner and its texel share the corner's, its response scaled by
- * `scales`; the radius and the blend keep the response itself.
- */
-function poseSprings(config: TransitionConfig, scales: readonly number[]): Spring[] {
-  const corners = scales.map((scale) => springOf(config, scale))
-  const own = springOf(config)
-  return Array.from({ length: POSE_VALUES }, (_, value) =>
-    value < 16 ? corners[Math.floor((value % 8) / 2)] : own,
-  )
-}
-
-/**
- * The cells' springs, which all set off at once: the lags spread about their middle, so a move
- * whose corners all lag alike keeps the response, and the leader is as much quicker as the last
- * corner is slower.
+ * The cells' springs, delays and ramps, each cell's mesh led across all of them, so the cells
+ * bend as one sheet would; each one's turn into another photo keeps the response itself.
  */
 function cellsMotion(
   config: TransitionConfig,
   lags: readonly (readonly number[])[],
-  spread: number,
-  count: number,
+  tuning: FlightTuning,
 ) {
-  const all = lags.flat()
-  const middle = (Math.min(...all) + Math.max(...all)) / 2
-  const springs = lags.flatMap((cornerLags) =>
-    poseSprings(
+  const across = lags.flat()
+  const blend = springOf(config)
+  const parts = lags.map((cellLags) =>
+    meshMotion(
       config,
-      cornerLags.map((lag) => Math.max(0.1, 1 + 2 * spread * (lag - middle))),
+      cellLags,
+      { ...tuning, bend: tuning.cellsBend },
+      { grid: CELL_GRID, across },
     ),
   )
   return {
-    springs,
-    delays: Array.from({ length: count }, () => 0),
-    ramps: Array.from({ length: count }, () => 0),
-    tolerances: Array.from({ length: count }, (_, index) => POSE_TOLERANCES[index % POSE_VALUES]),
+    springs: parts.flatMap((part) => [...part.springs, blend]),
+    delays: parts.flatMap((part) => [...part.delays, 0]),
+    ramps: parts.flatMap((part) => [...part.ramps, 0]),
+    tolerances: parts.flatMap((part) => [...part.tolerances, 1e-3]),
   }
-}
-
-/** How far any corner of `poses` still is from its place in `places`, at the farthest. */
-function farthestFrom(poses: readonly FlightPose[], places: readonly Quad[]) {
-  let farthest = 0
-  for (const [index, pose] of poses.entries())
-    for (const [k, [x, y]] of pose.corners.entries()) {
-      const place = places[index][k]
-      farthest = Math.max(farthest, Math.hypot(x - place[0], y - place[1]))
-    }
-  return farthest
-}
-
-/** A pose's corners as two vec4s: top left and top right, then bottom right and bottom left. */
-function quadVectors([a, b, c, d]: Quad) {
-  return [
-    [...a, ...b],
-    [...c, ...d],
-  ]
 }
 
 /**
  * Draws photos flying between their tiles and the full-screen view or the See more overlay on a
  * canvas that covers the viewport. A single photo is a mesh that bends as its points set off one
- * after another (src/lib/flight-mesh.ts); the See more cells are quads whose corners all start
- * at once. Either way each moves on its own spring, its response spread about the tuning's by the
- * caller's lag for that corner.
+ * after another (src/lib/flight-mesh.ts); the See more cells are smaller meshes, led across all
+ * of them. Either way each point moves on its own spring, its response spread about the tuning's
+ * by the caller's lags.
  */
 export async function startGalleryFlight(
   canvas: HTMLCanvasElement,
@@ -242,9 +195,14 @@ export async function startGalleryFlight(
       vertices: (FLIGHT_GRID - 1) ** 2 * 6,
     })
     life.onDispose(() => photoFlight.dispose())
-    const cellsFlight = effect(gpu, cellsFlightSource, {
+    const cellsFlight = draw(gpu, {
+      shader: cellsFlightSource,
       label: 'gallery-cells-flight',
       blend: 'premultiplied',
+      // Two triangles per square of a cell's mesh, and an instance per cell; those past the
+      // count collapse.
+      vertices: (CELL_GRID - 1) ** 2 * 6,
+      instances: MAX_CELLS,
     })
     life.onDispose(() => cellsFlight.dispose())
     // Compile now, so the first expand doesn't wait on the pipelines.
@@ -260,14 +218,8 @@ export async function startGalleryFlight(
     // What stays put through a cells flight: the uniforms that don't move, and the cells' poses at
     // the clip's end (see flyCells).
     let cells: {
-      fixed: {
-        texSize: number
-        mipCount: number
-        clipRadius: number
-        clip: number[]
-        layers: number[][]
-      }
-      places: readonly Quad[]
+      fixed: { clipRadius: number; clip: number[]; layers: number[][] }
+      places: readonly number[]
     } | null = null
     let leg: Leg | null = null
     // Where the poses are and how fast they move, mid-flight or landed; null when cleared.
@@ -292,22 +244,32 @@ export async function startGalleryFlight(
       drawPass(gpu, life, output, photoFlight)
     }
 
-    function renderCells(poses: readonly FlightPose[]) {
+    function renderCells(values: readonly number[]) {
       if (!cells) return
-      // The uniform arrays are fixed-size; cells past `count` are never read.
-      const padded = Array.from({ length: MAX_CELLS }, (_, i) => poses[i] ?? poses[0])
+      const count = values.length / CELL_VALUES
+      const cell = (index: number) => values.slice(index * CELL_VALUES, (index + 1) * CELL_VALUES)
+      // The uniform arrays are fixed-size; cells past `count` are never drawn.
+      const points = Array.from({ length: MAX_CELLS }, (_, index) =>
+        index < count
+          ? meshPoints(cell(index), CELL_GRID).points
+          : Array.from({ length: CELL_POINTS }, () => [0, 0, 0, 0]),
+      ).flat()
+      const styles = Array.from({ length: MAX_CELLS }, (_, index) => {
+        if (index >= count) return [0, 0, 0, 0]
+        const own = cell(index)
+        return [own[CELL_VALUES - 2], own[CELL_VALUES - 1], 0, 0]
+      })
       cellsFlight.set({
         params: {
           ...cells.fixed,
           size: [canvas.clientWidth, canvas.clientHeight],
           dpr: output.dpr,
-          count: poses.length,
-          // One window for every cell, so neighbours share its edge, as wide as the farthest cell
+          count,
+          // One window for every cell, so neighbours share its edge, as wide as the farthest point
           // still is from its place, so no cell whose place is inside the box is ever clipped.
-          clipMargin: farthestFrom(poses, cells.places),
-          corners: padded.flatMap((pose) => quadVectors(pose.corners)),
-          texels: padded.flatMap((pose) => quadVectors(pose.texels)),
-          styles: padded.map((pose) => [pose.radius, pose.blend ?? 0, 0, 0]),
+          clipMargin: farthestPoint(values, cells.places, CELL_GRID, CELL_VALUES),
+          points,
+          styles,
         },
       })
       drawPass(gpu, life, output, cellsFlight)
@@ -316,10 +278,7 @@ export async function startGalleryFlight(
     function render() {
       if (!motion) drawPass(gpu, life, output, null)
       else if (motion.kind === 'photo') renderPhoto(motion.state.values)
-      else {
-        const { photos, state } = motion
-        renderCells(photos.map((_, index) => poseAt(state.values, index)))
-      }
+      else renderCells(motion.state.values)
     }
 
     function step(now: number) {
@@ -368,7 +327,7 @@ export async function startGalleryFlight(
       const before = turning && leg ? headings(leg) : null
       leg?.land(false)
       const valuesOf = (poses: readonly FlightPose[]) =>
-        kind === 'photo' ? meshValues(poses[0]) : poses.flatMap(poseValues)
+        kind === 'photo' ? meshValues(poses[0]) : poses.flatMap(cellValues)
       if (!turning) {
         const values = valuesOf(from)
         motion = { kind, photos, state: { values, velocities: values.map(() => 0) } }
@@ -376,9 +335,7 @@ export async function startGalleryFlight(
       const config = direction === 'open' ? tuning.open : tuning.close
       const targets = valuesOf(to)
       const { springs, delays, ramps, tolerances } =
-        kind === 'photo'
-          ? meshMotion(config, lags[0], tuning)
-          : cellsMotion(config, lags, tuning.spread, targets.length)
+        kind === 'photo' ? meshMotion(config, lags[0], tuning) : cellsMotion(config, lags, tuning)
       // From rest, a point waiting to set off waits where it is.
       const held = before ?? [...(motion?.state.values ?? targets)]
       return new Promise<boolean>((land) => {
@@ -443,13 +400,11 @@ export async function startGalleryFlight(
         ])
         cells = {
           fixed: {
-            texSize: cellPhotos.size,
-            mipCount: cellPhotos.layers.mipLevelCount,
             clipRadius: clip.radius,
             clip: [clip.rect.x, clip.rect.y, clip.rect.width, clip.rect.height],
             layers: Array.from({ length: MAX_CELLS }, (_, i) => layers[i] ?? layers[0]),
           },
-          places: (direction === 'open' ? from : to).map((pose) => pose.corners),
+          places: (direction === 'open' ? from : to).flatMap(cellValues),
         }
         return start('cells', photos, { from, to, lags, direction })
       },

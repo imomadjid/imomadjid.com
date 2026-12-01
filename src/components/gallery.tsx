@@ -32,7 +32,7 @@ function Figures({ text }: { text: string }) {
 }
 
 /**
- * The photo flight's tuning. On the dev site, `?flight.bend=` and `?flight.ease=` override it, so
+ * The photo flight's tuning. On the dev site, `?flight.bend=`, `?flight.cellsBend=` and `?flight.ease=` override it, so
  * bends can be compared without a rebuild.
  */
 function useFlightTuning() {
@@ -43,6 +43,7 @@ function useFlightTuning() {
     return {
       ...expand,
       bend: tunedNumber(query, 'flight.bend', expand.bend),
+      cellsBend: tunedNumber(query, 'flight.cellsBend', expand.cellsBend),
       ease: tunedNumber(query, 'flight.ease', expand.ease),
     }
   }, [query])
