@@ -9,6 +9,7 @@ import { FeaturedPhoto } from '#/components/gallery-photo-tile'
 import type { OpenPhoto } from '#/components/gallery-photo-tile'
 import { SeeMoreTile } from '#/components/gallery-see-more'
 import { useOverlayColumns } from '#/components/use-overlay-columns'
+import { LandingDialRoot, useLandingDials } from '#/dev/landing-dials'
 import { tunedNumber, useTuningQuery } from '#/dev/scene-tuning'
 import { useOverlayScrollsPage } from '#/lib/dialog-layer'
 import { figuresClass } from '#/lib/figures'
@@ -49,6 +50,10 @@ function useFlightTuning() {
   }, [query])
 }
 
+// The See more close's landing: on the dev tools, DialKit's "See more close" panel tunes it. The
+// build-time constant keeps hook order stable and leaves DialKit out of production.
+const useLandingTuning = import.meta.env.DEV_TOOLS ? useLandingDials : () => galleryTuning.landing
+
 /** The Gallery section: the camera, the favourites, and a tile that opens every photo. */
 function Gallery({
   photos,
@@ -70,6 +75,7 @@ function Gallery({
   const zoomedOutRef = useRef(false)
   const zoomTileRef = useRef<((zoomedOut: boolean) => void) | null>(null)
   const stage = useFlightStage(useFlightTuning(), sectionRef)
+  const landing = useLandingTuning()
   const lightbox = useGalleryLightbox(stage, galleryTuning)
   // An open photo steps through the photos around its tile: the featured ones on the page, or
   // every photo in the overlay, in its order.
@@ -86,6 +92,7 @@ function Gallery({
     zoomedOutRef,
     zoomTileRef,
     scrollsPage,
+    landing,
   })
 
   // The page shrinks behind an open photo or the overlay, and grows back as either starts to
@@ -120,6 +127,7 @@ function Gallery({
       {/* Inside the See more dialog's root, so a photo opened from its grid nests in it: closing
           the photo returns to the grid. */}
       {lightbox.element}
+      {import.meta.env.DEV_TOOLS && <LandingDialRoot />}
       <div ref={sectionRef} className="flex flex-col gap-10">
         <div className="flex items-center justify-between gap-6 sm:gap-8">
           <img
@@ -153,6 +161,7 @@ function Gallery({
               tileRef={tileRef}
               zoomedOutRef={zoomedOutRef}
               zoomTileRef={zoomTileRef}
+              landing={landing}
               onIntent={overlay.prepare}
             />
           </li>

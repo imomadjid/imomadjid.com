@@ -5,7 +5,7 @@ import type { CSSProperties, RefObject } from 'react'
 import { useGalleryRenderer } from '#/components/use-gallery-renderer'
 import { cssSpring, cssTransition } from '#/lib/flight-springs'
 import type { GalleryPhoto } from '#/lib/gallery'
-import { galleryTuning } from '#/lib/gallery-settings'
+import type { GalleryTuning } from '#/lib/gallery-settings'
 import type { GalleryWarp, WarpTuning } from '#/lib/gallery-warp'
 import { coarsePointerQuery } from '#/lib/media-query'
 import { tw } from '#/lib/tw'
@@ -27,9 +27,13 @@ const thumbLongSide = 240
 
 // Pressed, the grid shrinks as small as the overlay's close lands it (galleryTuning.landing), on
 // a spring, and the open takes off from there (useSeeMoreOverlay reads its scale).
-const pressStyle: CSSProperties & { '--press-scale': number } = {
-  '--press-scale': galleryTuning.landing.scale,
-  transition: cssTransition('scale', cssSpring(galleryTuning.landing.press)),
+function pressStyle(
+  landing: GalleryTuning['landing'],
+): CSSProperties & { '--press-scale': number } {
+  return {
+    '--press-scale': landing.scale,
+    transition: cssTransition('scale', cssSpring(landing.press)),
+  }
 }
 
 /**
@@ -59,6 +63,7 @@ export function SeeMoreTile({
   tileRef,
   zoomedOutRef,
   zoomTileRef,
+  landing,
   onIntent,
 }: {
   photos: readonly GalleryPhoto[]
@@ -75,6 +80,8 @@ export function SeeMoreTile({
    * under the pointer lands in the hovered tile's whole grid, which can't wait for the hover.
    */
   zoomTileRef: RefObject<((zoomedOut: boolean) => void) | null>
+  /** The overlay close's landing, whose size and spring the press shares. */
+  landing: GalleryTuning['landing']
   /** A hover or focus that may open the overlay. */
   onIntent: () => void
 }) {
@@ -153,7 +160,7 @@ export function SeeMoreTile({
       >
         <span
           data-see-more-press
-          style={pressStyle}
+          style={pressStyle(landing)}
           className="absolute inset-0 overflow-hidden rounded-xl group-active:scale-(--press-scale) motion-reduce:transition-none"
         >
           <span
