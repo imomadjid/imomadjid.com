@@ -12,7 +12,7 @@ import {
   stepDelayed,
 } from '#/lib/flight-mesh'
 import type { DelayedLeg } from '#/lib/flight-mesh'
-import { springOf, springStep } from '#/lib/flight-springs'
+import { springOf, springReaches, springStep } from '#/lib/flight-springs'
 import type { Spring, SpringState } from '#/lib/flight-springs'
 import { imageAspect } from '#/lib/gallery-flight-geometry'
 import type { Quad, Rect } from '#/lib/gallery-flight-geometry'
@@ -472,15 +472,13 @@ export async function startGalleryFlight(
               ? {
                   offsets,
                   spring: springOf(settle.motion),
-                  // Counted from the slowest point's way, its delay and response, so every photo
-                  // has made the grid the settle starts from.
-                  at:
-                    settle.start *
-                    Math.max(
-                      ...springs.map(
-                        (spring, index) => delays[index] + (2 * Math.PI) / spring.omega,
-                      ),
+                  // Once the slowest point has made `start` of its way, so every photo has made
+                  // the grid the settle starts from.
+                  at: Math.max(
+                    ...springs.map(
+                      (spring, index) => delays[index] + springReaches(spring, settle.start),
                     ),
+                  ),
                   tolerance: 0.1 / longest,
                 }
               : undefined,
