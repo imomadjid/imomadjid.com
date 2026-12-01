@@ -25,13 +25,13 @@ const poseOf = (rect: Rect): MeshPose => ({
 const tile: Rect = { x: 120, y: 520, width: 260, height: 300 }
 const full = containRect(screen, 1.5, { top: 40, right: 40, bottom: 120, left: 40 })
 
-function flight(bend: number, from = tile) {
+function flight(bend: number, ease = 0.25, from = tile) {
   const lags = cornerLags(quadOf(from), quadOf(screen), diagonal(screen))
   const values = meshValues(poseOf(from))
   const leg: DelayedLeg = {
     targets: meshValues(poseOf(full)),
     held: [...values],
-    ...meshMotion(open, lags, { spread: 0.5, bend, ease: 0.25 }),
+    ...meshMotion(open, lags, { spread: 0.5, bend, ease }),
     elapsed: 0,
   }
   return { state: { values, velocities: values.map(() => 0) }, leg, lags }
@@ -89,11 +89,11 @@ void test('a rect lays the mesh out evenly, its corners on the rect', () => {
 
 void test('the delays bend the edges on the way, where spring speeds alone barely do', () => {
   assert.ok(fly(0).most < 8, `${fly(0).most}`)
-  assert.ok(fly(0.8).most > 40, `${fly(0.8).most}`)
+  assert.ok(fly(1.2).most > 40, `${fly(1.2).most}`)
 })
 
 void test('the leading corner sets off while the far one waits', () => {
-  const { state, leg, lags } = flight(0.8)
+  const { state, leg, lags } = flight(1.2)
   const last = FLIGHT_GRID - 1
   const corners = [
     [0, 0],
@@ -115,14 +115,14 @@ void test('the leading corner sets off while the far one waits', () => {
 })
 
 void test('every point lands exactly on its place', () => {
-  const { state, leg, landed } = fly(0.8)
+  const { state, leg, landed } = fly(1.2)
   assert.equal(landed, true)
   assert.deepEqual(state.values, leg.targets)
   assert.equal(bow(state.values), 0)
 })
 
 void test('a point still waiting when the flight turns around keeps heading where it was', () => {
-  const { state, leg } = flight(0.8)
+  const { state, leg } = flight(1.2)
   for (let frame = 0; frame < 6; frame += 1) stepDelayed(state, leg, 1 / 60)
   const before = headings(leg)
   // Some points have set off for the full-screen rect, and some still wait at the tile.
@@ -136,8 +136,11 @@ void test('a point still waiting when the flight turns around keeps heading wher
   assert.deepEqual(state.values, back.targets)
 })
 
-/** The sharpest turn between neighbouring segments along any side of the mesh, in degrees. */
-function sharpestTurn(values: readonly number[]) {
+/**
+ * How sharply any side of the mesh creases, in px: how far the bend at one point stands out from
+ * its neighbours'. A smooth curve bends about as much at neighbouring points; a crease doesn't.
+ */
+function sharpestCrease(values: readonly number[]) {
   const last = FLIGHT_GRID - 1
   const sides = [
     (k: number) => point(values, k, 0),
@@ -146,24 +149,84 @@ function sharpestTurn(values: readonly number[]) {
     (k: number) => point(values, 0, last - k),
   ]
   let most = 0
-  for (const along of sides)
-    for (let k = 1; k < last; k += 1) {
-      const [ax, ay] = along(k - 1)
-      const [bx, by] = along(k)
-      const [cx, cy] = along(k + 1)
-      const turn = Math.atan2(cy - by, cx - bx) - Math.atan2(by - ay, bx - ax)
-      most = Math.max(most, Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))))
+  for (const along of sides) {
+    const [ax, ay] = along(0)
+    const [bx, by] = along(last)
+    const length = Math.hypot(bx - ax, by - ay)
+    // How far each point lies off the line between the side's ends.
+    const off = (k: number) => {
+      const [x, y] = along(k)
+      return ((x - ax) * (ay - by) + (y - ay) * (bx - ax)) / length
     }
-  return (most * 180) / Math.PI
+    const bends = Array.from({ length: last - 1 }, (_, i) => off(i) - 2 * off(i + 1) + off(i + 2))
+    for (let k = 1; k < bends.length - 1; k += 1)
+      most = Math.max(most, Math.abs(bends[k] - (bends[k - 1] + bends[k + 1]) / 2))
+  }
+  return most
 }
 
-void test('the edges curve smoothly, however the delays fall across the frames', () => {
-  const { state, leg } = flight(0.8)
-  let most = 0
-  let landed = false
-  for (let time = 0; time < 3 && !landed; time += 1 / 60) {
-    landed = stepDelayed(state, leg, 1 / 60)
-    most = Math.max(most, sharpestTurn(state.values))
+void test('the edges curve smoothly, where letting each point go at once would crease them', () => {
+  const crease = (ease: number) => {
+    const { state, leg } = flight(1.2, ease)
+    let most = 0
+    let landed = false
+    for (let time = 0; time < 3 && !landed; time += 1 / 60) {
+      landed = stepDelayed(state, leg, 1 / 60)
+      most = Math.max(most, sharpestCrease(state.values))
+    }
+    return most
   }
-  assert.ok(most < 6, `${most}`)
+  assert.ok(crease(0.25) < 4, `${crease(0.25)}`)
+  assert.ok(crease(0) > 10, `${crease(0)}`)
+})
+
+/** Seconds until the corners have covered `share` of their way, on average. */
+function timeTo(share: number, bend: number, ease: number) {
+  const { state, leg } = flight(bend, ease)
+  const last = FLIGHT_GRID - 1
+  const corners = [
+    [0, 0],
+    [last, 0],
+    [last, last],
+    [0, last],
+  ] as const
+  const start = quadOf(tile)
+  const end = quadOf(full)
+  for (let frame = 1; frame < 600; frame += 1) {
+    stepDelayed(state, leg, 1 / 240)
+    const covered =
+      corners.reduce((sum, [c, r], k) => {
+        const [x, y] = point(state.values, c, r)
+        const way = Math.hypot(end[k][0] - start[k][0], end[k][1] - start[k][1])
+        return sum + Math.hypot(x - start[k][0], y - start[k][1]) / way
+      }, 0) / 4
+    if (covered >= share) return frame / 240
+  }
+  return Number.POSITIVE_INFINITY
+}
+
+void test('the bend costs no time: the photo looks landed when the four corners alone would', () => {
+  const alone = timeTo(0.99, 0, 0)
+  const bent = timeTo(0.99, 1.2, 0.25)
+  assert.ok(Math.abs(bent - alone) < 0.06, `${bent} against ${alone}`)
+})
+
+void test("the leading corner keeps the spring's snap off the mark", () => {
+  const alone = flight(0, 0)
+  const bent = flight(1.2, 0.25)
+  const leader = alone.lags.indexOf(0)
+  const last = FLIGHT_GRID - 1
+  const [c, r] = (
+    [
+      [0, 0],
+      [last, 0],
+      [last, last],
+      [0, last],
+    ] as const
+  )[leader]
+  for (let frame = 0; frame < 6; frame += 1) {
+    stepDelayed(alone.state, alone.leg, 1 / 60)
+    stepDelayed(bent.state, bent.leg, 1 / 60)
+  }
+  assert.deepEqual(point(bent.state.values, c, r), point(alone.state.values, c, r))
 })

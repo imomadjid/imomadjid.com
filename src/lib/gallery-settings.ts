@@ -34,15 +34,17 @@ export const galleryTuning = {
     spread: 0.5,
     /**
      * How late a single photo's far side sets off behind its leading corner, in responses, for a
-     * corner lagging by the viewport's diagonal: a tile in a corner of the screen waits about a
-     * third of a second, and the photo's edges bend on the way. A tile centred across the screen
-     * doesn't bend, and 0 keeps every edge nearly straight. On the dev site, `?flight.bend=`.
+     * corner lagging by the viewport's diagonal, growing with the square of the lag, so the
+     * leader keeps the spring's snap and the photo's edges bend on the way. Late points' springs
+     * are quickened to make it up (up to twice), so the photo lands when the four corners alone
+     * would have. A tile centred across the screen doesn't bend, and 0 is the four corners'
+     * flight as it was. On the dev site, `?flight.bend=`.
      */
     bend: 1.2,
     /**
-     * How long each point of the photo eases into its spring, in responses, so the line between
-     * the points under way and those still waiting curves rather than creases. On the dev site,
-     * `?flight.ease=`.
+     * How long the far side eases into its spring, in responses, tapering to nothing at the
+     * leading corner, so the line between the points under way and those still waiting curves
+     * rather than creases. On the dev site, `?flight.ease=`.
      */
     ease: 0.25,
     /** Seconds a closed photo takes to fade into its tile, bringing the Sunlit light back in. */
