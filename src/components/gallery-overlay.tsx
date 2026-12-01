@@ -1,7 +1,7 @@
 import { Dialog } from '@base-ui/react/dialog'
 import { IconX } from '@tabler/icons-react'
 import { play } from 'cuelume'
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, RefObject } from 'react'
 
 import type { FlightStage } from '#/components/gallery-flight-stage'
@@ -189,8 +189,10 @@ function cellLags(
  * fly home instead and turn into the tile's on the way (closingCells), so however long the list
  * grows, the close starts from what's on screen. Without WebGPU it fades.
  *
- * `photos` are the tile's, in its order, a grid `columns` square; `tileRef` is its grid's box and
- * `zoomedOutRef` whether it shows the whole grid. With `scrollsPage` (useOverlayScrollsPage) the
+ * `photos` are the tile's, in its order, a grid `columns` square; `tileRef` is its grid's box,
+ * `zoomedOutRef` whether it shows the whole grid, and `zoomTileRef` zooms it out or in. A close
+ * with the pointer over the tile lands in its whole grid and zooms the tile out at once, behind
+ * the flight: the tile is hovered once the overlay has gone, too late for the landing. With `scrollsPage` (useOverlayScrollsPage) the
  * page holds still behind the overlay, which the page scrolls, from opening until it has gone.
  * Returns the dialog root's `open`, `onOpenChange` and `onOpenChangeComplete`, `prepare` to warm
  * the photos up on hover, and the overlay's state.
@@ -201,6 +203,7 @@ export function useSeeMoreOverlay({
   columns,
   tileRef,
   zoomedOutRef,
+  zoomTileRef,
   scrollsPage,
 }: {
   stage: FlightStage
@@ -208,6 +211,7 @@ export function useSeeMoreOverlay({
   columns: number
   tileRef: RefObject<HTMLElement | null>
   zoomedOutRef: RefObject<boolean>
+  zoomTileRef: RefObject<((zoomedOut: boolean) => void) | null>
   scrollsPage: boolean
 }) {
   const [shown, setShown] = useState<Shown | null>(null)
@@ -232,6 +236,20 @@ export function useSeeMoreOverlay({
     tile?.setAttribute('data-lifted', '')
     return () => tile?.removeAttribute('data-lifted')
   }, [tileLifted, tileRef])
+
+  // Where a mouse or pen last was while the overlay is up, from the click that opened it on; none
+  // after a touch, which leaves no hover behind, or a key.
+  const pointerAt = useRef<{ x: number; y: number } | null>(null)
+  const overlayUp = shown !== null
+  useEffect(() => {
+    if (!overlayUp) return
+    const moved = (event: PointerEvent) => {
+      pointerAt.current =
+        event.pointerType === 'touch' ? null : { x: event.clientX, y: event.clientY }
+    }
+    window.addEventListener('pointermove', moved, { passive: true })
+    return () => window.removeEventListener('pointermove', moved)
+  }, [overlayUp])
 
   const prepare = () => {
     for (const photo of photos) decodedImage(photo.small).catch(() => {})
@@ -325,6 +343,15 @@ export function useSeeMoreOverlay({
     // Where the tile will be once the page behind the overlay has grown back.
     const tileRect = fullScaleRect(tile)
     const aspects = sources.map(imageAspect)
+    // Under the pointer, the tile is hovered once the overlay has gone: it shows its whole grid.
+    const pointer = pointerAt.current
+    const hovered =
+      pointer !== null &&
+      pointer.x >= tileRect.x &&
+      pointer.x <= tileRect.x + tileRect.width &&
+      pointer.y >= tileRect.y &&
+      pointer.y <= tileRect.y + tileRect.height
+    if (hovered && !zoomedOutRef.current) zoomTileRef.current?.(true)
     // The flight lands in the whole grid a little small, and springs on from there into the
     // tile as it shows it, in one motion (Flight.flyCells' `settle`).
     const { landing: settle } = galleryTuning
@@ -332,7 +359,7 @@ export function useSeeMoreOverlay({
     const rest = tilePoses(
       aspects,
       tileRect,
-      tileZoom(tileRect, zoomedOutRef.current, columns),
+      tileZoom(tileRect, zoomedOutRef.current || hovered, columns),
       columns,
     )
     // Measured first: the flown cells leave the overlay as it fades.
@@ -366,6 +393,9 @@ export function useSeeMoreOverlay({
         // A click from the keyboard (Enter or Space) has no click count.
         const keyboard =
           event instanceof KeyboardEvent || (event instanceof MouseEvent && event.detail === 0)
+        const pressed = event instanceof MouseEvent && !keyboard
+        const touched = event instanceof PointerEvent && event.pointerType === 'touch'
+        pointerAt.current = pressed && !touched ? { x: event.clientX, y: event.clientY } : null
         const trigger = tileRef.current?.closest('button')
         returnTo.current = trigger ? { tile: trigger, keyboard } : null
         stopOpenRun.current = playOpenRun()

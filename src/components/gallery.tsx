@@ -68,6 +68,7 @@ function Gallery({
   const sectionRef = useRef<HTMLDivElement>(null)
   const tileRef = useRef<HTMLSpanElement>(null)
   const zoomedOutRef = useRef(false)
+  const zoomTileRef = useRef<((zoomedOut: boolean) => void) | null>(null)
   const stage = useFlightStage(useFlightTuning(), sectionRef)
   const lightbox = useGalleryLightbox(stage, galleryTuning)
   // An open photo steps through the photos around its tile: the featured ones on the page, or
@@ -83,6 +84,7 @@ function Gallery({
     columns,
     tileRef,
     zoomedOutRef,
+    zoomTileRef,
     scrollsPage,
   })
 
@@ -150,6 +152,7 @@ function Gallery({
               tuning={galleryTuning.seeMore}
               tileRef={tileRef}
               zoomedOutRef={zoomedOutRef}
+              zoomTileRef={zoomTileRef}
               onIntent={overlay.prepare}
             />
           </li>

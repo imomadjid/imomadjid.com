@@ -1,5 +1,5 @@
 import { Dialog } from '@base-ui/react/dialog'
-import { useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import type { CSSProperties, RefObject } from 'react'
 
 import { useGalleryRenderer } from '#/components/use-gallery-renderer'
@@ -58,6 +58,7 @@ export function SeeMoreTile({
   tuning,
   tileRef,
   zoomedOutRef,
+  zoomTileRef,
   onIntent,
 }: {
   photos: readonly GalleryPhoto[]
@@ -69,6 +70,11 @@ export function SeeMoreTile({
   tileRef: RefObject<HTMLSpanElement | null>
   /** Whether the tile shows its whole grid, for the overlay's flight. */
   zoomedOutRef: RefObject<boolean>
+  /**
+   * Filled with what zooms the tile out or back in, for the overlay's close: one that lands
+   * under the pointer lands in the hovered tile's whole grid, which can't wait for the hover.
+   */
+  zoomTileRef: RefObject<((zoomedOut: boolean) => void) | null>
   /** A hover or focus that may open the overlay. */
   onIntent: () => void
 }) {
@@ -106,6 +112,15 @@ export function SeeMoreTile({
     zoomedOutRef.current = zoomedOut
     rendererRef.current?.setZoomedOut(zoomedOut)
   }
+  useLayoutEffect(() => {
+    zoomTileRef.current = (zoomedOut) => {
+      zoomedOutRef.current = zoomedOut
+      rendererRef.current?.setZoomedOut(zoomedOut)
+    }
+    return () => {
+      zoomTileRef.current = null
+    }
+  }, [zoomTileRef, zoomedOutRef, rendererRef])
 
   return (
     <Dialog.Trigger
