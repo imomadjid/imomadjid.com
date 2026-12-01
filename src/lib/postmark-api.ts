@@ -1,4 +1,4 @@
-import { placeFor } from './postmark-ledger'
+import { fromDataCentre, placeFor } from './postmark-ledger'
 import type { Ledger, LedgerStats, Pile, Visit } from './postmark-ledger'
 
 // The postmark footer's API, which src/server.ts routes to:
@@ -63,6 +63,7 @@ function visitOf(request: Request): Visit {
     userAgent: request.headers.get('User-Agent') ?? '',
     language: request.headers.get('Accept-Language') ?? '',
     geo: { city: cf?.city, region: cf?.region, countryCode: cf?.country, timeZone: cf?.timezone },
+    asn: cf?.asn,
   }
 }
 
@@ -88,7 +89,7 @@ const escapeHtml = (value: string) =>
  */
 function wherePage(request: Request) {
   const cf = geoOf(request)
-  const place = placeFor(visitOf(request).geo)
+  const place = fromDataCentre(cf?.asn) ? undefined : placeFor(visitOf(request).geo)
   const point = cf?.latitude && cf.longitude ? `${cf.latitude}, ${cf.longitude}` : undefined
   const map = point
     ? `https://www.openstreetmap.org/?mlat=${cf?.latitude}&mlon=${cf?.longitude}#map=11/${cf?.latitude}/${cf?.longitude}`
@@ -98,7 +99,9 @@ function wherePage(request: Request) {
       'Stamp would say',
       place
         ? `${place.name}${place.region && place.region !== place.name ? `, ${place.region}` : ''}`
-        : 'No stamp',
+        : fromDataCentre(cf?.asn)
+          ? 'No stamp: a data centre'
+          : 'No stamp',
     ],
     ['City', cf?.city],
     [

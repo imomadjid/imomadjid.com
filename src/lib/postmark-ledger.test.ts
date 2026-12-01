@@ -102,17 +102,22 @@ void test('looking finds the visitor without stamping anyone', async () => {
   assert.equal(seen.pile.you?.index, 0)
 })
 
-void test('bots, unknown countries and busy addresses get no stamp', async () => {
+void test('bots, data centres, unknown countries and busy addresses get no stamp', async () => {
   const { book, clock } = ledger()
   const bot = await book.stamp(visit({ userAgent: 'Mozilla/5.0 (compatible; Googlebot/2.1)' }))
   assert.equal(bot.visitor, undefined)
+  // A browser on a cloud machine, here Google Cloud's, looks like anyone's.
+  const cloud = await book.stamp(visit({ address: '160.79.106.230', asn: 396982 }))
+  assert.equal(cloud.visitor, undefined)
+  const home = await book.stamp(visit({ address: '160.79.106.231', asn: 7922 }))
+  assert.ok(home.visitor, 'a home connection (Comcast) is stamped')
   const nowhere = await book.stamp(visit({ geo: { countryCode: 'XX' } }))
   assert.equal(nowhere.visitor, undefined)
   const languages = ['en', 'id', 'ja', 'de', 'fr', 'es', 'it', 'nl', 'pt', 'ko']
   for (const language of languages) assert.ok((await book.stamp(visit({ language }))).visitor)
   const eleventh = await book.stamp(visit({ language: 'sv' }))
   assert.equal(eleventh.visitor, undefined, 'ten new stamps an address a day')
-  assert.equal(eleventh.pile.total, 10)
+  assert.equal(eleventh.pile.total, 11)
   clock.now += 86_400_000
   const tomorrow = await book.stamp(visit({ language: 'sv' }))
   assert.ok(tomorrow.visitor)
@@ -416,6 +421,27 @@ void test("the browser test's stamps come off the pile once, and only where they
   other.exec("DELETE FROM meta WHERE key LIKE 'cleanup:%'")
   const kept = await new Ledger(other).look(visit({ address: '192.0.2.1' }))
   assert.equal(kept.pile.newest.length, 52)
+})
+
+void test("the dev site's test stamps come off its pile, and its visitors' stay", async () => {
+  const sql = memory()
+  const book = new Ledger(sql, { now: () => Date.UTC(2026, 10, 26, 9) })
+  const columbus = { city: 'Columbus', region: 'Ohio', countryCode: 'US' }
+  const takokak = { city: 'Takokak', region: 'West Java', countryCode: 'ID' }
+  const places = [takokak, ...Array(3).fill(columbus), takokak, takokak, ...Array(5).fill(columbus)]
+  for (const [at, geo] of places.entries())
+    await book.stamp(visit({ address: `203.0.${at}.9`, userAgent: `${browser} ${at}`, geo }))
+  sql.exec("DELETE FROM meta WHERE key LIKE 'cleanup:%'")
+
+  const { pile } = await new Ledger(sql).look(visit({ address: '192.0.2.1' }))
+  assert.deepEqual(
+    pile.newest.map((record) => [record.index, record.place.name]),
+    [
+      [0, 'Takokak'],
+      [4, 'Takokak'],
+      [5, 'Takokak'],
+    ],
+  )
 })
 
 void test('a town Cloudflare files under the wrong region is placed in its own', () => {
