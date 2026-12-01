@@ -52,13 +52,25 @@ export function meshPoints(values: readonly number[]) {
   }
 }
 
+// A spring without bounce is within 1% of its target 1.06 responses in, where a move looks
+// landed: a point that sets off late lands then all the same.
+const LANDS = 1.06
+// The most a late point's spring is quickened to catch up: twice the corners' own pace.
+const QUICKEST = 0.5
+
 /**
- * How a mesh moves from one pose to another. Each point's spring and its delay come from the
- * corners' lags (cornerLags), mixed across the photo: its response is the spring's scaled by
- * 1 + 2 `spread` (lag - the lags' middle), and it sets off `bend` of the spring's response times
- * its lag after the leading corner, which has none. A delay varying across an edge is what bends
- * it. Each point eases into its spring over `ease` of the response (see DelayedLeg's `ramps`).
- * The radius moves on the spring itself, at once.
+ * How a mesh moves from one pose to another, from the corners' lags (cornerLags) mixed across the
+ * photo. Each point's response is the spring's scaled by 1 + 2 `spread` (lag - the lags' middle),
+ * as the four corners' were. On top of that, a point sets off late, `bend` of the response times
+ * its lag times its share of the largest lag: the delay grows with the square of the lag, so the
+ * points around the leading corner set off nearly with it and it keeps the spring's snap off the
+ * mark. A delay varying across an edge is what bends it. A late point eases into its spring over
+ * `ease` of the response times that share (see DelayedLeg's `ramps`), so the line between the
+ * points under way and those still waiting curves rather than creases; the leader, with none,
+ * pulls hardest at once as a spring does. And a late point's spring is quickened by its delay
+ * (and half its ramp, the ramp's own lateness), so it lands when it would have without them:
+ * the bend costs no time. No spring is quickened past QUICKEST, and a delay closes in on what
+ * that can make up. The radius moves on the spring itself, at once.
  */
 export function meshMotion(
   config: TransitionConfig,
@@ -67,23 +79,36 @@ export function meshMotion(
 ) {
   const middle = (Math.min(...lags) + Math.max(...lags)) / 2
   const scales = lags.map((lag) => Math.max(0.1, 1 + 2 * spread * (lag - middle)))
+  const most = Math.max(...lags)
   const response = springResponse(config)
-  const ramp = ease * response
   const springs: Spring[] = []
   const delays: number[] = []
+  const ramps: number[] = []
   const tolerances: number[] = []
   for (const { u, v } of plane) {
-    const spring = springOf(config, bilinear(scales, u, v))
-    const delay = bend * response * bilinear(lags, u, v)
+    const scale = bilinear(scales, u, v)
+    const lag = bilinear(lags, u, v)
+    const share = most > 0 ? lag / most : 0
+    // A mesh that doesn't bend has no line between moving and waiting points to smooth.
+    const ramp = bend > 0 ? ease * response * share : 0
+    // As late as its quickest spring can make up, landing when its own spring would have,
+    // closing in on that smoothly: a hard cut would crease the photo where it starts.
+    const room = Math.max(0, (1 - QUICKEST) * scale * LANDS * response - ramp / 2)
+    const wanted = bend * response * lag * share
+    const delay = room > 0 ? room * Math.tanh(wanted / room) : 0
+    const quickened = scale - (delay + ramp / 2) / (LANDS * response)
+    const spring = springOf(config, Math.max(QUICKEST * scale, quickened))
     springs.push(spring, spring, spring, spring)
     delays.push(delay, delay, delay, delay)
+    ramps.push(ramp, ramp, ramp, ramp)
     // A tenth of a pixel, a ten-thousandth of the photo.
     tolerances.push(0.1, 0.1, 1e-4, 1e-4)
   }
   springs.push(springOf(config))
   delays.push(0)
+  ramps.push(0)
   tolerances.push(0.1)
-  return { springs, delays, ramps: delays.map(() => ramp), tolerances }
+  return { springs, delays, ramps, tolerances }
 }
 
 /**
