@@ -32,6 +32,19 @@ export const galleryTuning = {
      * half, as Apple spreads the rows of its app open.
      */
     spread: 0.5,
+    /**
+     * How late a single photo's far side sets off behind its leading corner, in responses, for a
+     * corner lagging by the viewport's diagonal: a tile in a corner of the screen waits about a
+     * third of a second, and the photo's edges bend on the way. A tile centred across the screen
+     * doesn't bend, and 0 keeps every edge nearly straight. On the dev site, `?flight.bend=`.
+     */
+    bend: 1.2,
+    /**
+     * How long each point of the photo eases into its spring, in responses, so the line between
+     * the points under way and those still waiting curves rather than creases. On the dev site,
+     * `?flight.ease=`.
+     */
+    ease: 0.25,
     /** Seconds a closed photo takes to fade into its tile, bringing the Sunlit light back in. */
     relight: 0.3,
   },
@@ -49,11 +62,12 @@ export const galleryTuning = {
   },
   /**
    * Stepping to the next or previous photo while one is open: the new photo fades up over the
-   * last through a blur, each sliding a little the way the step goes, while the rounded outline
-   * they show through moves from one photo's shape to the other's.
+   * last through a blur, sliding a little the way the step goes, while the rounded outline they
+   * show through moves from one photo's shape to the other's. Nothing zooms, and the last photo
+   * holds still under the new one.
    */
   navigate: {
-    /** The photos' slide and zoom, and the new one's fade where the outline narrows to it. */
+    /** The new photo's slide, and its fade where the outline narrows to it. */
     motion: spring(0.5),
     /**
      * The outline's move between a portrait and a landscape photo, the blur, and the readout
@@ -63,11 +77,11 @@ export const galleryTuning = {
     /** The new photo's fade where the outline widens to it, so its sides arrive nearly opaque. */
     reveal: spring(0.3),
     /**
-     * How far the photos slide, in px, the same for both, under photos 800 px wide or wider;
-     * narrower sets (a phone) slide and blur in proportion.
+     * How far the new photo slides in, in px, under photos 800 px wide or wider; narrower sets (a
+     * phone) slide and blur in proportion.
      */
     shift: 14,
-    /** How blurred a photo is at the far end of its crossfade, in px, scaled as `shift` is. */
+    /** How blurred the new photo comes in, in px, scaled as `shift` is. */
     blur: 10,
   },
   /**

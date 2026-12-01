@@ -1,5 +1,5 @@
 import { Dialog } from '@base-ui/react/dialog'
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useMemo, useRef } from 'react'
 
 import cameraPhoto from '#/assets/camera/fujifilm-x-t30-iii.webp'
 import { useFlightStage } from '#/components/gallery-flight-stage'
@@ -9,6 +9,7 @@ import { FeaturedPhoto } from '#/components/gallery-photo-tile'
 import type { OpenPhoto } from '#/components/gallery-photo-tile'
 import { SeeMoreTile } from '#/components/gallery-see-more'
 import { useOverlayColumns } from '#/components/use-overlay-columns'
+import { tunedNumber, useTuningQuery } from '#/dev/scene-tuning'
 import { useOverlayScrollsPage } from '#/lib/dialog-layer'
 import { figuresClass } from '#/lib/figures'
 import { featuredCount, galleryPhotos } from '#/lib/gallery'
@@ -30,6 +31,23 @@ function Figures({ text }: { text: string }) {
   )
 }
 
+/**
+ * The photo flight's tuning. On the dev site, `?flight.bend=` and `?flight.ease=` override it, so
+ * bends can be compared without a rebuild.
+ */
+function useFlightTuning() {
+  const query = useTuningQuery()
+  return useMemo(() => {
+    const { expand } = galleryTuning
+    if (!import.meta.env.DEV_TOOLS) return expand
+    return {
+      ...expand,
+      bend: tunedNumber(query, 'flight.bend', expand.bend),
+      ease: tunedNumber(query, 'flight.ease', expand.ease),
+    }
+  }, [query])
+}
+
 /** The Gallery section: the camera, the favourites, and a tile that opens every photo. */
 function Gallery({
   photos,
@@ -49,7 +67,7 @@ function Gallery({
   const sectionRef = useRef<HTMLDivElement>(null)
   const tileRef = useRef<HTMLSpanElement>(null)
   const zoomedOutRef = useRef(false)
-  const stage = useFlightStage(galleryTuning.expand, sectionRef)
+  const stage = useFlightStage(useFlightTuning(), sectionRef)
   const lightbox = useGalleryLightbox(stage, galleryTuning)
   // An open photo steps through the photos around its tile: the featured ones on the page, or
   // every photo in the overlay, in its order.

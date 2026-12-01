@@ -38,9 +38,8 @@ type Step = 1 | -1
 
 /**
  * A full-screen photo, in a frame of its own at its own size, clipped to the rounded outline the
- * photos show through. Stepping adds the new photo's layer over the last one, which stays opaque
- * under it, sliding and blurring out the way the step goes, as the new one slides and unblurs in
- * and fades up over it.
+ * photos show through. Stepping adds the new photo's layer over the last one, which holds still
+ * and opaque under it as the new one slides a little, unblurs and fades up over it.
  */
 type Layer = {
   key: number
@@ -245,11 +244,12 @@ function insetIn(box: Rect, clip: Rect) {
  * show through, the newest photo's rect (`outline`): a layer leaving for a photo of another shape
  * is cut in to it, and a new one grows out of the outline it came in over, so the outline moves
  * from one shape to the other on the frame's spring, and the leaving photo stays opaque under the
- * new one, which never dims the middle. Inside the frame, the photo slides `shift` px the way the
- * step goes, zoomed so the slide and the blur's soft edge stay outside the frame. A new photo comes
- * in from where a leaving one goes, on the far side, through @starting-style; where its outline
- * widens, it fades up quicker (`reveal`), so its sides arrive nearly opaque. The photo the
- * lightbox opened on starts where it rests. With reduced motion, the new photo only fades in.
+ * new one, which never dims the middle. Nothing zooms: the leaving photo holds still and sharp,
+ * and the new one comes in over it through @starting-style, sliding `shift` px the way the step
+ * goes and unblurring, so the strip its slide uncovers and its blur's soft edge show the photo
+ * beneath. Where its outline widens, it fades up quicker (`reveal`), so its sides arrive nearly
+ * opaque. The photo the lightbox opened on starts where it rests. With reduced motion, the new
+ * photo only fades in.
  */
 function layerMotion(
   layer: Layer,
@@ -257,7 +257,7 @@ function layerMotion(
   { shift, blur }: { shift: number; blur: number },
   transitions: StepTransitions,
 ) {
-  const way = layer.leaving ? -layer.leaving.step : layer.step
+  const way = layer.step
   const widens = from !== null && insetIn(rect, from) !== insetIn(rect, rect)
   const fade = widens ? transitions.reveal : transitions.motion
   const frame: CSSProperties & Record<`--${string}`, string> = {
@@ -271,21 +271,19 @@ function layerMotion(
   }
   const image: CSSProperties & Record<`--${string}`, string> = {
     '--layer-shift': `${way * shift}px`,
-    '--layer-zoom': String(1 + (2 * (shift + blur)) / rect.width),
     '--layer-blur': `${blur}px`,
     transition: transitions.reduced
       ? 'opacity 0.2s ease-out'
       : [
           cssTransition('translate', transitions.motion),
-          cssTransition('scale', transitions.motion),
           cssTransition('filter', transitions.frame),
           cssTransition('opacity', fade),
         ].join(', '),
   }
-  const className = layer.leaving
-    ? 'motion-safe:[translate:var(--layer-shift)_0] motion-safe:[scale:var(--layer-zoom)] motion-safe:[filter:blur(var(--layer-blur))]'
-    : layer.step !== 0 &&
-      'starting:opacity-0 starting:[filter:blur(var(--layer-blur))] starting:[scale:var(--layer-zoom)] starting:[translate:var(--layer-shift)_0]'
+  const className =
+    !layer.leaving &&
+    layer.step !== 0 &&
+    'starting:opacity-0 starting:[filter:blur(var(--layer-blur))] starting:[translate:var(--layer-shift)_0]'
   return { frame, image, className }
 }
 
@@ -609,9 +607,9 @@ function OpenPhotoView({
  *
  * Once open, static glass arrows at either side, the arrow keys and a swipe step to the next or
  * previous photo of the set it opened from (on a touch screen, a swipe only, and a swipe down
- * closes it). The new photo fades up through a blur over the last, both sliding a little the way
- * the step goes, while the rounded outline they show through moves from one's shape to the
- * other's (layerMotion). The readout under it keeps its cells in place and rolls their values
+ * closes it). The new photo fades up through a blur over the last, sliding a little the way the
+ * step goes, while the rounded outline they show through moves from one's shape to the other's
+ * (layerMotion). The readout under it keeps its cells in place and rolls their values
  * over. The step hands the photo's place to the new one's tile, which the close flies back into.
  *
  * Flies on the Gallery's shared `stage` (src/components/gallery-flight-stage.tsx). Returns

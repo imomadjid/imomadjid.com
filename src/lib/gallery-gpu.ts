@@ -1,5 +1,5 @@
 import { frame, init, sampler, surface, texture } from 'vgpu'
-import type { Effect, Gpu, Surface } from 'vgpu'
+import type { Draw, Effect, Gpu, Surface } from 'vgpu'
 
 import { transitionTiming } from '#/lib/ambient-transition'
 import { createRingMotion } from '#/lib/ring-motion'
@@ -131,7 +131,12 @@ export function photoSampler(gpu: Gpu) {
  * Draws one pass of `effect`, or clears to transparent given null; a frame that throws fails the
  * renderer. False once it has.
  */
-export function drawPass(gpu: Gpu, life: RendererLife, output: Surface, pass: Effect | null) {
+export function drawPass(
+  gpu: Gpu,
+  life: RendererLife,
+  output: Surface,
+  pass: Effect | Draw | null,
+) {
   try {
     frame(gpu, (now) => now.pass(output, pass ?? (() => {})))
     return true
