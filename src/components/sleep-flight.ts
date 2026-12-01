@@ -8,8 +8,11 @@ import { smoothStep } from '#/lib/ambient-transition'
 // on LottieFiles (steady streams 0.5 to 1.2 s apart, paths 0 to 27° off vertical, near-even speed,
 // growth over the whole life). Positions are px from the avatar's centre, y down.
 
-export function randomBetween(min: number, max: number) {
-  return min + Math.random() * (max - min)
+/** A source of uniform numbers in [0, 1), as `Math.random` is; tests pass a seeded one. */
+export type Random = () => number
+
+export function randomBetween(min: number, max: number, random: Random = Math.random) {
+  return min + random() * (max - min)
 }
 
 export type SleepFlight = {
@@ -44,31 +47,40 @@ export type SleepStream = {
   duration: number
 }
 
-export function createStream(): SleepStream {
+export function createStream(random: Random = Math.random): SleepStream {
+  const between = (min: number, max: number) => randomBetween(min, max, random)
   return {
-    heading: randomBetween(20, 30),
-    originX: randomBetween(7, 10),
-    originY: randomBetween(-12, -9),
-    distance: randomBetween(52, 58),
-    duration: randomBetween(4300, 4700),
+    heading: between(20, 30),
+    originX: between(7, 10),
+    originY: between(-12, -9),
+    distance: between(52, 58),
+    duration: between(4300, 4700),
   }
 }
 
 /** The next Z along the stream, leaving the head at `start`. */
-export function createFlight(stream: SleepStream, start: number): SleepFlight {
+export function createFlight(
+  stream: SleepStream,
+  start: number,
+  random: Random = Math.random,
+): SleepFlight {
+  const between = (min: number, max: number) => randomBetween(min, max, random)
   return {
     start,
-    // Small differences only, so a Z never gains on the one ahead of it.
-    duration: stream.duration * randomBetween(0.98, 1.02),
-    originX: stream.originX + randomBetween(-0.5, 0.5),
-    originY: stream.originY + randomBetween(-0.5, 0.5),
-    heading: stream.heading + randomBetween(-3, 3),
-    distance: stream.distance + randomBetween(-1.5, 1.5),
-    size: randomBetween(0.94, 1.02),
-    sway: randomBetween(2.5, 4.5) * (Math.random() < 0.5 ? -1 : 1),
-    swayCycles: randomBetween(0.75, 1.25),
-    swayPhase: randomBetween(0, 2 * Math.PI),
-    tilt: randomBetween(-6, 10),
+    // Every Z leaves from the same point and floats as far over as long, so the one behind never
+    // gains on the one ahead as it slows near the top. Jitter there (±0.5 px at the head, ±2% of
+    // the time, ±1.5 px of the way) let a quick, far-floating Z close in on a slow, short one and
+    // reach it; varying only its heading and sway keeps every draw clear of the one ahead.
+    duration: stream.duration,
+    originX: stream.originX,
+    originY: stream.originY,
+    heading: stream.heading + between(-3, 3),
+    distance: stream.distance,
+    size: between(0.94, 1.02),
+    sway: between(2.5, 4.5) * (random() < 0.5 ? -1 : 1),
+    swayCycles: between(0.75, 1.25),
+    swayPhase: between(0, 2 * Math.PI),
+    tilt: between(-6, 10),
   }
 }
 
