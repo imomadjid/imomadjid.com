@@ -65,16 +65,18 @@ export const galleryTuning = {
     /** How large the grid the photos land in is, against the tile: 0.88 is 88%. */
     scale: 0.88,
     /**
-     * The photos' flight into that grid: the close's response, so they set off as quickly (from
-     * rest a spring's first pull doesn't depend on its damping), but overdamped (damping ratio
-     * 1.3, a bounce of -0.3), so they slow down sooner and creep the last of the way into the
-     * 4x4, which shows longer.
+     * The photos' flight into that grid, a long ease-out: heavily overdamped (damping ratio 2, a
+     * bounce of -1), which is close to an exponential ease-out, its response fitted so it is
+     * halfway at the same moment as the previous, gentler spring (0.38 s, a bounce of -0.3). So it
+     * looks as quick, but glides longer into the 4x4: from 90% to 98% of its way takes 0.25 s,
+     * against 0.21 s. A single spring can't glide much longer, and damping much heavier would
+     * need a finer integration step than the flights take.
      */
-    flight: spring(0.38, -0.3),
+    flight: spring(0.265, -1),
     /**
      * `expand.spread` for that flight: the nearest photo still leads, but the farthest trail on
-     * springs only a quarter slower, since an overdamped spring's long tail would leave them
-     * creeping in after the rest have made the 4x4.
+     * springs only a quarter slower, since the long tail would leave them creeping in after the
+     * rest have made the 4x4.
      */
     spread: 0.25,
     /**
@@ -83,12 +85,11 @@ export const galleryTuning = {
      */
     motion: spring(0.65, 0.15),
     /**
-     * When the spring on sets off, in the slowest photo's way (its delay and response): as the
-     * last photo creeps into the small grid (`flight` is within 3% of it 1.3 responses in), so
-     * the whole 4x4 holds still a moment before it springs on. It starts from rest, so the turn
-     * is one motion.
+     * When the spring on sets off: once the slowest photo has made this share of its way into
+     * the small grid (counting its delay), so the whole 4x4 shows, gliding the last of the way,
+     * before it springs on. It starts from rest, so the turn is one motion.
      */
-    start: 1.3,
+    start: 0.99,
     /** The See more tile's grid shrinking to `scale` while pressed, and back. */
     press: spring(0.3, 0.15),
   },
