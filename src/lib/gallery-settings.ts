@@ -65,16 +65,30 @@ export const galleryTuning = {
     /** How large the grid the photos land in is, against the tile: 0.88 is 88%. */
     scale: 0.88,
     /**
+     * The photos' flight into that grid: the close's response, so they set off as quickly (from
+     * rest a spring's first pull doesn't depend on its damping), but overdamped (damping ratio
+     * 1.3, a bounce of -0.3), so they slow down sooner and creep the last of the way into the
+     * 4x4, which shows longer.
+     */
+    flight: spring(0.38, -0.3),
+    /**
+     * `expand.spread` for that flight: the nearest photo still leads, but the farthest trail on
+     * springs only a quarter slower, since an overdamped spring's long tail would leave them
+     * creeping in after the rest have made the 4x4.
+     */
+    spread: 0.25,
+    /**
      * The spring on into the tile: relaxed, so the whole grid shows a moment before it eases on,
      * with a little bounce, so it springs rather than eases.
      */
     motion: spring(0.65, 0.15),
     /**
-     * How far into the close's response the spring on sets off: as the photos land in the small
-     * grid (a spring without bounce is within 1% of its target 1.06 responses in), so it reads
-     * as a 4x4 before it springs on. It starts from rest, so the turn is one motion.
+     * When the spring on sets off, in the slowest photo's way (its delay and response): as the
+     * last photo creeps into the small grid (`flight` is within 3% of it 1.3 responses in), so
+     * the whole 4x4 holds still a moment before it springs on. It starts from rest, so the turn
+     * is one motion.
      */
-    start: 1.2,
+    start: 1.3,
     /** The See more tile's grid shrinking to `scale` while pressed, and back. */
     press: spring(0.3, 0.15),
   },
