@@ -32,7 +32,7 @@ import type { Rect } from '#/lib/gallery-flight-geometry'
 import { decodedImage, decodedNow } from '#/lib/gallery-images'
 import { masonryColumns, tileCells } from '#/lib/gallery-masonry'
 import type { PhotoZoomTuning } from '#/lib/gallery-photo-zoom'
-import { galleryTuning } from '#/lib/gallery-settings'
+import type { GalleryTuning } from '#/lib/gallery-settings'
 import type { LiveGlassSource } from '#/lib/live-glass-source'
 import { fullScaleRect, recedeClass } from '#/lib/page-recede'
 import { SEE_MORE_CELL_RADIUS, seeMoreCellRect, seeMoreRestZoom } from '#/lib/see-more-grid'
@@ -205,6 +205,7 @@ export function useSeeMoreOverlay({
   zoomedOutRef,
   zoomTileRef,
   scrollsPage,
+  landing,
 }: {
   stage: FlightStage
   photos: readonly GalleryPhoto[]
@@ -213,6 +214,8 @@ export function useSeeMoreOverlay({
   zoomedOutRef: RefObject<boolean>
   zoomTileRef: RefObject<((zoomedOut: boolean) => void) | null>
   scrollsPage: boolean
+  /** The close's landing: galleryTuning.landing, or DialKit's on the dev tools. */
+  landing: GalleryTuning['landing']
 }) {
   const [shown, setShown] = useState<Shown | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
@@ -354,7 +357,7 @@ export function useSeeMoreOverlay({
     if (hovered && !zoomedOutRef.current) zoomTileRef.current?.(true)
     // The flight lands in the whole grid a little small, and springs on from there into the
     // tile as it shows it, in one motion (Flight.flyCells' `settle`).
-    const { landing: settle } = galleryTuning
+    const settle = landing
     const to = tilePoses(aspects, tileRect, settle.scale, columns)
     const rest = tilePoses(
       aspects,
