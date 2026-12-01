@@ -17,7 +17,7 @@ const POINT_VALUES = 4
 export type MeshPose = { corners: Quad; texels: Quad; radius: number }
 
 /** The value at (u, v) across four corners' values: top left, top right, bottom right, bottom left. */
-export function bilinear(corners: readonly number[], u: number, v: number) {
+function bilinear(corners: readonly number[], u: number, v: number) {
   const top = corners[0] + (corners[1] - corners[0]) * u
   const bottom = corners[3] + (corners[2] - corners[3]) * u
   return top + (bottom - top) * v
