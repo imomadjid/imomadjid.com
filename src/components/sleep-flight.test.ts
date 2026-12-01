@@ -2,20 +2,35 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 
 import { createFlight, createStream, emitEvery, flightPose, maxBank } from './sleep-flight'
-import type { SleepFlight } from './sleep-flight'
+import type { Random, SleepFlight } from './sleep-flight'
 
-// Sleeps of a minute's Z's each, let out as the particles let them out.
-function sleep(): SleepFlight[] {
-  const stream = createStream()
+// Mulberry32: a small seeded generator, so a failing sleep reproduces from its seed.
+function seeded(seed: number): Random {
+  let state = seed >>> 0
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0
+    let t = state
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+// Sleeps of a minute's Z's each, let out as the particles let them out. `SLEEP_SEED` shifts the
+// seeds, to try other draws.
+const firstSeed = Number(process.env.SLEEP_SEED ?? 0)
+function sleep(seed: number): SleepFlight[] {
+  const random = seeded(seed)
+  const stream = createStream(random)
   const flights: SleepFlight[] = []
   let start = 0
   for (let index = 0; index < 36; index++) {
-    flights.push(createFlight(stream, start))
-    start += emitEvery.min + Math.random() * (emitEvery.max - emitEvery.min)
+    flights.push(createFlight(stream, start, random))
+    start += emitEvery.min + random() * (emitEvery.max - emitEvery.min)
   }
   return flights
 }
-const sleeps = Array.from({ length: 60 }, sleep)
+const sleeps = Array.from({ length: 60 }, (_, index) => sleep(firstSeed + index))
 const flights = sleeps.flat()
 const steps = 200
 
@@ -77,7 +92,8 @@ void test('a Z grows over its whole life', () => {
 })
 
 void test('a Z never reaches the one ahead of it', () => {
-  for (const flights of sleeps) {
+  for (const [sleepIndex, flights] of sleeps.entries()) {
+    const seed = firstSeed + sleepIndex
     for (let index = 1; index < flights.length; index++) {
       const [ahead, behind] = [flights[index - 1], flights[index]]
       for (let time = behind.start; time <= ahead.start + ahead.duration; time += 40) {
@@ -86,8 +102,10 @@ void test('a Z never reaches the one ahead of it', () => {
         if (a.opacity < 0.3 || b.opacity < 0.3) continue
         // A Z's box is about 13 px wide at full size, and the glyph's corners sit inside it, so at
         // worst two Z's brush, where the newer one's ring parts them.
-        assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > 0.9 * 6.5 * (a.scale + b.scale))
-        assert.ok(Math.hypot(a.x, a.y) > Math.hypot(b.x, b.y))
+        const apart = Math.hypot(a.x - b.x, a.y - b.y)
+        const clear = 0.9 * 6.5 * (a.scale + b.scale)
+        assert.ok(apart > clear, `seed ${seed}, Z ${index}: ${apart} px apart, under ${clear}`)
+        assert.ok(Math.hypot(a.x, a.y) > Math.hypot(b.x, b.y), `seed ${seed}, Z ${index}: passed`)
       }
     }
   }
