@@ -32,6 +32,8 @@ export type Visit = {
   userAgent: string
   language: string
   geo: Geo
+  // The network the address belongs to, its AS number, as Cloudflare reads it.
+  asn?: number
 }
 
 export type Pile = {
@@ -87,6 +89,19 @@ export function isBot(userAgent: string) {
     )
   )
 }
+
+// Cloud and hosting networks, where people don't browse from but automated browsers run: AWS,
+// Google Cloud (whose customers, Anthropic among them, show under their own names), Azure, Oracle,
+// IBM, Alibaba, Tencent, Huawei, DigitalOcean, Linode, Vultr, Hetzner, OVH, Scaleway, Contabo,
+// Leaseweb, and M247 and Datacamp, which most commercial VPNs rent. A VPN there gets no stamp;
+// iCloud Private Relay and Cloudflare's WARP leave from Akamai, Fastly and Cloudflare, not here.
+const dataCentres = new Set([
+  16509, 14618, 8987, 396982, 15169, 19527, 8075, 31898, 36351, 45102, 37963, 132203, 45090, 136907,
+  14061, 63949, 20473, 24940, 213230, 16276, 12876, 51167, 60781, 28753, 9009, 212238,
+])
+
+/** Whether an address's network is a data centre's, whose visitors are machines (`dataCentres`). */
+export const fromDataCentre = (asn: number | undefined) => asn !== undefined && dataCentres.has(asn)
 
 /**
  * The part of an address one household holds: an IPv4 address whole, an IPv6 one's /64, since a
@@ -201,17 +216,26 @@ const regionOutlines = 'backfill:region-outlines-2026-11'
 // bag, as a visitor with its number would be dealt it there, keeping its frame and style.
 const regionFixBackfill = 'fix:region-fixes-2026-11'
 
-// Stamps that weren't visitors' and are taken off the pile, once, as a backfill is run. Each names
-// its place and day as well as its number, so a ledger where those numbers are someone else's
-// (the dev site's) keeps them.
-const strayStamps = {
-  name: 'cleanup:test-stamps-2026-11-27',
-  // A browser test of the in-app browser bar on 27 November 2026 tapped the live page from a cloud
-  // machine whose address places it in Columbus, Ohio.
-  stamps: [49, 50, 51],
-  place: 'us-ohio-columbus',
-  date: { day: 26, month: 10, year: 2026 },
-}
+// Stamps that weren't visitors' and are taken off the pile, once each, as a backfill is run. Each
+// names its place and day as well as its numbers, so a ledger where those numbers are someone
+// else's keeps them.
+const strayStamps = [
+  {
+    name: 'cleanup:test-stamps-2026-11-27',
+    // A browser test of the in-app browser bar on 27 November 2026 tapped the live page from a
+    // cloud machine whose address places it in Columbus, Ohio.
+    stamps: [49, 50, 51],
+    place: 'us-ohio-columbus',
+    date: { day: 26, month: 10, year: 2026 },
+  },
+  {
+    name: 'cleanup:dev-test-stamps-2026-12-01',
+    // The same tests on the dev site, before data centres' visitors went unstamped.
+    stamps: [1, 2, 3, 6, 7, 8, 9, 10],
+    place: 'us-ohio-columbus',
+    date: { day: 26, month: 10, year: 2026 },
+  },
+]
 
 const stampColumns = `v.idx, v.ordinal, v.day, v.month, v.year, v.deal, v.print,
   p.key, p.name, p.region, p.country, p.country_code, p.outline`
@@ -303,9 +327,11 @@ export class Ledger {
       this.#moveToFixedRegions()
       sql.exec('INSERT INTO meta (key, value) VALUES (?, ?)', regionFixBackfill, String(now()))
     }
-    if (sql.exec('SELECT value FROM meta WHERE key = ?', strayStamps.name).toArray().length === 0) {
-      this.#removeStrayStamps()
-      sql.exec('INSERT INTO meta (key, value) VALUES (?, ?)', strayStamps.name, String(now()))
+    for (const stray of strayStamps) {
+      if (sql.exec('SELECT value FROM meta WHERE key = ?', stray.name).toArray().length > 0)
+        continue
+      this.#removeStrayStamps(stray)
+      sql.exec('INSERT INTO meta (key, value) VALUES (?, ?)', stray.name, String(now()))
     }
   }
 
@@ -347,11 +373,10 @@ export class Ledger {
   }
 
   /**
-   * Takes `strayStamps` off the pile: their records, the fingerprints that would find them again,
+   * Takes one of `strayStamps` off the pile: their records, the fingerprints that would find them again,
    * and their count among their place's visitors. The numbers after them stay as they are.
    */
-  #removeStrayStamps() {
-    const { stamps, place, date } = strayStamps
+  #removeStrayStamps({ stamps, place, date }: (typeof strayStamps)[number]) {
     for (const index of stamps) {
       const row = this.#sql
         .exec(
@@ -519,7 +544,8 @@ export class Ledger {
       this.#remember(fingerprint, found, now)
       return { visitor: found, pile: this.#pile(found) }
     }
-    const place = isBot(visit.userAgent) ? undefined : placeFor(visit.geo)
+    const machine = isBot(visit.userAgent) || fromDataCentre(visit.asn)
+    const place = machine ? undefined : placeFor(visit.geo)
     const full = counts.some(
       ({ hash, limit }) =>
         this.#scalar('SELECT stamps AS n FROM stamped WHERE hash = ?', hash) >= limit,

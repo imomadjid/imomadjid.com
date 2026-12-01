@@ -7,6 +7,8 @@ import type { LedgerStats, Pile } from '#/lib/postmark-ledger'
 // looked at then and the visitor is stamped on their first move of the mouse, click, key,
 // wheel or touch anywhere on the page, however far they scroll. It takes an action as the
 // browser reports it rather than as a script sends it, so a page that only loads stamps no one.
+// A browser under automation (`navigator.webdriver`, as Playwright, Puppeteer and Selenium leave
+// it) reports its scripted actions as real ones, so it looks at the pile but is never stamped.
 // With the dev tools, once they have a stamp, their tab checks in every minute it shows, and as it
 // comes back into view, for the online count.
 
@@ -96,6 +98,7 @@ function start() {
       if (found && !pile) publish(found)
     })
     .catch(() => {})
+  if (navigator.webdriver) return
   for (const action of actions)
     window.addEventListener(action, stampOnAction, { capture: true, passive: true })
 }
