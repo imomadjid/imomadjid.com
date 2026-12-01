@@ -1,6 +1,15 @@
-import { effect } from 'vgpu'
+import { draw, effect } from 'vgpu'
 
-import { springOf, stepSprings } from '#/lib/flight-springs'
+import {
+  FLIGHT_GRID,
+  headings,
+  meshMotion,
+  meshPoints,
+  meshValues,
+  stepDelayed,
+} from '#/lib/flight-mesh'
+import type { DelayedLeg } from '#/lib/flight-mesh'
+import { springOf } from '#/lib/flight-springs'
 import type { Spring, SpringState } from '#/lib/flight-springs'
 import { imageAspect } from '#/lib/gallery-flight-geometry'
 import type { Point, Quad, Rect } from '#/lib/gallery-flight-geometry'
@@ -36,6 +45,14 @@ export type FlightTuning = {
    * slower. A move with every corner as far to go stays together on the response itself.
    */
   spread: number
+  /**
+   * How late a single photo's far corner sets off, in responses of its spring, for a corner that
+   * lags by the viewport's whole diagonal (cornerLags), and every point between in proportion, so
+   * its edges bend on the way. 0 keeps them nearly straight. The See more cells don't bend.
+   */
+  bend: number
+  /** How long each of its points eases into its spring, in responses (meshMotion). */
+  ease: number
   /** Seconds a photo landed back in its tile takes to fade into the lit tile beneath. */
   relight: number
 }
@@ -55,10 +72,11 @@ type Direction = 'open' | 'close'
 
 export type Flight = {
   /**
-   * Moves `photo` from `from` to `to` on the open or the close spring, each corner on its own,
-   * spread about the response by its lag (see cornerLags and `spread`), as Apple spreads the rows
-   * of its app-open mesh. A flight that interrupts another of the same kind turns its
-   * corners around from where they are, keeping their speed, and ignores `from`. Resolves true
+   * Moves `photo` from `from` to `to` on the open or the close spring as a mesh of points, each on
+   * its own spring spread about the response by its lag (see cornerLags and `spread`), as Apple
+   * spreads the rows of its app-open mesh, and setting off later the more it lags (`bend`), so
+   * the photo bends on the way. A flight that interrupts another of the same kind turns its
+   * points around from where they are, keeping their speed, and ignores `from`. Resolves true
    * when it lands, holding the last frame until `clear`, or false when a newer flight or a
    * failure ends it first.
    */
@@ -100,17 +118,14 @@ export type Flight = {
 
 type Kind = 'photo' | 'cells'
 
-type Leg = {
-  /** Every pose's values, flattened (see poseValues). */
-  targets: readonly number[]
-  springs: readonly Spring[]
-  tolerances: readonly number[]
+type Leg = DelayedLeg & {
   /** When the last frame stepped the springs. */
   last: number
   land: (landed: boolean) => void
 }
 
-// A pose's values: its corners' x and y, its texels' u and v, its radius and its blend.
+// A cell's pose's values: its corners' x and y, its texels' u and v, its radius and its blend. A
+// single photo's are its mesh's (meshValues).
 const POSE_VALUES = 18
 // Each value snaps on once this close: a tenth of a pixel, a ten-thousandth of the photo.
 const POSE_TOLERANCES = [
@@ -153,6 +168,33 @@ function poseSprings(config: TransitionConfig, scales: readonly number[]): Sprin
   )
 }
 
+/**
+ * The cells' springs, which all set off at once: the lags spread about their middle, so a move
+ * whose corners all lag alike keeps the response, and the leader is as much quicker as the last
+ * corner is slower.
+ */
+function cellsMotion(
+  config: TransitionConfig,
+  lags: readonly (readonly number[])[],
+  spread: number,
+  count: number,
+) {
+  const all = lags.flat()
+  const middle = (Math.min(...all) + Math.max(...all)) / 2
+  const springs = lags.flatMap((cornerLags) =>
+    poseSprings(
+      config,
+      cornerLags.map((lag) => Math.max(0.1, 1 + 2 * spread * (lag - middle))),
+    ),
+  )
+  return {
+    springs,
+    delays: Array.from({ length: count }, () => 0),
+    ramps: Array.from({ length: count }, () => 0),
+    tolerances: Array.from({ length: count }, (_, index) => POSE_TOLERANCES[index % POSE_VALUES]),
+  }
+}
+
 /** How far any corner of `poses` still is from its place in `places`, at the farthest. */
 function farthestFrom(poses: readonly FlightPose[], places: readonly Quad[]) {
   let farthest = 0
@@ -174,8 +216,10 @@ function quadVectors([a, b, c, d]: Quad) {
 
 /**
  * Draws photos flying between their tiles and the full-screen view or the See more overlay on a
- * canvas that covers the viewport. Each photo is a quad whose corners all start at once, each on
- * its own spring, its response spread about the tuning's by the caller's lag for that corner.
+ * canvas that covers the viewport. A single photo is a mesh that bends as its points set off one
+ * after another (src/lib/flight-mesh.ts); the See more cells are quads whose corners all start
+ * at once. Either way each moves on its own spring, its response spread about the tuning's by the
+ * caller's lag for that corner.
  */
 export async function startGalleryFlight(
   canvas: HTMLCanvasElement,
@@ -190,9 +234,12 @@ export async function startGalleryFlight(
     life.assertLive()
     const output = gallerySurface(gpu, canvas, life)
     const sampler = photoSampler(gpu)
-    const photoFlight = effect(gpu, flightSource, {
+    const photoFlight = draw(gpu, {
+      shader: flightSource,
       label: 'gallery-flight',
       blend: 'premultiplied',
+      // Two triangles per cell of the mesh.
+      vertices: (FLIGHT_GRID - 1) ** 2 * 6,
     })
     life.onDispose(() => photoFlight.dispose())
     const cellsFlight = effect(gpu, cellsFlightSource, {
@@ -234,18 +281,12 @@ export async function startGalleryFlight(
       cellPhotos?.destroy()
     })
 
-    function renderPhoto(pose: FlightPose) {
-      const [topCorners, bottomCorners] = quadVectors(pose.corners)
-      const [topTexels, bottomTexels] = quadVectors(pose.texels)
+    function renderPhoto(values: readonly number[]) {
       photoFlight.set({
         params: {
           size: [canvas.clientWidth, canvas.clientHeight],
           dpr: output.dpr,
-          radius: pose.radius,
-          topCorners,
-          bottomCorners,
-          topTexels,
-          bottomTexels,
+          ...meshPoints(values),
         },
       })
       drawPass(gpu, life, output, photoFlight)
@@ -274,7 +315,7 @@ export async function startGalleryFlight(
 
     function render() {
       if (!motion) drawPass(gpu, life, output, null)
-      else if (motion.kind === 'photo') renderPhoto(poseAt(motion.state.values, 0))
+      else if (motion.kind === 'photo') renderPhoto(motion.state.values)
       else {
         const { photos, state } = motion
         renderCells(photos.map((_, index) => poseAt(state.values, index)))
@@ -290,9 +331,7 @@ export async function startGalleryFlight(
       // Reduced motion lands at once.
       if (reducedMotion.matches)
         motion.state = { values: [...leg.targets], velocities: leg.targets.map(() => 0) }
-      const landed =
-        reducedMotion.matches ||
-        stepSprings(motion.state, leg.targets, leg.springs, leg.tolerances, dt)
+      const landed = reducedMotion.matches || stepDelayed(motion.state, leg, dt)
       render()
       if (life.disposed()) return
       if (landed) {
@@ -319,32 +358,41 @@ export async function startGalleryFlight(
         direction: Direction
       },
     ) {
-      // A flight still in the air with the same photos turns around where it is, at its speed.
+      // A flight still in the air with the same photos turns around where it is, at its speed,
+      // its points that set off later still heading where they were until they do.
       const turning =
         leg !== null &&
         motion?.kind === kind &&
         motion.photos.length === photos.length &&
         motion.photos.every((photo, index) => photo === photos[index])
+      const before = turning && leg ? headings(leg) : null
       leg?.land(false)
+      const valuesOf = (poses: readonly FlightPose[]) =>
+        kind === 'photo' ? meshValues(poses[0]) : poses.flatMap(poseValues)
       if (!turning) {
-        const values = from.flatMap(poseValues)
+        const values = valuesOf(from)
         motion = { kind, photos, state: { values, velocities: values.map(() => 0) } }
       }
       const config = direction === 'open' ? tuning.open : tuning.close
-      // The lags spread about their middle, so a move whose corners all lag alike keeps the
-      // response, and the leader is as much quicker as the last corner is slower.
-      const all = lags.flat()
-      const middle = (Math.min(...all) + Math.max(...all)) / 2
-      const springs = lags.flatMap((cornerLags) =>
-        poseSprings(
-          config,
-          cornerLags.map((lag) => Math.max(0.1, 1 + 2 * tuning.spread * (lag - middle))),
-        ),
-      )
+      const targets = valuesOf(to)
+      const { springs, delays, ramps, tolerances } =
+        kind === 'photo'
+          ? meshMotion(config, lags[0], tuning)
+          : cellsMotion(config, lags, tuning.spread, targets.length)
+      // From rest, a point waiting to set off waits where it is.
+      const held = before ?? [...(motion?.state.values ?? targets)]
       return new Promise<boolean>((land) => {
-        const targets = to.flatMap(poseValues)
-        const tolerances = targets.map((_, index) => POSE_TOLERANCES[index % POSE_VALUES])
-        leg = { targets, springs, tolerances, last: performance.now(), land }
+        leg = {
+          targets,
+          held,
+          delays,
+          ramps,
+          springs,
+          tolerances,
+          elapsed: 0,
+          last: performance.now(),
+          land,
+        }
         cancelAnimationFrame(frameId)
         // Draw the starting pose now, so it is on screen in the same frame as the caller's swap.
         step(performance.now())

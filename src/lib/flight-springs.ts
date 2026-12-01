@@ -48,28 +48,51 @@ export function stepSprings(
   tolerances: readonly number[],
   dt: number,
 ): boolean {
-  const { values, velocities } = state
   let settled = true
   for (const [index, target] of targets.entries()) {
-    const { omega, zeta } = springs[index]
-    let value = values[index]
-    let velocity = velocities[index]
-    for (let left = dt; left > 0; left -= SUBSTEP) {
-      const h = Math.min(SUBSTEP, left)
-      velocity += (-omega * omega * (value - target) - 2 * zeta * omega * velocity) * h
-      value += velocity * h
-    }
-    const tolerance = tolerances[index]
-    if (Math.abs(value - target) < tolerance && Math.abs(velocity) < tolerance * 10) {
-      value = target
-      velocity = 0
-    } else {
-      settled = false
-    }
-    values[index] = value
-    velocities[index] = velocity
+    integrate(state, index, () => target, springs[index], dt)
+    if (!snap(state, index, target, tolerances[index])) settled = false
   }
   return settled
+}
+
+/**
+ * Moves value `index` of `state` toward its target on `spring` for `dt` seconds, the target
+ * given at each moment as a function of the seconds since this call, so it can move.
+ */
+export function integrate(
+  state: SpringState,
+  index: number,
+  target: (seconds: number) => number,
+  spring: Spring,
+  dt: number,
+) {
+  const { omega, zeta } = spring
+  let value = state.values[index]
+  let velocity = state.velocities[index]
+  for (let done = 0; done < dt; done += SUBSTEP) {
+    const h = Math.min(SUBSTEP, dt - done)
+    velocity += (-omega * omega * (value - target(done + h)) - 2 * zeta * omega * velocity) * h
+    value += velocity * h
+  }
+  state.values[index] = value
+  state.velocities[index] = velocity
+}
+
+/**
+ * Snaps value `index` of `state` onto `target` once it is within `tolerance` of it and slower
+ * than ten tolerances a second. True if it has.
+ */
+export function snap(state: SpringState, index: number, target: number, tolerance: number) {
+  const { values, velocities } = state
+  if (
+    Math.abs(values[index] - target) >= tolerance ||
+    Math.abs(velocities[index]) >= tolerance * 10
+  )
+    return false
+  values[index] = target
+  velocities[index] = 0
+  return true
 }
 
 /**
