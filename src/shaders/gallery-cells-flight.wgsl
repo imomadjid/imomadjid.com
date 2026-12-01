@@ -16,18 +16,24 @@ struct CellsFlightParams {
   dpr: f32,
   // How many cells to draw, at most 16.
   count: f32,
-  // The See more tile's box and corner radius, in CSS pixels. The cells are clipped to it grown by
-  // a margin, how far they still are from their places in the tile, with an edge that softens
-  // outward by half the margin: cells the tile's 2x crop leaves out slide under its rim, fading,
-  // as they land, and at the margin's 0 the edge is the tile's own.
+  // The See more tile's box and corner radius, in CSS pixels. Each cell is clipped to it grown by
+  // its own margin (styles' z): no cell is ever cut while it flies, and one home is cut by the
+  // tile's own edge, as the tile cuts its grid.
   clipRadius: f32,
-  clipMargin: f32,
   clip: vec4f,
+  // A close that lands in the whole grid and zooms on into the tile (flyCells' `settle`): the
+  // point the zoom is about, how far it has magnified the grid it landed in, and 1 if there is
+  // one. Then each pixel is clipped where its place in that grid (`places`) shows, zoomed, so
+  // nothing is cut for where it flies, only for what the tile's edge will hide once it is home.
+  zoom: vec4f,
+  // Cell i's place in the grid the close lands in: its box's origin, then its size, in CSS pixels.
+  places: array<vec4f, 16>,
   // Cell i's points, row by row from the top left, at POINTS * i: each one's position in CSS
   // pixels, then its texture coordinate. A layer holds its whole photo squeezed square, so these
   // are the photo's own coordinates.
   points: array<vec4f, 1296>,
-  // Cell i's corner radius in CSS pixels, then how far it has turned into the photo it becomes.
+  // Cell i's corner radius in CSS pixels, how far it has turned into the photo it becomes, and
+  // its clip's margin: how far its farthest point still is from its place, in CSS pixels.
   styles: array<vec4f, 16>,
   // Cell i's layer, the layer of the photo it becomes, and that photo's aspect.
   layers: array<vec4f, 16>,
@@ -111,17 +117,20 @@ fn fs_main(in: Vertex) -> @location(0) vec4f {
   let edge = roundedBox((in.plane - 0.5) * size, size * 0.5, radius);
   let coverage = clamp(0.5 - edge * params.dpr, 0.0, 1.0);
 
-  let p = in.position.xy / params.dpr;
-  let margin = params.clipMargin;
+  // Zooming into the tile, this pixel's place in the landed grid, zoomed; else the pixel itself,
+  // against the box grown by the cell's margin.
+  let zooming = params.zoom.w > 0.5;
+  let place = params.places[in.cell];
+  let zoomed = params.zoom.xy + (place.xy + in.plane * place.zw - params.zoom.xy) * params.zoom.z;
+  let p = select(in.position.xy / params.dpr, zoomed, zooming);
+  let margin = select(style.z, 0.0, zooming);
   let clipHalf = params.clip.zw * 0.5 + margin;
   let clipEdge = roundedBox(
     p - params.clip.xy - params.clip.zw * 0.5,
     clipHalf,
     min(params.clipRadius + margin, min(clipHalf.x, clipHalf.y)),
   );
-  let pixel = 1.0 / params.dpr;
-  let soft = max(margin * 0.5, pixel);
-  let clipCover = 1.0 - smoothstep(-0.5 * pixel, soft - 0.5 * pixel, clipEdge);
+  let clipCover = clamp(0.5 - clipEdge * params.dpr, 0.0, 1.0);
   let cover = coverage * clipCover;
   return vec4f(rgb * cover, cover);
 }

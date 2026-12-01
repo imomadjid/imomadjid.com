@@ -29,6 +29,34 @@ function responseSpring(response: number, ratio: number): Spring {
   return { omega: (2 * Math.PI) / Math.max(response, 1e-3), zeta: Math.max(0.05, ratio) }
 }
 
+/**
+ * Where `spring` has taken a value from rest at 0 toward 1, `t` seconds after letting it go, and
+ * how fast it moves then: the spring's step response, worked out rather than stepped, so a move
+ * laid over another can be read at any moment.
+ */
+export function springStep({ omega, zeta }: Spring, t: number) {
+  if (t <= 0) return { value: 0, velocity: 0 }
+  if (zeta < 1 - 1e-6) {
+    const damped = omega * Math.sqrt(1 - zeta * zeta)
+    const decay = Math.exp(-zeta * omega * t)
+    return {
+      value: 1 - decay * (Math.cos(damped * t) + ((zeta * omega) / damped) * Math.sin(damped * t)),
+      velocity: ((decay * omega * omega) / damped) * Math.sin(damped * t),
+    }
+  }
+  if (zeta <= 1 + 1e-6) {
+    const decay = Math.exp(-omega * t)
+    return { value: 1 - (1 + omega * t) * decay, velocity: omega * omega * t * decay }
+  }
+  const root = omega * Math.sqrt(zeta * zeta - 1)
+  const [fast, slow] = [-zeta * omega - root, -zeta * omega + root]
+  const [a, b] = [Math.exp(fast * t), Math.exp(slow * t)]
+  return {
+    value: 1 + (slow * a - fast * b) / (fast - slow),
+    velocity: (fast * slow * (a - b)) / (fast - slow),
+  }
+}
+
 /** Values moving on springs, with their speeds in units a second. */
 export type SpringState = { values: number[]; velocities: number[] }
 

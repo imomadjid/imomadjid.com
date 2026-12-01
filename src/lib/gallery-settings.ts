@@ -56,6 +56,21 @@ export const galleryTuning = {
     /** Seconds a closed photo takes to fade into its tile, bringing the Sunlit light back in. */
     relight: 0.3,
   },
+  /**
+   * The See more close's landing: the photos fly into the tile's whole 4x4 grid a little small,
+   * and the grid springs on from there into the tile's 2x crop (or the whole grid it shows
+   * zoomed out, or a phone's 2x2), in one motion, as the springs carry the photos home.
+   */
+  landing: {
+    /** How large the grid the photos land in is, against the tile: 0.88 is 88%. */
+    scale: 0.88,
+    /** The spring on into the tile. A little bounce, so it springs rather than eases. */
+    motion: spring(0.5, 0.2),
+    /** How far into the close's response the spring on sets off, under way before they land. */
+    start: 0.75,
+    /** The See more tile's grid shrinking to `scale` while pressed, and back. */
+    press: spring(0.3, 0.15),
+  },
   /** The exposure readout under an open photo. */
   readout: {
     /**

@@ -12,8 +12,8 @@ import {
   stepDelayed,
 } from '#/lib/flight-mesh'
 import type { DelayedLeg } from '#/lib/flight-mesh'
-import { springOf } from '#/lib/flight-springs'
-import type { SpringState } from '#/lib/flight-springs'
+import { springOf, springResponse, springStep } from '#/lib/flight-springs'
+import type { Spring, SpringState } from '#/lib/flight-springs'
 import { imageAspect } from '#/lib/gallery-flight-geometry'
 import type { Quad, Rect } from '#/lib/gallery-flight-geometry'
 import {
@@ -97,13 +97,21 @@ export type Flight = {
   }) => Promise<boolean>
   /**
    * Moves up to 16 photos at once, as `fly` moves one, each a smaller mesh: photo i from `from[i]`
-   * to `to[i]` with `lags[i]`, led across all of them (meshMotion's `across`). Their texels are each photo's own coordinates, whole photo 0 to 1. They are clipped
-   * to `clip` (a rounded box) grown by how far they still are from their poses at its end (`from`
-   * opening, `to` closing), at the farthest point of any, with an edge as soft as half that: far
-   * from the box they are free of it, and as they all near it, cells whose places lie outside it
-   * slide under its rim, fading. A cell whose place is inside the box is never clipped.
+   * to `to[i]` with `lags[i]`, led across all of them (meshMotion's `across`). Their texels are
+   * each photo's own coordinates, whole photo 0 to 1. Each is clipped to `clip` (a rounded box)
+   * grown by how far its farthest point still is from its pose at its end (`from` opening, `to`
+   * closing): a cell whose place is inside the box is never cut in flight, and one home is cut
+   * by the box's own edge.
    * Cell i crossfades into `into[i]`, if given and another photo, as its pose's blend goes from 0
    * to 1, shown as object-fit: cover shows it in the cell's shape at the time.
+   *
+   * With `settle`, the cells go on from `to` to `settle.to` on `settle.motion`'s spring, let go
+   * `settle.start` of the flight's response in, laid over the flight rather than after it, so
+   * the two make one motion: the See more close lands in the whole grid a little small and
+   * springs on into the tile's 2x crop. It must zoom the grid `to` lays out about `clip`'s
+   * middle. Then each cell is clipped where its place in `to` shows, zoomed as far as the settle
+   * has gone, rather than where it flies: nothing is cut on the way, and once home the box's own
+   * edge cuts the grid, as the tile's cuts it.
    */
   flyCells: (options: {
     photos: readonly HTMLImageElement[]
@@ -113,6 +121,7 @@ export type Flight = {
     lags: readonly (readonly number[])[]
     direction: Direction
     clip: { rect: Rect; radius: number }
+    settle?: { to: readonly FlightPose[]; motion: TransitionConfig; start: number }
   }) => Promise<boolean>
   /**
    * Swaps the photo being flown, `from`, for a sharper copy of it, `to`, mid-flight or landed, so
@@ -130,7 +139,29 @@ type Leg = DelayedLeg & {
   /** When the last frame stepped the springs. */
   last: number
   land: (landed: boolean) => void
+  /**
+   * A move laid over the leg's (flyCells' `settle`): each value goes on by its offset as
+   * `spring` takes a step from 0 to 1, let go `at` seconds into the leg.
+   */
+  settle?: Settle
 }
+
+type Settle = {
+  offsets: readonly number[]
+  spring: Spring
+  at: number
+  /** How near 1 the step must be to count as settled: a tenth of a pixel of the longest offset. */
+  tolerance: number
+}
+
+/** How far `settle` has stepped `elapsed` seconds into its leg, and how fast it moves. */
+function settleStep(settle: Settle, elapsed: number) {
+  return springStep(settle.spring, elapsed - settle.at)
+}
+
+/** `values` carried on by `settle` `step` of the way. */
+const settled = (values: readonly number[], settle: Settle | undefined, step: number) =>
+  settle ? values.map((value, index) => value + settle.offsets[index] * step) : [...values]
 
 // A cell's values: its mesh's (meshValues), then how far it has turned into the photo it becomes.
 const CELL_VALUES = meshLength(CELL_GRID) + 1
@@ -218,8 +249,18 @@ export async function startGalleryFlight(
     // What stays put through a cells flight: the uniforms that don't move, and the cells' poses at
     // the clip's end (see flyCells).
     let cells: {
-      fixed: { clipRadius: number; clip: number[]; layers: number[][] }
+      fixed: {
+        clipRadius: number
+        clip: number[]
+        layers: number[][]
+        places: number[][]
+      }
       places: readonly number[]
+      /**
+       * With a settle, the zoom it carries the grid the cells land in through: the point it is
+       * about, and how far it has magnified that grid once settled.
+       */
+      zoom?: { middle: readonly [number, number]; ratio: number }
     } | null = null
     let leg: Leg | null = null
     // Where the poses are and how fast they move, mid-flight or landed; null when cleared.
@@ -244,8 +285,13 @@ export async function startGalleryFlight(
       drawPass(gpu, life, output, photoFlight)
     }
 
-    function renderCells(values: readonly number[]) {
+    /**
+     * Draws the cells at `values`, clipped by how far `flown`, the flight alone, has to go, or
+     * with a settle, where the grid they land in shows `zoomed` of the way into the tile.
+     */
+    function renderCells(values: readonly number[], flown: readonly number[], zoomed: number) {
       if (!cells) return
+      const { places, zoom } = cells
       const count = values.length / CELL_VALUES
       const cell = (index: number) => values.slice(index * CELL_VALUES, (index + 1) * CELL_VALUES)
       // The uniform arrays are fixed-size; cells past `count` are never drawn.
@@ -257,7 +303,12 @@ export async function startGalleryFlight(
       const styles = Array.from({ length: MAX_CELLS }, (_, index) => {
         if (index >= count) return [0, 0, 0, 0]
         const own = cell(index)
-        return [own[CELL_VALUES - 2], own[CELL_VALUES - 1], 0, 0]
+        const at = (list: readonly number[]) =>
+          list.slice(index * CELL_VALUES, (index + 1) * CELL_VALUES)
+        // As wide as the cell's farthest point still is from its place, so a cell whose place is
+        // inside the box is never cut, while it flies, by what's left of its way.
+        const margin = farthestPoint(at(flown), at(places), CELL_GRID, CELL_VALUES)
+        return [own[CELL_VALUES - 2], own[CELL_VALUES - 1], margin, 0]
       })
       cellsFlight.set({
         params: {
@@ -265,11 +316,9 @@ export async function startGalleryFlight(
           size: [canvas.clientWidth, canvas.clientHeight],
           dpr: output.dpr,
           count,
-          // One window for every cell, so neighbours share its edge, as wide as the farthest point
-          // still is from its place, so no cell whose place is inside the box is ever clipped.
-          clipMargin: farthestPoint(values, cells.places, CELL_GRID, CELL_VALUES),
           points,
           styles,
+          zoom: zoom ? [...zoom.middle, 1 + (zoom.ratio - 1) * zoomed, 1] : [0, 0, 1, 0],
         },
       })
       drawPass(gpu, life, output, cellsFlight)
@@ -278,7 +327,13 @@ export async function startGalleryFlight(
     function render() {
       if (!motion) drawPass(gpu, life, output, null)
       else if (motion.kind === 'photo') renderPhoto(motion.state.values)
-      else renderCells(motion.state.values)
+      else {
+        const { values } = motion.state
+        // Landed, a settle has carried the cells all the way, into the springs' values.
+        const zoomed = leg?.settle ? settleStep(leg.settle, leg.elapsed).value : null
+        const shown = leg?.settle && zoomed !== null ? settled(values, leg.settle, zoomed) : values
+        renderCells(shown, values, zoomed ?? 1)
+      }
     }
 
     function step(now: number) {
@@ -287,10 +342,26 @@ export async function startGalleryFlight(
       // Long frames still move the springs on in real time, up to a second at once.
       const dt = Math.min(1, Math.max(0, (now - leg.last) / 1000))
       leg.last = now
-      // Reduced motion lands at once.
-      if (reducedMotion.matches)
-        motion.state = { values: [...leg.targets], velocities: leg.targets.map(() => 0) }
-      const landed = reducedMotion.matches || stepDelayed(motion.state, leg, dt)
+      // Reduced motion lands at once, settled.
+      if (reducedMotion.matches) {
+        const values = settled(leg.targets, leg.settle, 1)
+        motion.state = { values, velocities: values.map(() => 0) }
+        leg.settle = undefined
+      }
+      const flown = reducedMotion.matches || stepDelayed(motion.state, leg, dt)
+      const { settle } = leg
+      const settling = settle && settleStep(settle, leg.elapsed)
+      const landed =
+        flown &&
+        (!settling ||
+          (Math.abs(1 - settling.value) < settle.tolerance &&
+            Math.abs(settling.velocity) < settle.tolerance * 10))
+      // Landed, the settle hands its last pose to the springs, which hold it until cleared.
+      if (landed && settle) {
+        const values = settled(leg.targets, settle, 1)
+        motion.state = { values, velocities: values.map(() => 0) }
+        leg.settle = undefined
+      }
       render()
       if (life.disposed()) return
       if (landed) {
@@ -310,11 +381,13 @@ export async function startGalleryFlight(
         to,
         lags,
         direction,
+        settle,
       }: {
         from: readonly FlightPose[]
         to: readonly FlightPose[]
         lags: readonly (readonly number[])[]
         direction: Direction
+        settle?: { to: readonly FlightPose[]; motion: TransitionConfig; start: number }
       },
     ) {
       // A flight still in the air with the same photos turns around where it is, at its speed,
@@ -324,7 +397,18 @@ export async function startGalleryFlight(
         motion?.kind === kind &&
         motion.photos.length === photos.length &&
         motion.photos.every((photo, index) => photo === photos[index])
-      const before = turning && leg ? headings(leg) : null
+      let before = turning && leg ? headings(leg) : null
+      // A settle under way folds into the springs, where it has carried them and at its speed.
+      if (turning && leg?.settle && motion) {
+        const { offsets } = leg.settle
+        const { value, velocity } = settleStep(leg.settle, leg.elapsed)
+        const { values, velocities } = motion.state
+        motion.state = {
+          values: settled(values, leg.settle, value),
+          velocities: velocities.map((speed, index) => speed + offsets[index] * velocity),
+        }
+        before = before && settled(before, leg.settle, value)
+      }
       leg?.land(false)
       const valuesOf = (poses: readonly FlightPose[]) =>
         kind === 'photo' ? meshValues(poses[0]) : poses.flatMap(cellValues)
@@ -334,6 +418,9 @@ export async function startGalleryFlight(
       }
       const config = direction === 'open' ? tuning.open : tuning.close
       const targets = valuesOf(to)
+      const settleTo = settle && valuesOf(settle.to)
+      const offsets = settleTo?.map((value, index) => value - targets[index])
+      const longest = Math.max(0, ...(offsets ?? []).map(Math.abs))
       const { springs, delays, ramps, tolerances } =
         kind === 'photo' ? meshMotion(config, lags[0], tuning) : cellsMotion(config, lags, tuning)
       // From rest, a point waiting to set off waits where it is.
@@ -349,6 +436,15 @@ export async function startGalleryFlight(
           elapsed: 0,
           last: performance.now(),
           land,
+          settle:
+            settle && offsets && longest > 0
+              ? {
+                  offsets,
+                  spring: springOf(settle.motion),
+                  at: settle.start * springResponse(config),
+                  tolerance: 0.1 / longest,
+                }
+              : undefined,
         }
         cancelAnimationFrame(frameId)
         // Draw the starting pose now, so it is on screen in the same frame as the caller's swap.
@@ -378,7 +474,7 @@ export async function startGalleryFlight(
         loadPhoto(photo)
         return start('photo', [photo], { from: [from], to: [to], lags: [lags], direction })
       },
-      flyCells({ photos, into = photos, from, to, lags, direction, clip }) {
+      flyCells({ photos, into = photos, from, to, lags, direction, clip, settle }) {
         life.assertLive()
         if (photos.length > MAX_CELLS) throw new Error(`A flight draws at most ${MAX_CELLS} cells`)
         if (!cellPhotos) {
@@ -398,15 +494,29 @@ export async function startGalleryFlight(
           imageAspect(into[index]),
           0,
         ])
+        const homes = direction === 'open' ? from : to
+        const box = (pose: FlightPose) => {
+          const [[left, top], , [right, bottom]] = pose.corners
+          return [left, top, right - left, bottom - top]
+        }
+        const width = (pose: FlightPose) => box(pose)[2]
         cells = {
           fixed: {
             clipRadius: clip.radius,
             clip: [clip.rect.x, clip.rect.y, clip.rect.width, clip.rect.height],
             layers: Array.from({ length: MAX_CELLS }, (_, i) => layers[i] ?? layers[0]),
+            places: Array.from({ length: MAX_CELLS }, (_, i) =>
+              homes[i] ? box(homes[i]) : [0, 0, 0, 0],
+            ),
           },
-          places: (direction === 'open' ? from : to).flatMap(cellValues),
+          places: homes.flatMap(cellValues),
+          // A settle zooms the grid the cells land in about the box's middle.
+          zoom: settle && {
+            middle: [clip.rect.x + clip.rect.width / 2, clip.rect.y + clip.rect.height / 2],
+            ratio: width(settle.to[0]) / width(to[0]),
+          },
         }
-        return start('cells', photos, { from, to, lags, direction })
+        return start('cells', photos, { from, to, lags, direction, settle })
       },
       sharpen(from, to) {
         if (life.disposed() || motion?.kind !== 'photo' || motion.photos[0] !== from) return
