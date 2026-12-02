@@ -99,7 +99,8 @@ export function BlindWand({ settings }: { settings: AmbientSettings }) {
           aria-hidden="true"
           width="1"
           height="1"
-          className="absolute bottom-0 left-1/2 overflow-visible"
+          // Hidden until its entrance drops it in (blind-wand-engine.ts), which sets its opacity.
+          className="absolute bottom-0 left-1/2 overflow-visible motion-safe:opacity-0"
         >
           <defs>
             <linearGradient

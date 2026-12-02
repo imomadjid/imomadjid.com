@@ -27,6 +27,8 @@ export type WandPose = {
   x: number
   y: number
   angle: number
+  /** How much of the wand and its shadow shows, 0 to 1: it fades in as it enters. */
+  opacity: number
   /** Where it hangs on the hook; the hook's wire runs straight up from here. */
   hang: number
   tipStart: number
