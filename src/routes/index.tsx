@@ -337,6 +337,9 @@ function Home() {
           </Suspense>
         </div>
       </div>
+      {/* The postmark pile's foot blur, at the page's foot, which is the pile's, and outside the
+          shrinking wrapper above (src/dev/postmark-pile.tsx says why). */}
+      <div data-pile-foot className="pointer-events-none absolute inset-x-0 bottom-0" />
     </main>
   )
 }
