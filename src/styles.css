@@ -36,20 +36,37 @@
   font-display: swap;
 }
 
-/* Staged page entrance: chunks --enter-step apart, set per element with --enter-index.
-   The hidden state lives only in the keyframe, so content stays visible if it never runs. */
+/* Staged page entrance, after tcosta.com and fey.com: nothing moves, each chunk only comes into
+   focus, fading up out of a soft blur. Chunks start --enter-step apart, set per element with
+   --enter-index; WordReveal's words follow --enter-char-step per character before them, so a
+   paragraph comes into focus in reading order. The hidden state lives only in the keyframe, so
+   content stays visible if it never runs. */
 :root {
-  --enter-step: 100ms;
+  --enter-step: 150ms;
+  --enter-char-step: 0.8ms;
+  --enter-duration: 900ms;
 }
 
 @utility animate-enter {
   /* Backwards only: once it ends the element is no longer animated, so it stops forming a
      stacking context, which would hold the blind wand under the Sunlit light layer. */
-  animation: enter-fade 300ms ease-out backwards;
+  animation: enter-fade var(--enter-duration) ease-out backwards;
   animation-delay: calc(var(--enter-index, 0) * var(--enter-step));
 
   @media (prefers-reduced-motion: no-preference) {
-    animation-name: enter-rise;
+    animation-name: enter-focus;
+  }
+}
+
+/* A WordReveal word: shorter than a block, as Fey's are, since the words overlap. */
+@utility animate-enter-word {
+  animation: enter-fade 700ms ease-out backwards;
+  animation-delay: calc(
+    var(--enter-index, 0) * var(--enter-step) + var(--enter-char, 0) * var(--enter-char-step)
+  );
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation-name: enter-focus;
   }
 }
 
@@ -59,11 +76,10 @@
   }
 }
 
-@keyframes enter-rise {
+@keyframes enter-focus {
   from {
     opacity: 0;
-    transform: translateY(12px);
-    filter: blur(4px);
+    filter: blur(8px);
   }
 }
 

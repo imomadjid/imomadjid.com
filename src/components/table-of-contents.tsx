@@ -90,7 +90,8 @@ export function TableOfContents({ sections }: { sections: readonly PageSection[]
       data-table-of-contents
       className="fixed top-1/2 left-8 z-10 hidden -translate-y-1/2 lg:block"
     >
-      <ol className="animate-enter text-sm">
+      {/* Last, once the page's own words are in (src/routes/index.tsx counts its slots). */}
+      <ol className="animate-enter text-sm [--enter-index:10]">
         {sections.map(({ id, label, mark: Mark }) => (
           <li key={id}>
             <a

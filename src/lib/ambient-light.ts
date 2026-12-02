@@ -205,6 +205,7 @@ export async function startAmbient(
         wandHoleHeight: pose?.holeHeight ?? 0,
         wandLength: pose?.length ?? 0,
         wandRadius: pose?.radius ?? 0,
+        wandOpacity: pose?.opacity ?? 0,
       }
     }
     const lightAngle = () => settings.light.angle + entrance * (entranceNight ? -8 : 6)
