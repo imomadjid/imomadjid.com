@@ -22,9 +22,11 @@ struct CellsFlightParams {
   clipRadius: f32,
   clip: vec4f,
   // A close that lands in the whole grid and zooms on into the tile (flyCells' `settle`): the
-  // point the zoom is about, how far it has magnified the grid it landed in, and 1 if there is
-  // one. Then each pixel is clipped where its place in that grid (`places`) shows, zoomed, so
-  // nothing is cut for where it flies, only for what the tile's edge will hide once it is home.
+  // point the zoom is about, how far it has magnified the grid it landed in, and how far it
+  // magnifies it at rest (0 without one). Then each pixel is clipped where its place in that grid
+  // (`places`) shows, zoomed, so nothing is cut for where it flies, only for what the tile's edge
+  // will hide once it is home. A zoom past its rest grows the box with it, so a bounce swells the
+  // tile as it shows at rest rather than zooming in further within it.
   zoom: vec4f,
   // Cell i's place in the grid the close lands in: its box's origin, then its size, in CSS pixels.
   places: array<vec4f, 16>,
@@ -119,14 +121,17 @@ fn fs_main(in: Vertex) -> @location(0) vec4f {
 
   // Zooming into the tile, this pixel's place in the landed grid, zoomed; else the pixel itself,
   // against the box grown by the cell's margin.
-  let zooming = params.zoom.w > 0.5;
+  let zooming = params.zoom.w > 0.0;
   let place = params.places[in.cell];
   let zoomed = params.zoom.xy + (place.xy + in.plane * place.zw - params.zoom.xy) * params.zoom.z;
   let p = select(in.position.xy / params.dpr, zoomed, zooming);
   let margin = select(style.z, 0.0, zooming);
+  // How far a bounce has zoomed past the rest, which the box grows by about its middle (the
+  // zoom's): measuring against the box shrunk by as much grows it, rounded corners and all.
+  let swell = select(1.0, max(1.0, params.zoom.z / params.zoom.w), zooming);
   let clipHalf = params.clip.zw * 0.5 + margin;
-  let clipEdge = roundedBox(
-    p - params.clip.xy - params.clip.zw * 0.5,
+  let clipEdge = swell * roundedBox(
+    (p - params.clip.xy - params.clip.zw * 0.5) / swell,
     clipHalf,
     min(params.clipRadius + margin, min(clipHalf.x, clipHalf.y)),
   );

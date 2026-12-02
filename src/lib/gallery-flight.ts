@@ -358,7 +358,7 @@ export async function startGalleryFlight(
           count,
           points,
           styles,
-          zoom: zoom ? [...zoom.middle, 1 + (zoom.ratio - 1) * zoomed, 1] : [0, 0, 1, 0],
+          zoom: zoom ? [...zoom.middle, 1 + (zoom.ratio - 1) * zoomed, zoom.ratio] : [0, 0, 1, 0],
         },
       })
       drawPass(gpu, life, output, cellsFlight)
