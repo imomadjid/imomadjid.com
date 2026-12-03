@@ -178,7 +178,7 @@ const projects = [
   {
     name: 'Silicon Design System',
     description:
-      "A Figma design system for COMPFEST, Indonesia's largest student-held computer science event, used by more than 11,000 people.",
+      "A Figma design system used by more than 11,000 people, made for COMPFEST, Indonesia's largest student-held computer science event.",
     year: 2022,
     href: 'https://www.figma.com/community/file/1082210150893947691/silicon-design-system',
     // The Figma Community cover, cropped from 2:1 to 16:9.
