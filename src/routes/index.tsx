@@ -51,7 +51,11 @@ const structuredData = {
       jobTitle: 'Software engineer',
       worksFor: { '@type': 'Organization', name: 'DocDraft', url: 'https://docdraft.ai' },
       homeLocation: { '@type': 'Place', name: 'Jakarta, Indonesia' },
-      sameAs: ['https://github.com/imomadjid', 'https://www.linkedin.com/in/imomadjid/'],
+      sameAs: [
+        'https://github.com/imomadjid',
+        'https://www.linkedin.com/in/imomadjid/',
+        'https://x.com/imomadjid',
+      ],
     },
   ],
 }
@@ -303,6 +307,7 @@ function Home() {
                 { label: 'Email', href: 'mailto:mhmmadjid@gmail.com' },
                 { label: 'GitHub', href: 'https://github.com/imomadjid' },
                 { label: 'LinkedIn', href: 'https://www.linkedin.com/in/imomadjid/' },
+                { label: 'X', href: 'https://x.com/imomadjid' },
               ].map(({ label, href }) => (
                 <a
                   key={label}
