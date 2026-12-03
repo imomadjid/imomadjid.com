@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import type { CSSProperties } from 'react'
+import { createPortal } from 'react-dom'
 
 import { tw } from '#/lib/tw'
 import { cn } from '#/lib/utils'
@@ -198,6 +199,26 @@ export function PostmarkPile({
   )
   // The darkening covers the blur's fade, at least the bottom 120 px.
   const fade = Math.max(120, height * fadeShare)
+  // The homepage keeps a slot for the blur at the foot of `main` (src/routes/index.tsx), outside
+  // the wrapper that shrinks behind the Gallery's dialogs (src/lib/page-recede.ts). Shrunk, that
+  // wrapper is an isolated group, and the stamps' blending composites it apart: a blur inside it
+  // reads the page from before the stamps and has nothing to blur, so the foot turned sharp while
+  // shrunk and blurred back as it grew to full size. Elsewhere, as on its fixture, it stays here.
+  const footSlot = useMemo(
+    () => element?.closest('main')?.querySelector<HTMLElement>(':scope > [data-pile-foot]') ?? null,
+    [element],
+  )
+  const footBlurLayer = (
+    <div
+      className="pointer-events-none absolute inset-x-0 bottom-0"
+      style={{
+        height: fade,
+        backdropFilter: `blur(${footBlur}px)`,
+        WebkitBackdropFilter: `blur(${footBlur}px)`,
+        maskImage: blurMask,
+      }}
+    />
+  )
   // Deepest first, so the newest lie on top, and the visitor's own over them all.
   const deepestFirst = spots.filter((spot) => !spot.you).reverse()
   const yours = spots.find((spot) => spot.you)
@@ -306,15 +327,7 @@ export function PostmarkPile({
             />
           </svg>
         )}
-        <div
-          className="pointer-events-none absolute inset-x-0 bottom-0"
-          style={{
-            height: fade,
-            backdropFilter: `blur(${footBlur}px)`,
-            WebkitBackdropFilter: `blur(${footBlur}px)`,
-            maskImage: blurMask,
-          }}
-        />
+        {footSlot ? createPortal(footBlurLayer, footSlot) : footBlurLayer}
       </div>
     </section>
   )

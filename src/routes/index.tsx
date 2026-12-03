@@ -12,6 +12,7 @@ import { Signature } from '#/components/signature'
 import { TableOfContents } from '#/components/table-of-contents'
 import type { PageSection } from '#/components/table-of-contents'
 import { LinkButton } from '#/components/ui/link-button'
+import { WordReveal } from '#/components/word-reveal'
 import { defaultAmbientSettings } from '#/lib/ambient-settings'
 import { recedeClass } from '#/lib/page-recede'
 import { PostmarkStamp } from '#/lib/postmark-client'
@@ -250,51 +251,59 @@ function Home() {
             {/* Cut for now, kept to revisit. It ended the first sentence: “…worthy of being called
                 a design engineer, though honestly, I’m still in the shadows of some inspiring giants
                 in this field.” */}
-            <p className="animate-enter text-neutral-900 transition-colors duration-300 [--enter-index:1] motion-reduce:transition-none dark:text-neutral-100">
-              Hey, I’m Imo. I’m a software engineer based in Jakarta, but in the fast-paced, messy
-              world of tech we’re in, I like to think my love for design, engineering, and product
-              makes me worthy of being called a design engineer.
+            <p className="text-neutral-900 transition-colors duration-300 [--enter-index:1] motion-reduce:transition-none dark:text-neutral-100">
+              <WordReveal>
+                Hey, I’m Imo. I’m a software engineer based in Jakarta, but in the fast-paced, messy
+                world of tech we’re in, I like to think my love for design, engineering, and product
+                makes me worthy of being called a design engineer.
+              </WordReveal>
             </p>
 
-            <p className="animate-enter [--enter-index:2]">
-              I’m a software engineer at{' '}
-              <LinkButton href="https://docdraft.ai" logoSrc="/images/companies/docdraft.svg">
-                DocDraft
-              </LinkButton>
-              , building experiences that help Americans through high-stress, anxious legal
-              situations. Before that, I was a UX engineer at{' '}
-              <LinkButton href="https://meeting.ai" logoSrc="/images/companies/meeting-ai.png">
-                Meeting.ai
-              </LinkButton>
-              , where I designed and built apps across web and mobile that use AI before, during,
-              and after meetings.
+            <p className="[--enter-index:2]">
+              <WordReveal>
+                I’m a software engineer at{' '}
+                <LinkButton href="https://docdraft.ai" logoSrc="/images/companies/docdraft.svg">
+                  DocDraft
+                </LinkButton>
+                , building experiences that help Americans through high-stress, anxious legal
+                situations. Before that, I was a UX engineer at{' '}
+                <LinkButton href="https://meeting.ai" logoSrc="/images/companies/meeting-ai.png">
+                  Meeting.ai
+                </LinkButton>
+                , where I designed and built apps across web and mobile that use AI before, during,
+                and after meetings.
+              </WordReveal>
             </p>
 
-            <p className="animate-enter [--enter-index:3]">
-              I was lucky enough to get selected for the{' '}
-              <LinkButton
-                href="https://developer.apple.com/academies/"
-                logoSrc="/images/companies/apple.svg"
-                invertLogo
-              >
-                Apple Developer Academy
-              </LinkButton>
-              , where I learned to build native experiences for the Apple ecosystem alongside
-              world-class developers and mentors, in an environment even Steve Jobs would love.
+            <p className="[--enter-index:3]">
+              <WordReveal>
+                I was lucky enough to get selected for the{' '}
+                <LinkButton
+                  href="https://developer.apple.com/academies/"
+                  logoSrc="/images/companies/apple.svg"
+                  invertLogo
+                >
+                  Apple Developer Academy
+                </LinkButton>
+                , where I learned to build native experiences for the Apple ecosystem alongside
+                world-class developers and mentors, in an environment even Steve Jobs would love.
+              </WordReveal>
             </p>
 
-            <p className="animate-enter [--enter-index:4]">
-              I want you to guess my taste in design and engineering from just playing around with
-              this site. I’m the type of guy who cares less about what I’m building and more{' '}
-              <em>how</em> to make it leave a lasting impression, something that inspires people and
-              genuinely makes them say “wow.”
+            <p className="[--enter-index:4]">
+              <WordReveal>
+                I want you to guess my taste in design and engineering from just playing around with
+                this site. I’m the type of guy who cares less about what I’m building and more{' '}
+                <em>how</em> to make it leave a lasting impression, something that inspires people
+                and genuinely makes them say “wow.”
+              </WordReveal>
             </p>
           </div>
 
           <div className="mt-12 flex flex-wrap items-center justify-between gap-x-10 gap-y-6">
             <Signature
               timing={signatureTiming}
-              className="h-auto w-28 text-black transition-colors duration-300 [--enter-index:6] motion-reduce:animate-enter motion-reduce:transition-none dark:text-white"
+              className="h-auto w-28 text-neutral-400 transition-colors duration-300 [--enter-index:6] motion-reduce:animate-enter motion-reduce:transition-none dark:text-neutral-600"
             />
             <nav
               aria-label="Contact and social links"
@@ -339,6 +348,9 @@ function Home() {
           </Suspense>
         </div>
       </div>
+      {/* The postmark pile's foot blur, at the page's foot, which is the pile's, and outside the
+          shrinking wrapper above (src/dev/postmark-pile.tsx says why). */}
+      <div data-pile-foot className="pointer-events-none absolute inset-x-0 bottom-0" />
     </main>
   )
 }

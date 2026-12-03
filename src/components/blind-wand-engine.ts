@@ -71,6 +71,19 @@ const TOOTH = TWIST / 8
 const BRUSH_GAIN = 0.15
 const BRUSH_LIMIT = 0.5
 const restingAim = { aimX: 1.08, aimY: 0.45 }
+// The wand's entrance: hidden while the page's words come into focus (src/styles.css), it is
+// then let go a little above its hook and off plumb, as if hung there by hand. It falls in,
+// catches on the hook with a small bounce, and swings itself still on the swing spring.
+// ENTRANCE_AT is in ms from navigation start, the clock the page's CSS entrance runs on.
+const ENTRANCE_AT = 1000
+const DROP_HEIGHT = 24
+const DROP_TILT = 0.16
+// A little under real gravity at the wand's scale, so the short fall reads.
+const GRAVITY = 2200
+// The hook gives a little as it catches: about 8 px past rest, back within 0.3 s.
+const CATCH = { stiffness: 1400, damping: 36 }
+// It fades in over the start of its fall, its shadow with it.
+const APPEAR = 0.15
 const ROOM_LIGHT_X = -0.45 / Math.hypot(0.45, 0.9)
 const ROOM_LIGHT_Z = 0.9 / Math.hypot(0.45, 0.9)
 
@@ -251,6 +264,15 @@ export function startBlindWand(
   let frameId = 0
   let lastTime = 0
   let previousPointer: { x: number; y: number; time: number } | null = null
+  // The entrance (ENTRANCE_AT): how far above its hook the wand hangs, and how visible it is.
+  let entrance: 'waiting' | 'falling' | 'caught' | 'done' = reducedMotion.matches
+    ? 'done'
+    : 'waiting'
+  let enterAt = ENTRANCE_AT
+  let drop = entrance === 'done' ? 0 : -DROP_HEIGHT
+  let dropVelocity = 0
+  let presence = entrance === 'done' ? 1 : 0
+  if (entrance === 'waiting') angle = DROP_TILT
 
   const pointerIn = (event: PointerEvent) => {
     const bounds = main.getBoundingClientRect()
@@ -330,13 +352,14 @@ export function startBlindWand(
   function paint() {
     const downX = Math.sin(angle)
     const downY = Math.cos(angle)
+    const top = hangTop + drop
     const last = Math.max(stripeStops.length - 1, 1)
     const points = stripeStops.map((_, index) => {
       const along = TIP_START + ((length - TIP_START) * index) / last
       const reach = along - HANG_Y
       return [
         (originX + pivotX + downX * reach) / width,
-        (originY + hangTop + downY * reach) / height,
+        (originY + top + downY * reach) / height,
       ] as const
     })
     const current = getSettings()
@@ -404,13 +427,14 @@ export function startBlindWand(
       hook.setAttribute('stroke', toCss(mixRgb(metal, light.sun, light.direct * 0.4)))
     }
     const degrees = ((-angle * 180) / Math.PI).toFixed(3)
-    hang?.setAttribute('transform', `translate(${boxHalfWidth} ${-PIVOT_ABOVE})`)
+    hang?.setAttribute('transform', `translate(${boxHalfWidth} ${drop - PIVOT_ABOVE})`)
+    box.style.opacity = presence.toFixed(3)
     for (const swing of swings) swing.setAttribute('transform', `rotate(${degrees} 0 ${HANG_Y})`)
     // The scene measures the wand from its top along its length, so hand it the point the
     // swinging wand would reach at the hook's height, in the light's frame.
     wandPose.set({
       x: (originX + pivotX - downX * HANG_Y) / width,
-      y: (originY + hangTop - downY * HANG_Y) / height,
+      y: (originY + top - downY * HANG_Y) / height,
       angle,
       hang: HANG_Y / height,
       tipStart: TIP_START / height,
@@ -423,6 +447,7 @@ export function startBlindWand(
       holeHeight: HOLE_RADIUS / height,
       length: length / height,
       radius: ROD_RADIUS / height,
+      opacity: presence,
     })
   }
 
@@ -440,6 +465,11 @@ export function startBlindWand(
     const spring = turnTarget > 0 ? CLOSING : OPENING
     // Rolling the phone turns gravity within the screen, so the wand swings to hang plumb.
     const plumb = Math.max(-SWING_LIMIT * 0.9, Math.min(SWING_LIMIT * 0.9, scene().plumb))
+    if (still) finishEntrance()
+    else if (entrance === 'waiting' && now >= enterAt) entrance = 'falling'
+    if (entrance === 'falling' || entrance === 'caught') {
+      presence = Math.min(1, presence + delta / APPEAR)
+    }
     if (still) {
       angle = swingVelocity = turnVelocity = 0
       turn = turnTarget
@@ -448,6 +478,9 @@ export function startBlindWand(
       const substeps = Math.ceil(delta * 240)
       const dt = delta / substeps
       for (let index = 0; index < substeps; index++) {
+        dropStep(dt)
+        // Held off plumb in the hand until it is let go.
+        if (entrance === 'waiting') continue
         let swingForce = -SWING_STIFFNESS * (angle - plumb) - SWING_DAMPING * swingVelocity
         if (drag) swingForce += 140 * (drag.target - angle) - 14 * swingVelocity
         swingVelocity += swingForce * dt
@@ -487,6 +520,7 @@ export function startBlindWand(
     const settled =
       !drag &&
       !pending &&
+      entrance === 'done' &&
       Math.abs(angle - plumb) + Math.abs(swingVelocity) < 5e-4 &&
       // A few thousandths of a radian is far below a pixel on the rod, and the slower closing
       // spring would otherwise keep redrawing the scene for seconds.
@@ -506,6 +540,33 @@ export function startBlindWand(
     }
     paint()
     if (!settled) wake()
+  }
+
+  function dropStep(dt: number) {
+    if (entrance === 'falling') {
+      dropVelocity += GRAVITY * dt
+      drop += dropVelocity * dt
+      if (drop >= 0) entrance = 'caught'
+    } else if (entrance === 'caught') {
+      dropVelocity += (-CATCH.stiffness * drop - CATCH.damping * dropVelocity) * dt
+      drop += dropVelocity * dt
+      if (presence >= 1 && Math.abs(drop) < 0.05 && Math.abs(dropVelocity) < 1) finishEntrance()
+    }
+  }
+
+  function finishEntrance() {
+    if (entrance === 'done') return
+    entrance = 'done'
+    drop = dropVelocity = 0
+    presence = 1
+    if (reducedMotion.matches) angle = swingVelocity = 0
+  }
+
+  // Reached for before it has come in (a key's focus, a press), it is let go at once.
+  function hurry() {
+    if (entrance !== 'waiting') return
+    enterAt = 0
+    wake()
   }
 
   // Brushing past the rod nudges it the way the pointer travels.
@@ -532,6 +593,7 @@ export function startBlindWand(
 
   function grab(event: PointerEvent) {
     if (event.button !== 0 || !hit) return
+    hurry()
     onInteract()
     hit.setPointerCapture(event.pointerId)
     drag = {
@@ -581,6 +643,7 @@ export function startBlindWand(
   }
 
   function turnWand() {
+    hurry()
     onInteract()
     // Turns first; the page follows partway through the turn. Turning again before then
     // turns back to the scheme still on screen.
@@ -646,6 +709,7 @@ export function startBlindWand(
   hit?.addEventListener('pointerup', release, options)
   hit?.addEventListener('pointercancel', release, options)
   button.addEventListener('click', click, options)
+  button.addEventListener('focus', hurry, options)
   window.addEventListener('scroll', follow, { ...options, passive: true })
   reducedMotion.addEventListener('change', wake, options)
   const unsubscribe = sceneLight.subscribe(wake)

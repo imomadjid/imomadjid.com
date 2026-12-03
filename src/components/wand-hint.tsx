@@ -23,7 +23,11 @@ const SCRUBS = [
 ]
 const SCRUB_STRENGTH = 0.85
 
-const WRITE_DELAY = 900
+// The note writes itself in once the wand has dropped onto its hook (ENTRANCE_AT in
+// blind-wand-engine.ts) and swung a little, in ms from navigation start, as the page's CSS
+// entrance counts; at least WRITE_DELAY after it mounts.
+const WRITE_AT = 2000
+const WRITE_DELAY = 300
 const WRITE_TEXT = 700
 const WRITE_SHAFT = 420
 const WRITE_HEAD = 160
@@ -104,6 +108,7 @@ export function WandHint({
     const root = ref.current
     if (!root || phase !== 'writing') return
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const writeDelay = Math.max(WRITE_DELAY, WRITE_AT - performance.now())
     const animations: Animation[] = []
     const play = (selector: string, keyframes: Keyframe[], options: KeyframeAnimationOptions) => {
       for (const element of root.querySelectorAll(selector)) {
@@ -111,15 +116,15 @@ export function WandHint({
       }
     }
     if (still) {
-      play('svg', [{ opacity: 0 }, { opacity: 1 }], { delay: WRITE_DELAY, duration: 300 })
+      play('svg', [{ opacity: 0 }, { opacity: 1 }], { delay: writeDelay, duration: 300 })
     } else {
       // Writing runs left to right at an even pace, like a pen.
       play(
         '[data-hint-text]',
         [{ clipPath: 'inset(-20% 100% -20% 0)' }, { clipPath: 'inset(-20% 0 -20% 0)' }],
-        { delay: WRITE_DELAY, duration: WRITE_TEXT, easing: 'cubic-bezier(0.3, 0.1, 0.6, 1)' },
+        { delay: writeDelay, duration: WRITE_TEXT, easing: 'cubic-bezier(0.3, 0.1, 0.6, 1)' },
       )
-      const shaftDelay = WRITE_DELAY + WRITE_TEXT + 80
+      const shaftDelay = writeDelay + WRITE_TEXT + 80
       play('[data-hint-shaft]', [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], {
         delay: shaftDelay,
         duration: WRITE_SHAFT,

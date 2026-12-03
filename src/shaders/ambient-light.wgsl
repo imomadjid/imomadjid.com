@@ -39,6 +39,8 @@ struct Params {
   wandHoleHeight: f32,
   wandLength: f32,
   wandRadius: f32,
+  // How much of the wand shows, as it fades in on entering.
+  wandOpacity: f32,
   phoneTiltX: f32,
   phoneTiltY: f32,
   phoneTiltZ: f32,
@@ -221,7 +223,7 @@ fn fs_main(@location(0) canvasUv: vec2f) -> @location(0) vec4f {
     let wandLocal = planeHit(wall, ray, wandOrigin, planeNormal).xy - wandOrigin.xy;
     let along = dot(wandLocal, wandDown);
     let across = abs(dot(wandLocal, wandAcross));
-    let wandPresent = select(0.0, 1.0, params.wandRadius > 0.0);
+    let wandPresent = select(0.0, params.wandOpacity, params.wandRadius > 0.0);
     let wandWidth = mix(params.wandTipWidth, params.wandRadius,
       smoothstep(params.wandTaperStart, params.wandRodStart, along));
     // A box with rounded top corners, from the top of the tip to the end of the rod.

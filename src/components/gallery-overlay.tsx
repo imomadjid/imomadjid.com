@@ -541,7 +541,9 @@ export function GalleryOverlay({
                   return (
                     <li
                       key={photo.id}
-                      className={cn(!flown && 'animate-enter [--enter-step:30ms]')}
+                      className={cn(
+                        !flown && 'animate-enter [--enter-duration:400ms] [--enter-step:30ms]',
+                      )}
                       style={flown ? undefined : enterIndex(enterAt)}
                     >
                       <OverlayPhoto
