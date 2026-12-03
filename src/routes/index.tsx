@@ -50,7 +50,11 @@ const structuredData = {
       jobTitle: 'Software engineer',
       worksFor: { '@type': 'Organization', name: 'DocDraft', url: 'https://docdraft.ai' },
       homeLocation: { '@type': 'Place', name: 'Jakarta, Indonesia' },
-      sameAs: ['https://github.com/imomadjid', 'https://www.linkedin.com/in/imomadjid/'],
+      sameAs: [
+        'https://github.com/imomadjid',
+        'https://www.linkedin.com/in/imomadjid/',
+        'https://x.com/imomadjid',
+      ],
     },
   ],
 }
@@ -81,7 +85,7 @@ export const Route = createFileRoute('/')({
   component: Home,
 })
 
-// Public repos, newest first. Each links to its live site where there is one.
+// Public repos and community files, newest first. Each links to its live site where there is one.
 const projects = [
   {
     name: 'antijank',
@@ -169,6 +173,12 @@ const projects = [
       light: projectVideo('name-a-woman', 'light'),
       dark: projectVideo('name-a-woman', 'dark'),
     },
+  },
+  {
+    name: 'Silicon Design System',
+    description: 'A design system on the Figma Community, used by more than 11,000 people.',
+    year: 2022,
+    href: 'https://www.figma.com/community/file/1082210150893947691/silicon-design-system',
   },
 ] as const satisfies readonly Project[]
 
@@ -294,6 +304,7 @@ function Home() {
                 { label: 'Email', href: 'mailto:mhmmadjid@gmail.com' },
                 { label: 'GitHub', href: 'https://github.com/imomadjid' },
                 { label: 'LinkedIn', href: 'https://www.linkedin.com/in/imomadjid/' },
+                { label: 'X', href: 'https://x.com/imomadjid' },
               ].map(({ label, href }) => (
                 <a
                   key={label}
