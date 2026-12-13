@@ -6,8 +6,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 
 import { IconButton } from '#/components/ui/icon-button'
-import { surfaceClasses } from '#/lib/surface-classes'
-import { useSurface } from '#/lib/surface-context'
 import { swiftui, toMotion } from '#/lib/transition'
 import { cn } from '#/lib/utils'
 
@@ -41,6 +39,34 @@ function nearest(points: number[], position: number) {
   )
 }
 
+// Macfolio's progressive blur (macfolio.com, at the foot of its page), turned on its side: eight
+// backdrop blurs, each masked to a band an eighth of the strip wide that overlaps the next, so
+// the blur deepens towards the edge without a step.
+const blurSteps = [0.5, 1, 2, 3, 5, 8, 12, 16]
+
+function ProgressiveBlur({ toward, className }: { toward: 'left' | 'right'; className: string }) {
+  return (
+    <div aria-hidden="true" className={cn('pointer-events-none absolute -inset-y-8', className)}>
+      {blurSteps.map((blur, index) => {
+        const [clear, from, to, gone] = [0, 1, 2, 3].map((stop) => (index + stop) * 12.5)
+        const mask = `linear-gradient(to ${toward}, transparent ${clear}%, black ${from}%, black ${to}%, transparent ${gone}%)`
+        return (
+          <div
+            key={blur}
+            className="absolute inset-0"
+            style={{
+              backdropFilter: `blur(${blur}px)`,
+              WebkitBackdropFilter: `blur(${blur}px)`,
+              maskImage: mask,
+              WebkitMaskImage: mask,
+            }}
+          />
+        )
+      })}
+    </div>
+  )
+}
+
 /**
  * A row of square cards that starts at the page column's left edge and runs off the right of the
  * viewport, like a shelf. It scrolls natively, with scroll snapping, so a trackpad, a touch screen
@@ -63,7 +89,6 @@ export function DoohickeyCarousel({
   const [edges, setEdges] = useState({ start: true, end: false })
   // True from a mouse drag's release until the click it ends in.
   const draggedRef = useRef(false)
-  const level = useSurface() + 1
 
   const updateEdges = useCallback(() => {
     const scroller = scrollerRef.current
@@ -234,44 +259,53 @@ export function DoohickeyCarousel({
     <div>
       {/* The row bleeds out of the column to the viewport's edges (--gutter is the column's left
           offset: main's px-6, and the column's 34rem max width), and its padding and snap padding
-          put the first card back on the column's edge. The edges fade over the gutter, at most 4rem.
-          Its padding top and bottom leave the cards' shadows room inside the scroller's clip. */}
-      <section
-        ref={scrollerRef}
-        aria-label={label}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={release}
-        onPointerCancel={release}
+          put the first card back on the column's edge. Its padding top and bottom leave the cards'
+          shadows room inside the scroller's clip. Each edge blurs progressively over --edge, at
+          most 5rem. From lg the table of contents sits in the left gutter: the cards fade out
+          before it (10rem to 12rem) and the left blur runs from under it (the contents sit above
+          it, at z-10) to 8rem past the fade, no wider, or its eight steps show as stripes. The
+          blurs reach 2rem above and below the row, so what they spread isn't cut at their edge. */}
+      <div
         className={cn(
-          '[--fade:min(4rem,var(--gutter))] [--gutter:max(1.5rem,calc(50vw-17rem))]',
-          'mx-[calc(var(--gutter)*-1)] -my-4 snap-x snap-mandatory scroll-px-(--gutter) overflow-x-auto overscroll-x-contain',
-          '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
-          // From lg the table of contents sits in the left gutter: cards scrolled past the column
-          // fade out before they reach it.
-          '[--fade-from:0px] [--fade-to:var(--fade)] lg:[--fade-from:10rem] lg:[--fade-to:var(--gutter)]',
-          '[mask-image:linear-gradient(to_right,transparent_var(--fade-from),black_var(--fade-to),black_calc(100%-var(--fade)),transparent)]',
-          'outline-none focus-visible:ring-1 focus-visible:ring-focus-ring focus-visible:ring-inset',
-          'data-dragging:cursor-grabbing data-dragging:select-none pointer-fine:cursor-grab',
+          'relative mx-[calc(var(--gutter)*-1)] -my-4',
+          '[--edge:min(5rem,var(--gutter))] [--gutter:max(1.5rem,calc(50vw-17rem))]',
+          '[--blur-from:0px] [--blur-to:var(--edge)] lg:[--blur-from:8rem] lg:[--blur-to:min(var(--gutter),20rem)]',
         )}
       >
-        <ul className="flex w-max gap-4 px-(--gutter) py-4">
-          {items.map((item) => (
-            <li key={item.id} data-snap className="w-[min(22rem,calc(100vw-6rem))] snap-start">
-              {/* Empty for now; wrap what goes in it in a SurfaceProvider at `level`. */}
-              <div
-                className={cn(
-                  'aspect-square rounded-2xl transition-colors duration-300 motion-reduce:transition-none',
-                  surfaceClasses(level),
-                )}
-              />
-              <p className="mt-3 text-sm font-medium text-neutral-900 transition-colors duration-300 motion-reduce:transition-none dark:text-neutral-100">
-                {item.name}
-              </p>
-            </li>
-          ))}
-        </ul>
-      </section>
+        <section
+          ref={scrollerRef}
+          aria-label={label}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={release}
+          onPointerCancel={release}
+          className={cn(
+            'snap-x snap-mandatory scroll-px-(--gutter) overflow-x-auto overscroll-x-contain',
+            '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+            'lg:[mask-image:linear-gradient(to_right,transparent_10rem,black_12rem)]',
+            'outline-none focus-visible:ring-1 focus-visible:ring-focus-ring focus-visible:ring-inset',
+            'data-dragging:cursor-grabbing data-dragging:select-none pointer-fine:cursor-grab',
+          )}
+        >
+          <ul className="flex w-max gap-4 px-(--gutter) py-4">
+            {items.map((item) => (
+              <li key={item.id} data-snap className="w-[min(22rem,calc(100vw-6rem))] snap-start">
+                {/* Static glass, as the homepage's link buttons wear it (#/lib/glass). Empty for
+                    now. */}
+                <div className="aspect-square rounded-2xl glass-surface shadow-glass" />
+                <p className="mt-3 text-sm font-medium text-neutral-900 transition-colors duration-300 motion-reduce:transition-none dark:text-neutral-100">
+                  {item.name}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <ProgressiveBlur
+          toward="left"
+          className="left-(--blur-from) w-[calc(var(--blur-to)-var(--blur-from))]"
+        />
+        <ProgressiveBlur toward="right" className="right-0 w-(--edge)" />
+      </div>
       {/* Ghost buttons sit 9px in from their icons; pulling the row back puts the first arrow on
           the column's edge. */}
       <div className="mt-4 -ml-[9px] flex gap-1">
