@@ -53,6 +53,33 @@ const blurLayers = blurTotals.map((total, index) =>
   Math.sqrt(total ** 2 - (blurTotals[index - 1] ?? 0) ** 2),
 )
 
+/**
+ * A layer's mask: its ramp across its band, dithered. The stripes left are where one layer's blur
+ * hands over to the next, a straight line down the strip in every row. Noise added to the ramp
+ * (feTurbulence, stretched to about 0 to 1, then `(1 + amp) * ramp + amp * noise - amp`, which is
+ * 0 before the band and 1 past it whatever the noise) scatters each pixel's hand-over across the
+ * band, so the lines break up into a grain too fine to see. Measured at 2x in Chromium, it leaves
+ * about half the stripes in dark and a third in light, with no more grain than before. Each layer
+ * has its own seed, so their grains don't line up. Wobbling the hand-over along the strip with
+ * low-frequency noise (tried) left soft blotches instead.
+ */
+function ditheredMask(index: number, toward: 'left' | 'right') {
+  const amp = 1.2
+  const [from, to] = [index, index + 1].map((edge) => edge / blurLayers.length)
+  const [x1, x2] = toward === 'left' ? [1 - from, 1 - to] : [from, to]
+  const svg = [
+    "<svg xmlns='http://www.w3.org/2000/svg' width='100%' height='100%'><defs>",
+    `<linearGradient id='r' x1='${x1}' x2='${x2}' y1='0' y2='0'>`,
+    "<stop offset='0' stop-opacity='0'/><stop offset='1'/></linearGradient>",
+    "<filter id='d' x='0' y='0' width='100%' height='100%' color-interpolation-filters='sRGB'>",
+    `<feTurbulence type='fractalNoise' baseFrequency='0.8' seed='${index * 3 + (toward === 'left' ? 1 : 2)}'/>`,
+    "<feComponentTransfer result='n'><feFuncA type='linear' slope='2.5' intercept='-0.75'/></feComponentTransfer>",
+    `<feComposite in='SourceGraphic' in2='n' operator='arithmetic' k2='${1 + amp}' k3='${amp}' k4='${-amp}'/>`,
+    "</filter></defs><rect width='100%' height='100%' fill='url(#r)' filter='url(#d)'/></svg>",
+  ].join('')
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") 0 0 / 100% 100%`
+}
+
 // Positions for the two edges' blurs and the wall under each.
 const leftEdge = tw('left-(--blur-from) w-[calc(var(--blur-to)-var(--blur-from))]')
 const rightEdge = tw('right-0 w-(--edge)')
@@ -82,8 +109,7 @@ function ProgressiveBlur({ toward, className }: { toward: 'left' | 'right'; clas
   return (
     <div aria-hidden="true" className={cn('pointer-events-none absolute -inset-y-8', className)}>
       {blurLayers.map((blur, index) => {
-        const band = 100 / blurLayers.length
-        const mask = `linear-gradient(to ${toward}, transparent ${index * band}%, black ${(index + 1) * band}%)`
+        const mask = ditheredMask(index, toward)
         return (
           <div
             key={blur}
@@ -91,8 +117,8 @@ function ProgressiveBlur({ toward, className }: { toward: 'left' | 'right'; clas
             style={{
               backdropFilter: `blur(${blur}px)`,
               WebkitBackdropFilter: `blur(${blur}px)`,
-              maskImage: mask,
-              WebkitMaskImage: mask,
+              mask,
+              WebkitMask: mask,
             }}
           />
         )
