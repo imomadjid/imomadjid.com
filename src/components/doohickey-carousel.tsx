@@ -39,17 +39,24 @@ function nearest(points: number[], position: number) {
   )
 }
 
-// Macfolio's progressive blur (macfolio.com, at the foot of its page), turned on its side: eight
-// backdrop blurs, each masked to a band an eighth of the strip wide that overlaps the next, so
-// the blur deepens towards the edge without a step.
-const blurSteps = [0.5, 1, 2, 3, 5, 8, 12, 16]
+// Macfolio's progressive blur (macfolio.com, at the foot of its page), turned on its side. It
+// masks eight backdrop blurs (0.5 to 16 px) to overlapping bands, and its strip shows the step
+// from one band's blur to the next as faint stripes. Here each layer comes in over a sixth of the
+// strip and stays to the edge instead. Stacked backdrop blurs compound (each blurs what the ones
+// before it drew), so each layer adds only what takes the total to Macfolio's level where its band
+// ends: the totals add in quadrature. Measured against an ideal smooth blur in Chromium, this
+// leaves about half Macfolio's stripes, with two fewer layers.
+const blurTotals = [0.44, 1.17, 2.5, 4.67, 8.67, 16]
+const blurLayers = blurTotals.map((total, index) =>
+  Math.sqrt(total ** 2 - (blurTotals[index - 1] ?? 0) ** 2),
+)
 
 function ProgressiveBlur({ toward, className }: { toward: 'left' | 'right'; className: string }) {
   return (
     <div aria-hidden="true" className={cn('pointer-events-none absolute -inset-y-8', className)}>
-      {blurSteps.map((blur, index) => {
-        const [clear, from, to, gone] = [0, 1, 2, 3].map((stop) => (index + stop) * 12.5)
-        const mask = `linear-gradient(to ${toward}, transparent ${clear}%, black ${from}%, black ${to}%, transparent ${gone}%)`
+      {blurLayers.map((blur, index) => {
+        const band = 100 / blurLayers.length
+        const mask = `linear-gradient(to ${toward}, transparent ${index * band}%, black ${(index + 1) * band}%)`
         return (
           <div
             key={blur}
@@ -292,7 +299,10 @@ export function DoohickeyCarousel({
               <li key={item.id} data-snap className="w-[min(22rem,calc(100vw-6rem))] snap-start">
                 {/* Static glass, as the homepage's link buttons wear it (#/lib/glass). Empty for
                     now. */}
-                <div className="aspect-square rounded-2xl glass-surface shadow-glass" />
+                {/* Dark glass adds light (fitted to iOS), so a card this large reads grey
+                    over the dark page; black under the fill takes it down to about #2a2a2a,
+                    keeping the rim light. Tuned by eye. */}
+                <div className="aspect-square rounded-2xl glass-surface shadow-glass dark:bg-black/60" />
                 <p className="mt-3 text-sm font-medium text-neutral-900 transition-colors duration-300 motion-reduce:transition-none dark:text-neutral-100">
                   {item.name}
                 </p>
