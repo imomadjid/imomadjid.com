@@ -118,7 +118,10 @@ that was pressed (the Gallery's photos and See more grid fly this way):
 - Springs that land a thing in place have no bounce, as Apple's open and close do. Bounce is for
   what is thrown or released: a spring with bounce reads as a zoom or a wobble on an outline or a
   frame (the Gallery's `navigate.frame` is bounce-free for that reason).
-- A close is quicker than its open, as `iconZoomDownSettings` is quicker than the zoom up.
+- Apple's close is not quicker than its open: the card zooms down on 0.336 s against 0.24 s up,
+  and the Home Screen grows back on the same 0.7 s spring it shrank on. Where the site closes
+  quicker (the Gallery's `expand.close`, `recede.close`), that is our own choice: say so beside the
+  value.
 - What follows a pointer 1 : 1 doesn't spring while held; on release it springs on from the
   pointer's speed (`.smooth`, carrying velocity), or `.interactiveSpring` where it trails a finger.
 - With reduced motion, moves jump or crossfade; nothing slides, scales or bounces.
