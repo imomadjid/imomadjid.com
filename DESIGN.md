@@ -127,3 +127,52 @@ that was pressed (the Gallery's photos and See more grid fly this way):
 - With reduced motion, moves jump or crossfade; nothing slides, scales or bounces.
 - The Gallery's timing lives in `src/lib/gallery-settings.ts` and says where each value is Apple's
   and where it is tuned by eye. Keep those comments honest when a value changes.
+
+## Glass
+
+The site's controls and cards are glass after iOS 26's Liquid Glass, in three kinds. All of it is
+fitted to captures from iOS, not drawn by eye: change a value by refitting, not by nudging it.
+
+### Static glass
+
+A CSS surface: the `glass-surface` utility (`src/theme.css`) stacks its layers, and `shadow-glass`
+adds the rim light, edge crescents and drop shadow. Both draw from tokens in `src/styles.css`.
+
+- **Light** is a white fill, near opaque at the top and bottom rim and half see-through in the
+  body (`--glass-fill-light`), fitted to iOS 26 captures at 3x on white and on `#f2f1f6`. One
+  backdrop can't tell the fill's colour from its opacity, so refit against both.
+- **Dark** adds light, as iOS does (out ≈ 0.95 × backdrop + a constant): a white fill at about 13%
+  alpha (`--glass-fill-dark`), fitted on `#1c1c1e` and black. Keep it a white alpha fill;
+  `mix-blend-mode: plus-lighter` breaks under the buttons' `isolate`.
+- The theme follows the Sunlit scene's tone (`data-scene-tone`), not only the `.dark` class, so
+  glass turns with the text at sunset.
+- **Pressed**, the surface pulls in 1 px per side: 180 ms on `cubic-bezier(0.23, 1, 0.32, 1)` out,
+  80 ms in, with the hover and press overlays (`bg-hover`, `bg-active`) on an 80 ms `ease`
+  (`src/lib/glass.ts`).
+
+Where it appears: the homepage's link buttons (`LinkButton`), any `Button` or `IconButton` with
+`glass="static"` (the lightbox's arrows), and the Doohickeys cards.
+
+### Tinted glass
+
+`tint-*` colours a glass `Button` as SwiftUI's `.tint()` does: an opaque tint under a soft-light
+edge shine, fitted to the iOS 27 simulator (`tools/glass-tints`). Use a palette step, never an
+opacity modifier, since a translucent tint reads as disabled. The label turns white below
+oklch L 0.75. Dark tinted glass drops the rim light and outer ring.
+
+### Live glass
+
+`glass="live"` refracts, frosts and tones what is actually behind the control on WebGPU
+(`src/lib/live-glass.ts`), fitted to iOS 27 (`tools/glass-live`): a frost at two scales, a bevel
+that folds content in from the middle at the rim and leaves the middle unbent, and tone tables
+that carry the rim light and hairline. It needs a source listing what is behind it, so it is used
+only where that is known: the Gallery overlay's close button, over the photos. Without WebGPU,
+under reduced transparency or on failure, it draws static glass. It presses as static glass does,
+by scaling its canvas.
+
+### Large surfaces
+
+The fits come from buttons. Over a large area, dark glass's added light reads as a grey panel
+rather than glass, so a card puts black under the fill in dark (`dark:bg-black/60` on the
+Doohickeys cards, about `#2a2a2a` on the `#171717` page, tuned by eye) and keeps the rim light.
+Light glass needs nothing.
