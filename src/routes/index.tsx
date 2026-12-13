@@ -201,7 +201,7 @@ const PostmarkFooter = lazy(() =>
 const sections = [
   { id: 'about', label: 'About', mark: Logo },
   { id: 'projects', label: 'Random bullshit' },
-  { id: 'thingamabobs', label: 'Thingamabobs' },
+  { id: 'doohickeys', label: 'Doohickeys' },
   { id: 'gallery', label: 'Gallery' },
 ] as const satisfies readonly PageSection[]
 
@@ -341,7 +341,7 @@ function Home() {
           </Section>
 
           {/* Empty for now: its contents are still to come. */}
-          <Section id="thingamabobs" className="mt-32" />
+          <Section id="doohickeys" className="mt-32" />
 
           <Section id="gallery" className="mt-32">
             <Suspense>
