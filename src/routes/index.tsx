@@ -4,6 +4,8 @@ import type { ReactNode } from 'react'
 
 import { AmbientLight } from '#/components/ambient-light'
 import { BlindWand } from '#/components/blind-wand'
+import { DoohickeyCarousel } from '#/components/doohickey-carousel'
+import type { Doohickey } from '#/components/doohickey-carousel'
 import { Logo } from '#/components/logo'
 import { ProfileAvatar } from '#/components/profile-avatar'
 import { ProjectList } from '#/components/project-list'
@@ -186,6 +188,12 @@ const projects = [
   },
 ] as const satisfies readonly Project[]
 
+// Placeholders until the real doohickeys go in.
+const doohickeys = Array.from({ length: 4 }, (_, index) => ({
+  id: `untitled-${index + 1}`,
+  name: 'Untitled',
+})) satisfies readonly Doohickey[]
+
 // Lazy, so the first load carries neither its code nor its photos.
 const GallerySection = lazy(() => import('#/components/gallery'))
 
@@ -340,8 +348,9 @@ function Home() {
             <ProjectList projects={projects} />
           </Section>
 
-          {/* Empty for now: its contents are still to come. */}
-          <Section id="doohickeys" className="mt-32" />
+          <Section id="doohickeys" className="mt-32">
+            <DoohickeyCarousel label="Doohickeys" items={doohickeys} />
+          </Section>
 
           <Section id="gallery" className="mt-32">
             <Suspense>
