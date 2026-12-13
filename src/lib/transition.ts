@@ -33,3 +33,21 @@ export const easing = (duration: number, ease: EasingConfig['ease']): EasingConf
   duration,
   ease,
 })
+
+/**
+ * A spring for `motion/react`. Our `visualDuration` is Apple's response (DESIGN.md), and the site's
+ * own solvers read it so, but Motion takes a response 1.2 times its `visualDuration`; its bounce
+ * maps to the damping ratio as Apple's does. Stiffness-based springs pass through unchanged.
+ */
+export const toMotion = (config: SpringConfig): SpringConfig =>
+  config.visualDuration === undefined
+    ? config
+    : { ...config, visualDuration: config.visualDuration / 1.2 }
+
+/** SwiftUI's springs (DESIGN.md): `.smooth` is also `.spring`. */
+export const swiftui = {
+  smooth: spring(0.5),
+  snappy: spring(0.5, 0.15),
+  bouncy: spring(0.5, 0.3),
+  interactive: spring(0.15, 0.15),
+} as const
