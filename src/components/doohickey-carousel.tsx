@@ -6,7 +6,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 
 import { IconButton } from '#/components/ui/icon-button'
+import { wallColor } from '#/lib/sunlit-scene'
 import { swiftui, toMotion } from '#/lib/transition'
+import { tw } from '#/lib/tw'
 import { cn } from '#/lib/utils'
 
 export type Doohickey = {
@@ -51,6 +53,31 @@ const blurLayers = blurTotals.map((total, index) =>
   Math.sqrt(total ** 2 - (blurTotals[index - 1] ?? 0) ** 2),
 )
 
+// Positions for the two edges' blurs and the wall under each.
+const leftEdge = tw('left-(--blur-from) w-[calc(var(--blur-to)-var(--blur-from))]')
+const rightEdge = tw('right-0 w-(--edge)')
+
+/**
+ * The wall under a blur, opaque, in the colour the renderer paints it (--wall, set from
+ * `wallColor`), so the light lies on it as on the wall. A backdrop blur draws its blurred copy
+ * over what it blurs, which an opaque backdrop hides. While the page recedes behind an open photo,
+ * its wrapper scales and the blur's backdrop is the wrapper's own layer, the cards over nothing:
+ * there the sharp cards showed through the blurred copy and their shadows doubled, a change that
+ * came in one frame as a photo opened and went in one as the close ended. This keeps the backdrop
+ * opaque either way.
+ */
+function WallUnder({ className }: { className: string }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={cn(
+        'pointer-events-none absolute -inset-y-8 bg-[var(--wall,var(--color-surface-1))]',
+        className,
+      )}
+    />
+  )
+}
+
 function ProgressiveBlur({ toward, className }: { toward: 'left' | 'right'; className: string }) {
   return (
     <div aria-hidden="true" className={cn('pointer-events-none absolute -inset-y-8', className)}>
@@ -88,6 +115,7 @@ export function DoohickeyCarousel({
   items: readonly Doohickey[]
 }) {
   const scrollerRef = useRef<HTMLElement>(null)
+  const rowRef = useRef<HTMLDivElement>(null)
   const reduceMotion = useReducedMotion()
   // The row's scroll position while a spring drives it, so a second press turns it with its speed.
   const position = useMotionValue(0)
@@ -146,6 +174,18 @@ export function DoohickeyCarousel({
     },
     [position, reduceMotion, stop, updateEdges],
   )
+
+  // The wall's colour for the walls under the blurs, through theme changes and the glow.
+  useEffect(() => {
+    const row = rowRef.current
+    if (!row) return
+    const paint = (color: string | null) => {
+      if (color) row.style.setProperty('--wall', color)
+      else row.style.removeProperty('--wall')
+    }
+    paint(wallColor.get())
+    return wallColor.subscribe(paint)
+  }, [])
 
   useEffect(() => {
     const scroller = scrollerRef.current
@@ -270,7 +310,7 @@ export function DoohickeyCarousel({
           shadows room inside the scroller's clip. Each edge blurs progressively over --edge, at
           most 5rem. From lg the table of contents sits in the left gutter: the cards fade out
           before it (10rem to 12rem) and the left blur runs from under it (the contents sit above
-          it, at z-10) to 8rem past the fade, no wider, or its eight steps show as stripes. The
+          it, at z-10) to 8rem past the fade, no wider, or its steps show as stripes. The
           blurs reach 2rem above and below the row, so what they spread isn't cut at their edge. */}
       <div
         className={cn(
@@ -278,7 +318,10 @@ export function DoohickeyCarousel({
           '[--edge:min(5rem,var(--gutter))] [--gutter:max(1.5rem,calc(50vw-17rem))]',
           '[--blur-from:0px] [--blur-to:var(--edge)] lg:[--blur-from:8rem] lg:[--blur-to:min(var(--gutter),20rem)]',
         )}
+        ref={rowRef}
       >
+        <WallUnder className={leftEdge} />
+        <WallUnder className={rightEdge} />
         <section
           ref={scrollerRef}
           aria-label={label}
@@ -287,7 +330,8 @@ export function DoohickeyCarousel({
           onPointerUp={release}
           onPointerCancel={release}
           className={cn(
-            'snap-x snap-mandatory scroll-px-(--gutter) overflow-x-auto overscroll-x-contain',
+            // Positioned, so it paints over the walls under the blurs at every width.
+            'relative snap-x snap-mandatory scroll-px-(--gutter) overflow-x-auto overscroll-x-contain',
             '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
             'lg:[mask-image:linear-gradient(to_right,transparent_10rem,black_12rem)]',
             'outline-none focus-visible:ring-1 focus-visible:ring-focus-ring focus-visible:ring-inset',
@@ -310,11 +354,8 @@ export function DoohickeyCarousel({
             ))}
           </ul>
         </section>
-        <ProgressiveBlur
-          toward="left"
-          className="left-(--blur-from) w-[calc(var(--blur-to)-var(--blur-from))]"
-        />
-        <ProgressiveBlur toward="right" className="right-0 w-(--edge)" />
+        <ProgressiveBlur toward="left" className={leftEdge} />
+        <ProgressiveBlur toward="right" className={rightEdge} />
       </div>
       {/* Ghost buttons sit 9px in from their icons; pulling the row back puts the first arrow on
           the column's edge. */}
