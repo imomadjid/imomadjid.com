@@ -1,0 +1,29 @@
+# Imo Madjid
+
+> Software engineer at DocDraft, based in Jakarta.
+
+Hey, I’m Imo. I’m a software engineer based in Jakarta, but in the fast-paced, messy world of tech we’re in, I like to think my love for design, engineering, and product makes me worthy of being called a design engineer.
+
+I’m a software engineer at DocDraft (https://docdraft.ai), building experiences that help Americans through high-stress, anxious legal situations. Before that, I was a UX engineer at Meeting.ai (https://meeting.ai), where I designed and built apps across web and mobile that use AI before, during, and after meetings.
+
+I was lucky enough to get selected for the Apple Developer Academy (https://developer.apple.com/academies/), where I learned to build native experiences for the Apple ecosystem alongside world-class developers and mentors.
+
+I want you to guess my taste in design and engineering from just playing around with this site: https://imomadjid.com/
+
+## Projects
+
+- [antijank](https://github.com/imomadjid/antijank) (2026): Headless animation review for coding agents. It reports jank as text, with no screenshots.
+- [Krillion Bench](https://krillion-bench.vercel.app) (2026): A general knowledge benchmark for LLMs on Krillion.io.
+- [Book n Quill](https://book-n-quill.mhmmadjid.workers.dev) (2026): A playful notepad with a Minecraft Java Book and Quill interface.
+- [Lukis](https://lukis.imomadjid.com) (2026): A local-first painterly image editor, built with Astro and WebGPU.
+- [Influencer Tracker](https://influencer-tracker-beta.vercel.app) (2026): Scores finfluencers’ stock calls on Instagram and X against real forward prices, versus SPY.
+- [Binsight](https://github.com/imomadjid/Binsight) (2025): An iPhone app that uses vision machine learning to help sort trash.
+- [Name a Woman](https://name-a-woman.pages.dev) (2024): A 60-second game: name as many women as you can, and each one joins a tally everyone shares.
+- [Silicon Design System](https://www.figma.com/community/file/1082210150893947691/silicon-design-system) (2022): A Figma design system used by more than 11,000 people, made for COMPFEST, Indonesia's largest student-held computer science event.
+
+## Contact
+
+- [Email](mailto:mhmmadjid@gmail.com)
+- [GitHub](https://github.com/imomadjid)
+- [LinkedIn](https://www.linkedin.com/in/imomadjid/)
+- [X](https://x.com/imomadjid)

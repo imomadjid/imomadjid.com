@@ -7,3 +7,7 @@
   Cache-Control: public, max-age=604800
 /images/*
   Cache-Control: public, max-age=86400
+
+# Cloudflare sends .txt as text/plain with no charset; llms.txt has curly quotes.
+/llms.txt
+  Content-Type: text/plain; charset=utf-8
