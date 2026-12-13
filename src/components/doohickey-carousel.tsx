@@ -1,0 +1,297 @@
+import { IconArrowLeft, IconArrowRight } from '@tabler/icons-react'
+import { play } from 'cuelume'
+import { animate, useMotionValue, useReducedMotion } from 'motion/react'
+import type { AnimationPlaybackControls, ValueAnimationTransition } from 'motion/react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { PointerEvent as ReactPointerEvent } from 'react'
+
+import { IconButton } from '#/components/ui/icon-button'
+import { surfaceClasses } from '#/lib/surface-classes'
+import { useSurface } from '#/lib/surface-context'
+import { swiftui, toMotion } from '#/lib/transition'
+import { cn } from '#/lib/utils'
+
+export type Doohickey = {
+  id: string
+  name: string
+}
+
+// Arrows and a released drag glide to their card on SwiftUI's `.smooth` (DESIGN.md): a move that
+// lands in place doesn't bounce, and a drag's speed carries into it.
+const glide = toMotion(swiftui.smooth)
+// How far a mouse moves before a press becomes a drag, in px.
+const dragSlop = 4
+// A released drag lands on the card nearest where its speed would carry it, projected as iOS
+// decelerates a scroll view at its normal rate (0.998 a millisecond): a speed in px/s carries
+// about half a second's worth.
+const deceleration = 0.998
+const projection = deceleration / (1 - deceleration) / 1000
+
+/** Each card's snap position: how far the row scrolls to put it at the column's left edge. */
+function snapPoints(scroller: HTMLElement) {
+  const cards = [...scroller.querySelectorAll<HTMLElement>('[data-snap]')]
+  const first = cards[0]?.offsetLeft ?? 0
+  const max = scroller.scrollWidth - scroller.clientWidth
+  return cards.map((card) => Math.min(max, Math.max(0, card.offsetLeft - first)))
+}
+
+function nearest(points: number[], position: number) {
+  return points.reduce((best, point) =>
+    Math.abs(point - position) < Math.abs(best - position) ? point : best,
+  )
+}
+
+/**
+ * A row of square cards that starts at the page column's left edge and runs off the right of the
+ * viewport, like a shelf. It scrolls natively, with scroll snapping, so a trackpad, a touch screen
+ * and the arrow keys all work as the platform does; the arrow buttons and a mouse drag glide it on
+ * a spring, holding the snapping off until they land.
+ */
+export function DoohickeyCarousel({
+  label,
+  items,
+}: {
+  label: string
+  items: readonly Doohickey[]
+}) {
+  const scrollerRef = useRef<HTMLElement>(null)
+  const reduceMotion = useReducedMotion()
+  // The row's scroll position while a spring drives it, so a second press turns it with its speed.
+  const position = useMotionValue(0)
+  const glideRef = useRef<AnimationPlaybackControls | null>(null)
+  const targetRef = useRef<number | null>(null)
+  const [edges, setEdges] = useState({ start: true, end: false })
+  // True from a mouse drag's release until the click it ends in.
+  const draggedRef = useRef(false)
+  const level = useSurface() + 1
+
+  const updateEdges = useCallback(() => {
+    const scroller = scrollerRef.current
+    if (!scroller) return
+    // While gliding, the buttons answer for where the row is going, not where it is on the way.
+    const at = targetRef.current ?? scroller.scrollLeft
+    const max = scroller.scrollWidth - scroller.clientWidth
+    const next = { start: at <= 1, end: at >= max - 1 }
+    setEdges((last) => (last.start === next.start && last.end === next.end ? last : next))
+  }, [])
+
+  const stop = useCallback(() => {
+    glideRef.current?.stop()
+    glideRef.current = null
+    targetRef.current = null
+    const scroller = scrollerRef.current
+    if (scroller) scroller.style.scrollSnapType = ''
+  }, [])
+
+  /** Glides the row to `target`, starting at `velocity` px/s, or jumps with reduced motion. */
+  const glideTo = useCallback(
+    (target: number, velocity?: number) => {
+      const scroller = scrollerRef.current
+      if (!scroller) return
+      if (reduceMotion) {
+        stop()
+        scroller.scrollLeft = target
+        return
+      }
+      if (!glideRef.current) position.jump(scroller.scrollLeft)
+      targetRef.current = target
+      // Snapping would pull the row to a card on every frame the spring writes.
+      scroller.style.scrollSnapType = 'none'
+      glideRef.current?.stop()
+      const options: ValueAnimationTransition<number> = {
+        ...glide,
+        onComplete: () => {
+          glideRef.current = null
+          targetRef.current = null
+          scroller.style.scrollSnapType = ''
+          updateEdges()
+        },
+      }
+      // Without a speed of its own, a glide keeps the one it's turning from.
+      if (velocity !== undefined) options.velocity = velocity
+      glideRef.current = animate(position, target, options)
+      updateEdges()
+    },
+    [position, reduceMotion, stop, updateEdges],
+  )
+
+  useEffect(() => {
+    const scroller = scrollerRef.current
+    if (!scroller) return
+    const unsubscribe = position.on('change', (value) => {
+      if (glideRef.current) scroller.scrollLeft = value
+    })
+    // Any scroll of the visitor's own takes the row back from a glide.
+    const takeOver = () => {
+      if (glideRef.current) stop()
+    }
+    const resize = new ResizeObserver(updateEdges)
+    resize.observe(scroller)
+    scroller.addEventListener('scroll', updateEdges, { passive: true })
+    scroller.addEventListener('wheel', takeOver, { passive: true })
+    scroller.addEventListener('touchstart', takeOver, { passive: true })
+    scroller.addEventListener('keydown', takeOver)
+    // A drag ends in a click on whatever it let go over; it shouldn't open it.
+    const swallowDragClick = (event: MouseEvent) => {
+      if (!draggedRef.current) return
+      draggedRef.current = false
+      event.preventDefault()
+      event.stopPropagation()
+    }
+    scroller.addEventListener('click', swallowDragClick, true)
+    updateEdges()
+    return () => {
+      unsubscribe()
+      resize.disconnect()
+      scroller.removeEventListener('scroll', updateEdges)
+      scroller.removeEventListener('wheel', takeOver)
+      scroller.removeEventListener('touchstart', takeOver)
+      scroller.removeEventListener('keydown', takeOver)
+      scroller.removeEventListener('click', swallowDragClick, true)
+      glideRef.current?.stop()
+    }
+  }, [position, stop, updateEdges])
+
+  const step = (direction: 1 | -1) => {
+    const scroller = scrollerRef.current
+    if (!scroller) return
+    const from = targetRef.current ?? scroller.scrollLeft
+    const points = snapPoints(scroller)
+    const target =
+      direction > 0
+        ? points.find((point) => point > from + 1)
+        : [...points].reverse().find((point) => point < from - 1)
+    if (target === undefined) return
+    play('navigate', { emphasis: 'subtle', direction: direction > 0 ? 'forward' : 'back' })
+    glideTo(target)
+  }
+
+  // A mouse drags the row; touch and pens scroll it natively.
+  const drag = useRef<{
+    id: number
+    startX: number
+    startScroll: number
+    moved: boolean
+    samples: { t: number; x: number }[]
+  } | null>(null)
+
+  const onPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
+    if (event.pointerType !== 'mouse' || event.button !== 0) return
+    const scroller = event.currentTarget
+    stop()
+    draggedRef.current = false
+    drag.current = {
+      id: event.pointerId,
+      startX: event.clientX,
+      startScroll: scroller.scrollLeft,
+      moved: false,
+      samples: [{ t: event.timeStamp, x: event.clientX }],
+    }
+  }
+
+  const onPointerMove = (event: ReactPointerEvent<HTMLElement>) => {
+    const state = drag.current
+    if (!state || state.id !== event.pointerId) return
+    const scroller = event.currentTarget
+    const dx = event.clientX - state.startX
+    if (!state.moved) {
+      if (Math.abs(dx) < dragSlop) return
+      // Captured only once it's a drag, so a plain click still reaches what's under it.
+      state.moved = true
+      scroller.setPointerCapture(event.pointerId)
+      scroller.style.scrollSnapType = 'none'
+      scroller.dataset.dragging = ''
+      window.getSelection()?.removeAllRanges()
+    }
+    scroller.scrollLeft = state.startScroll - dx
+    state.samples.push({ t: event.timeStamp, x: event.clientX })
+    // The last 100 ms is enough to read the release speed from.
+    while (state.samples.length > 2 && event.timeStamp - state.samples[0].t > 100)
+      state.samples.shift()
+  }
+
+  const release = (event: ReactPointerEvent<HTMLElement>) => {
+    const state = drag.current
+    if (!state || state.id !== event.pointerId) return
+    drag.current = null
+    if (!state.moved) return
+    draggedRef.current = true
+    const scroller = event.currentTarget
+    delete scroller.dataset.dragging
+    const first = state.samples[0]
+    const last = state.samples.at(-1) ?? first
+    const elapsed = (last.t - first.t) / 1000
+    // The row scrolls against the pointer, in px/s.
+    const velocity =
+      event.type === 'pointerup' && elapsed > 0 && event.timeStamp - last.t < 80
+        ? -(last.x - first.x) / elapsed
+        : 0
+    const target = nearest(snapPoints(scroller), scroller.scrollLeft + velocity * projection)
+    glideTo(target, velocity)
+  }
+
+  return (
+    <div>
+      {/* The row bleeds out of the column to the viewport's edges (--gutter is the column's left
+          offset: main's px-6, and the column's 34rem max width), and its padding and snap padding
+          put the first card back on the column's edge. The edges fade over the gutter, at most 4rem.
+          Its padding top and bottom leave the cards' shadows room inside the scroller's clip. */}
+      <section
+        ref={scrollerRef}
+        aria-label={label}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={release}
+        onPointerCancel={release}
+        className={cn(
+          '[--fade:min(4rem,var(--gutter))] [--gutter:max(1.5rem,calc(50vw-17rem))]',
+          'mx-[calc(var(--gutter)*-1)] -my-4 snap-x snap-mandatory scroll-px-(--gutter) overflow-x-auto overscroll-x-contain',
+          '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+          // From lg the table of contents sits in the left gutter: cards scrolled past the column
+          // fade out before they reach it.
+          '[--fade-from:0px] [--fade-to:var(--fade)] lg:[--fade-from:10rem] lg:[--fade-to:var(--gutter)]',
+          '[mask-image:linear-gradient(to_right,transparent_var(--fade-from),black_var(--fade-to),black_calc(100%-var(--fade)),transparent)]',
+          'outline-none focus-visible:ring-1 focus-visible:ring-focus-ring focus-visible:ring-inset',
+          'data-dragging:cursor-grabbing data-dragging:select-none pointer-fine:cursor-grab',
+        )}
+      >
+        <ul className="flex w-max gap-4 px-(--gutter) py-4">
+          {items.map((item) => (
+            <li key={item.id} data-snap className="w-[min(22rem,calc(100vw-6rem))] snap-start">
+              {/* Empty for now; wrap what goes in it in a SurfaceProvider at `level`. */}
+              <div
+                className={cn(
+                  'aspect-square rounded-2xl transition-colors duration-300 motion-reduce:transition-none',
+                  surfaceClasses(level),
+                )}
+              />
+              <p className="mt-3 text-sm font-medium text-neutral-900 transition-colors duration-300 motion-reduce:transition-none dark:text-neutral-100">
+                {item.name}
+              </p>
+            </li>
+          ))}
+        </ul>
+      </section>
+      {/* Ghost buttons sit 9px in from their icons; pulling the row back puts the first arrow on
+          the column's edge. */}
+      <div className="mt-4 -ml-[9px] flex gap-1">
+        <IconButton
+          aria-label="Previous"
+          focusableWhenDisabled
+          disabled={edges.start}
+          onClick={() => step(-1)}
+        >
+          <IconArrowLeft aria-hidden="true" size={18} strokeWidth={2} />
+        </IconButton>
+        <IconButton
+          aria-label="Next"
+          focusableWhenDisabled
+          disabled={edges.end}
+          onClick={() => step(1)}
+        >
+          <IconArrowRight aria-hidden="true" size={18} strokeWidth={2} />
+        </IconButton>
+      </div>
+    </div>
+  )
+}
