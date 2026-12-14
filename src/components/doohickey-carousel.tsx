@@ -145,9 +145,12 @@ function ProgressiveBlur({ toward, className }: { toward: 'left' | 'right'; clas
  */
 export function DoohickeyCarousel({
   label,
+  description,
   items,
 }: {
   label: string
+  /** What they are, across from the arrows above the row. */
+  description: string
   items: readonly Doohickey[]
 }) {
   const scrollerRef = useRef<HTMLElement>(null)
@@ -285,6 +288,31 @@ export function DoohickeyCarousel({
 
   return (
     <div>
+      <div className="mb-4 flex items-center justify-between gap-6">
+        <p className="text-sm leading-relaxed text-neutral-600 transition-colors duration-300 motion-reduce:transition-none dark:text-neutral-400">
+          {description}
+        </p>
+        {/* Ghost buttons sit 9px in from their icons; pulling them out puts the last arrow on the
+            column's right edge. */}
+        <div className="-mr-[9px] flex shrink-0 gap-1">
+          <IconButton
+            aria-label="Previous"
+            focusableWhenDisabled
+            disabled={edges.start}
+            onClick={() => step(-1)}
+          >
+            <IconArrowLeft aria-hidden="true" size={18} strokeWidth={2} />
+          </IconButton>
+          <IconButton
+            aria-label="Next"
+            focusableWhenDisabled
+            disabled={edges.end}
+            onClick={() => step(1)}
+          >
+            <IconArrowRight aria-hidden="true" size={18} strokeWidth={2} />
+          </IconButton>
+        </div>
+      </div>
       {/* The row bleeds out of the column to the viewport's edges (--gutter is the column's left
           offset: main's px-6, and the column's 34rem max width), and its padding and snap padding
           put the first card back on the column's edge. Its padding top and bottom leave the cards'
@@ -363,26 +391,6 @@ export function DoohickeyCarousel({
         </section>
         <ProgressiveBlur toward="left" className={leftEdge} />
         <ProgressiveBlur toward="right" className={rightEdge} />
-      </div>
-      {/* Ghost buttons sit 9px in from their icons; pulling the row out puts the last arrow on
-          the column's right edge. */}
-      <div className="mt-4 -mr-[9px] flex justify-end gap-1">
-        <IconButton
-          aria-label="Previous"
-          focusableWhenDisabled
-          disabled={edges.start}
-          onClick={() => step(-1)}
-        >
-          <IconArrowLeft aria-hidden="true" size={18} strokeWidth={2} />
-        </IconButton>
-        <IconButton
-          aria-label="Next"
-          focusableWhenDisabled
-          disabled={edges.end}
-          onClick={() => step(1)}
-        >
-          <IconArrowRight aria-hidden="true" size={18} strokeWidth={2} />
-        </IconButton>
       </div>
     </div>
   )

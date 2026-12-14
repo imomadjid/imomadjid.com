@@ -386,10 +386,11 @@ function Home() {
           </Section>
 
           <Section id="doohickeys" className="mt-48">
-            <p className="mb-8 text-sm leading-relaxed text-neutral-600 transition-colors duration-300 motion-reduce:transition-none dark:text-neutral-400">
-              Some interactive exercises in details and motion.
-            </p>
-            <DoohickeyCarousel label="Doohickeys" items={doohickeys} />
+            <DoohickeyCarousel
+              label="Doohickeys"
+              description="Some interactive exercises in details and motion."
+              items={doohickeys}
+            />
           </Section>
 
           <Section id="gallery" className="mt-48">
