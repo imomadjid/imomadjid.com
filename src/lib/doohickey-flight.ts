@@ -3,7 +3,7 @@ import type { AnimationPlaybackControls, MotionValue, ValueAnimationTransition }
 
 import { doohickeyTuning as tuning } from '#/lib/doohickey-settings'
 import type { Rect } from '#/lib/gallery-flight-geometry'
-import { recedePage, revealReceded } from '#/lib/page-recede'
+import { fullScaleRect, recedePage } from '#/lib/page-recede'
 import { toMotion } from '#/lib/transition'
 
 // A doohickey's open view flying out of its card and back (src/components/doohickey-view.tsx).
@@ -23,6 +23,30 @@ function lift(card: HTMLElement | null) {
     if (lifted !== card) lifted.removeAttribute('data-lifted')
   }
   card?.setAttribute('data-lifted', '')
+}
+
+/**
+ * Rests the Doohickeys row on `card`, at the snap point its arrows would stop it on (the card on
+ * the column's edge), if it isn't there already. The browser's own scrollIntoView doesn't know
+ * the row's padding or snapping: it left the card under the row's left fade.
+ */
+function restRowOn(card: HTMLElement) {
+  const item = card.closest<HTMLElement>('[data-snap]')
+  const scroller = item?.closest('ul')?.parentElement
+  const first = scroller?.querySelector<HTMLElement>('[data-snap]')
+  if (!item || !scroller || !first) return
+  const max = scroller.scrollWidth - scroller.clientWidth
+  const left = Math.min(max, Math.max(0, item.offsetLeft - first.offsetLeft))
+  if (Math.abs(scroller.scrollLeft - left) > 1) scroller.scrollTo({ left, behavior: 'instant' })
+}
+
+/** Scrolls the page, at once, to put `card` at full size in the middle of the screen. */
+function centrePageOn(card: HTMLElement) {
+  const full = fullScaleRect(glassOf(card))
+  window.scrollTo({
+    top: window.scrollY + full.y + full.height / 2 - window.innerHeight / 2,
+    behavior: 'instant',
+  })
 }
 
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value))
@@ -53,13 +77,15 @@ function middleRect(): Rect {
 function wideRect(): Rect {
   const width = window.innerWidth
   const height = window.innerHeight
-  const { padding, wide, height: share } = tuning.open.card
+  const { padding, wide, height: share, contents } = tuning.open.card
   const pad = width < wide ? padding.narrow : padding.wide
+  // From `lg` the contents sit in the left gutter, and the card starts past them.
+  const left = width >= contents.from ? contents.left : pad
   const cardHeight = Math.round(height * share)
   return {
-    x: pad,
+    x: left,
     y: matchMedia('(pointer: coarse)').matches ? Math.max(pad, tuning.swipe.edge) : pad,
-    width: width - 2 * pad,
+    width: width - left - pad,
     height: cardHeight,
   }
 }
@@ -232,6 +258,8 @@ export class DoohickeyFlight {
     }
     this.phase = 'open'
     this.onScreen = id
+    // The homepage's contents give way to the doohickey's (src/lib/toc-swap.ts).
+    document.documentElement.setAttribute('data-doohickey-open', '')
     this.card = card
     lift(card)
     if (card) recedePage(card, true, tuning.recede)
@@ -254,7 +282,7 @@ export class DoohickeyFlight {
     this.onScreen = id
     this.card = card
     lift(card)
-    card?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+    if (card) restRowOn(card)
     this.remeasure()
   }
 
@@ -265,14 +293,19 @@ export class DoohickeyFlight {
   close({ reduceMotion }: { reduceMotion: boolean }) {
     if (this.phase !== 'open') return
     this.phase = 'closing'
+    document.documentElement.removeAttribute('data-doohickey-open')
     const id = this.onScreen
     const card = this.card?.isConnected ? this.card : id ? cardOf(id) : null
     this.card = card
-    // A close the page pushed goes Back, and the router puts the page back where it was when the
-    // card was opened, so the card is where the visitor left it; scrolling here as well made the
-    // page jump as the router's scroll landed. A visit straight to the address has nowhere to go
-    // back to: there the card is brought into view first.
-    if (card && !this.pushed) revealReceded(glassOf(card), 'instant')
+    // Behind the open card, at once, the page comes to rest as it would round the card: its row
+    // on the card's snap point and, for a visit straight to the address, the card in the middle of
+    // the screen. A close the page pushed goes Back, and the router puts the page back where it
+    // was when the card was opened; scrolling here as well made the page jump as the router's
+    // scroll landed.
+    if (card) {
+      restRowOn(card)
+      if (!this.pushed) centrePageOn(card)
+    }
     this.measureCard(card)
     if (card) recedePage(card, false, tuning.recede)
     const velocity = this.releaseVelocity
@@ -302,10 +335,15 @@ export class DoohickeyFlight {
     this.motion = null
   }
 
-  /** Leaving the page: back to closed, so a remount (StrictMode does one) opens it again. */
+  /**
+   * Leaving the page: back to closed, so a remount (StrictMode does one in development) opens it
+   * again as if for the first time, a direct visit's included.
+   */
   reset() {
     this.stop()
     this.phase = 'closed'
+    this.everOpened = false
+    document.documentElement.removeAttribute('data-doohickey-open')
     this.onScreen = null
     lift(null)
   }

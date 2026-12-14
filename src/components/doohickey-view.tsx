@@ -1,11 +1,12 @@
 import { Dialog } from '@base-ui/react/dialog'
-import { IconChevronLeft, IconChevronRight, IconX } from '@tabler/icons-react'
+import { IconArrowLeft } from '@tabler/icons-react'
 import { useNavigate, useRouter } from '@tanstack/react-router'
 import { play } from 'cuelume'
 import { animate, useMotionValue, useReducedMotion } from 'motion/react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 
+import { BackLabel, backClass, DoohickeyContents } from '#/components/doohickey-contents'
 import { SampleButton } from '#/components/doohickey-sample'
 import { IconButton } from '#/components/ui/icon-button'
 import { DoohickeyFlight } from '#/lib/doohickey-flight'
@@ -141,18 +142,14 @@ function DoohickeyContent({
 
 /**
  * The open view's controls, which come in once it has landed and go as its close starts: the
- * swipe strip with its grabber on a touch screen, and the arrows and close button under the open
- * card.
+ * swipe strip with its grabber on a touch screen and, below `lg`, where the contents are hidden as
+ * the homepage's are, a back button at the foot.
  */
 function DoohickeyControls({
   shown,
-  canStep,
-  onStep,
   swipe,
 }: {
   shown: boolean
-  canStep: (step: Step) => boolean
-  onStep: (step: Step) => void
   swipe: ReturnType<typeof useSwipeHome>
 }) {
   return (
@@ -171,31 +168,12 @@ function DoohickeyControls({
         <span className="h-1.5 w-10 rounded-full bg-neutral-300 dark:bg-neutral-700" />
       </div>
 
-      {/* Under the open card: back, close, forward. */}
-      <div className="absolute inset-x-0 bottom-[max(2rem,env(safe-area-inset-bottom))] flex items-center justify-center gap-3">
-        <IconButton
-          aria-label="Previous doohickey"
-          size="4xl"
-          glass="static"
-          disabled={!canStep(-1)}
-          onClick={() => onStep(-1)}
-        >
-          <IconChevronLeft aria-hidden="true" />
-        </IconButton>
+      <div className="absolute inset-x-0 bottom-[max(2rem,env(safe-area-inset-bottom))] flex justify-center lg:hidden">
         <Dialog.Close
-          render={<IconButton aria-label="Close" size="4xl" glass="static" data-cuelume-close />}
+          render={<IconButton aria-label="Back" size="4xl" glass="static" data-cuelume-close />}
         >
-          <IconX aria-hidden="true" />
+          <IconArrowLeft aria-hidden="true" />
         </Dialog.Close>
-        <IconButton
-          aria-label="Next doohickey"
-          size="4xl"
-          glass="static"
-          disabled={!canStep(1)}
-          onClick={() => onStep(1)}
-        >
-          <IconChevronRight aria-hidden="true" />
-        </IconButton>
       </div>
     </div>
   )
@@ -205,9 +183,9 @@ function DoohickeyControls({
  * The doohickey open at /doohickeys/<id>, full screen over the homepage, which stays mounted and
  * recedes behind it as the Gallery's photos make it (src/lib/page-recede.ts). The URL is the
  * state: opening a card navigates there, and the view opens out of the card
- * (src/lib/doohickey-flight.ts); Back, Escape, the close button or a swipe down from the top edge
- * goes back to /, and the view flies home into the card. The arrows and arrow keys step to the
- * next doohickey in place of this one, replacing the URL, so Back still closes. A visit straight
+ * (src/lib/doohickey-flight.ts); Back, Escape, the back button or a swipe down from the top edge
+ * goes back to /, and the view flies home into the card. The contents and the arrow keys step to
+ * another doohickey in place of this one, replacing the URL, so Back still closes. A visit straight
  * to the address opens it already full screen; its close scrolls the card into view behind it
  * first.
  */
@@ -282,6 +260,16 @@ export default function DoohickeyView({
     })
   }
 
+  // A doohickey picked from the contents: its link replaces the address; this sounds the step and
+  // slides its content in from the side it lies on.
+  const onSelect = (id: string) => {
+    const to = doohickeys.findIndex((item) => item.id === id)
+    if (to === index || to < 0) return
+    const step: Step = to > index ? 1 : -1
+    play('select', { emphasis: 'subtle', direction: step > 0 ? 'forward' : 'back' })
+    setDirection(step)
+  }
+
   const onKeyDown = (event: ReactKeyboardEvent) => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
     // Not with a modifier (Alt+Left is the browser's Back), nor a held key's repeats.
@@ -335,11 +323,18 @@ export default function DoohickeyView({
               {shownId ? doohickeyById(shownId)?.name : null}
             </Dialog.Title>
           </div>
-          <DoohickeyControls
-            shown={landed && !closing}
-            canStep={canStep}
-            onStep={stepTo}
-            swipe={swipe}
+          <DoohickeyControls shown={landed && !closing} swipe={swipe} />
+          {/* The contents swap in for the homepage's as the card opens, and back as it closes.
+              A direct visit's are there from the start, as the server painted them. */}
+          <DoohickeyContents
+            shown={!closing}
+            entering={!landed}
+            onSelect={onSelect}
+            back={
+              <Dialog.Close data-cuelume-close className={backClass}>
+                <BackLabel />
+              </Dialog.Close>
+            }
           />
         </Dialog.Popup>
       </Dialog.Portal>
