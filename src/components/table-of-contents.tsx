@@ -7,7 +7,14 @@ import type { ComponentType, CSSProperties, SVGProps } from 'react'
 import { closeDoohickey } from '#/lib/doohickey-close'
 import { doohickeys } from '#/lib/doohickeys'
 import { cssSpring } from '#/lib/flight-springs'
-import { doohickeyRow, indent, rowHeight, rowMotionStyle, sectionRow } from '#/lib/toc-swap'
+import {
+  branchLine,
+  doohickeyRow,
+  indent,
+  rowHeight,
+  rowMotionStyle,
+  sectionRow,
+} from '#/lib/toc-swap'
 import { swiftui } from '#/lib/transition'
 import { tw } from '#/lib/tw'
 import { cn } from '#/lib/utils'
@@ -115,14 +122,14 @@ const rolls = tw(
 const row = tw(
   'absolute top-0 left-0 w-max [transition-property:translate,opacity,filter] [transition-duration:var(--settle-duration),240ms,240ms] [transition-timing-function:var(--settle-ease),ease-out,ease-out] motion-reduce:transition-none',
 )
-// A doohickey's faint branch off the Doohickeys row, from its line down to the doohickey's name:
-// an elbow, curving into the row from above, and, for all but the last, the line carrying on to
-// the next. The line hangs just inside the D.
+// The doohickeys' faint branches off the Doohickeys row: one line down from under it, and each
+// doohickey's curve off that line into its name, the curve's own left edge on the line, so they
+// join without a seam. The line hangs just inside the D, and runs from just under the Doohickeys
+// row to where the last doohickey's curve begins, which carries it on round to the name.
 const branch = tw(
   'pointer-events-none absolute left-[5px] border-neutral-300 dark:border-neutral-700',
 )
-const elbow = tw(`${branch} -top-1.5 h-[22px] w-2.5 rounded-bl-md border-b border-l`)
-const carries = tw(`${branch} top-4 h-4 border-l`)
+const curve = tw(`${branch} top-2.5 h-1.5 w-2.5 rounded-bl-md border-b border-l`)
 
 const homeLetters = ['H', 'o', 'm', 'e']
 
@@ -247,8 +254,9 @@ function FirstRow({
  * so they work before hydration; `aria-current` marks the section being read.
  *
  * While a doohickey is open (`openId`, from the address) they are its contents: the first row
- * stays, turning into the way home, the Doohickeys row (`doohickeySection`) rises under it as the
- * other rows go, and the doohickeys come in hung off it on faint branches (src/lib/toc-swap.ts
+ * stays, turning into the way home, the Doohickeys row (`doohickeySection`) rises under it with
+ * everything below it, the rows there fading into the doohickeys, hung off it on faint branches,
+ * as the rows above fade (src/lib/toc-swap.ts
  * sets out the choreography), the list's height following the rows, so the contents, centred,
  * settle to their new middle. Picking a doohickey replaces the address, as a
  * step does. They rise above the open view (z-45 over its z-40) while it is there, from the
@@ -317,15 +325,24 @@ export function TableOfContents({
               </div>
             )
           })}
+          <div
+            aria-hidden="true"
+            className={row}
+            style={rowMotionStyle(branchLine(doohickeys.length, hinge, open))}
+          >
+            <span
+              className={cn(branch, '-top-1.5 border-l')}
+              style={{ height: (doohickeys.length - 1) * rowHeight + 16 }}
+            />
+          </div>
           <ol aria-label="Doohickeys" inert={!open}>
             {doohickeys.map(({ id, name }, index) => (
               <li
                 key={id}
                 className={row}
-                style={rowMotionStyle(doohickeyRow(index, doohickeys.length, open))}
+                style={rowMotionStyle(doohickeyRow(index, doohickeys.length, hinge, open))}
               >
-                <span aria-hidden="true" className={elbow} />
-                {index < doohickeys.length - 1 && <span aria-hidden="true" className={carries} />}
+                <span aria-hidden="true" className={curve} />
                 <Link
                   to="/doohickeys/$id"
                   params={{ id }}
