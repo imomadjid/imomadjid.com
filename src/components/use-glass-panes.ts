@@ -7,6 +7,12 @@ import type { GlassPane, GlassPanes } from '#/lib/sunlit-scene'
 // The material shader has four pane slots.
 const MAX_PANES = 4
 
+/** How much of a pane's light shows: `data-glass-light` while it relights, else all of it. */
+function lightOf(element: Element) {
+  const light = element instanceof HTMLElement ? element.dataset.glassLight : undefined
+  return light === undefined ? 1 : Number(light)
+}
+
 type Options = {
   /** The client x's between which the panes fade out to the left, or null where they don't. */
   fade?: (scroller: HTMLElement) => [number, number] | null
@@ -73,6 +79,8 @@ export function useGlassPanes(scrollerRef: RefObject<HTMLElement | null>, option
             width: rect.width,
             height: rect.height,
             radius: radiusOf(elements[index]),
+            // A card landing from full screen relights over a moment (src/lib/doohickey-flight.ts).
+            strength: lightOf(elements[index]),
           })
           if (panes.length === MAX_PANES) break
         }

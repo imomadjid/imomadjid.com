@@ -42,7 +42,7 @@ struct SurfaceParams {
   // The panes fade out to the left between these wall x's, as the row's mask fades the cards.
   paneFade: vec2f,
   // Each pane's rect (centre x, y, half width, half height) and profile (corner radius, depth,
-  // the width of its rounded edge).
+  // the width of its rounded edge, and how much of its light and shadow shows, 0 to 1).
   paneRect0: vec4f,
   paneProfile0: vec4f,
   paneRect1: vec4f,
@@ -135,7 +135,7 @@ fn glassPanes(uv: vec2f, visibility: f32) -> Paned {
   for (var i = 0u; i < 4u; i += 1u) {
     if (f32(i) >= params.paneCount) { break; }
     let distance = roundedBox(p - rects[i].xy, rects[i].zw, profiles[i].x);
-    let c = (1.0 - smoothstep(-params.pixel, params.pixel, distance)) * shown;
+    let c = (1.0 - smoothstep(-params.pixel, params.pixel, distance)) * shown * profiles[i].w;
     if (c > coverage) { coverage = c; on = i32(i); inside = distance; }
   }
   // The wall, unless a pane covers this point whole: what reaches it past the panes and through them.
@@ -152,8 +152,8 @@ fn glassPanes(uv: vec2f, visibility: f32) -> Paned {
       // The ray from here toward the sun crosses the pane's plane at p + slope * depth.
       let edge = roundedBox(p + slope * depth - rects[i].xy, rects[i].zw, profiles[i].x);
       if (edge > max(spread, penumbra)) { continue; }
-      direct *= 1.0 - (1.0 - smoothstep(-penumbra, penumbra, edge)) * shown;
-      held += (1.0 - smoothstep(-spread, spread, edge)) * shown;
+      direct *= 1.0 - (1.0 - smoothstep(-penumbra, penumbra, edge)) * shown * profiles[i].w;
+      held += (1.0 - smoothstep(-spread, spread, edge)) * shown * profiles[i].w;
     }
     wall = direct;
     if (held > 0.0) {
