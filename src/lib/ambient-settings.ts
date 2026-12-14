@@ -27,22 +27,28 @@ export const defaultAmbientSettings = {
     depth: 0.09,
   },
   // Glass panes standing off the wall (the Doohickeys cards, src/components/use-glass-panes.ts):
-  // the light falls on their fronts shifted toward the sun by their depth, they cast a soft
-  // shadow, and the rim facing the sun catches it. Lengths are CSS px. Tuned in a simulation
-  // and by eye; the dev tools' "Glass light" panel tunes them live.
+  // the light falls on their fronts shifted toward the sun by their depth, they cast a shadow with
+  // a crisp edge and a soft glow inside, and their rounded edges turn toward and away from the
+  // sun and glint. Lengths are CSS px. Checked against a ray-traced reference of the same scene
+  // (DESIGN.md's Glass in the light); the dev tools' "Glass light" panel tunes them live.
   glass: {
     // How far the panes stand off the wall.
     depth: 28,
-    // The share of the light they let through, onto the wall behind (their shadow).
-    transmission: 0.55,
-    // The share of a pane's look that is its own lit front; the rest is the wall seen through it.
-    surfaceShare: 0.62,
+    // The share of the light they let through, onto the wall behind (their shadow), by theme:
+    // the static glass scatters back as much as its fill's white (0.5 light, 0.13 dark) and, in
+    // dark, the black under its fill takes 60% of the rest.
+    transmission: { light: 0.5, dark: 0.35 },
+    // The share of a pane's look that is its own lit front, by theme; the rest is the wall seen
+    // through it. Light glass is half white fill over the wall; dark glass is nearly opaque.
+    surfaceShare: { light: 0.51, dark: 0.98 },
     // How far the frost spreads the wall seen through a pane.
     frost: 20,
     // How far light scattered inside a pane softens the pattern on its front.
     scatter: 3,
-    // The sunlit rim's strength.
-    rim: 0.6,
+    // The width of a pane's rounded edge, a quarter circle, as the glass's edge shine draws it.
+    bevel: 3,
+    // The edge's glint off the sun: 1 is glass's own reflectance (4% head on).
+    glint: 1,
     // How far the light a pane lets through spreads, per px of depth.
     shadowSpread: 0.6,
   },

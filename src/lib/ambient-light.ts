@@ -262,7 +262,7 @@ export async function startAmbient(
             ]
           : NO_PANE
         slots[`paneProfile${index}`] = pane
-          ? [unit(pane.radius), unit(settings.glass.depth), 0, 0]
+          ? [unit(pane.radius), unit(settings.glass.depth), unit(settings.glass.bevel), 0]
           : NO_PANE
       }
       const { glass } = settings
@@ -274,11 +274,13 @@ export async function startAmbient(
         aimY,
         softness: settings.light.softness,
         progressiveSoftness: settings.light.progressiveSoftness,
-        transmission: glass.transmission,
-        surfaceShare: glass.surfaceShare,
+        transmission:
+          glass.transmission.light + (glass.transmission.dark - glass.transmission.light) * night,
+        surfaceShare:
+          glass.surfaceShare.light + (glass.surfaceShare.dark - glass.surfaceShare.light) * night,
         frost: unit(glass.frost),
         scatter: unit(glass.scatter),
-        rim: glass.rim,
+        glint: glass.glint,
         shadowSpread: glass.shadowSpread,
         paneCount: shown.length,
         // Without a fade, both ends lie far to the left of the wall, so every pane shows whole.

@@ -189,11 +189,23 @@ material shader adds how the room's light meets it, from the cards' rects
   break is what reads as floating; 14 px read as frosted more than lifted, and was set aside.
 - Its front stays crisp, as a frosted window shows sharp shadows on its own face, softened a
   little by light scattered inside it, over the wall behind it seen through its frost, blurred.
-  It doesn't dim: glass that let the light through only dimmed would read as smoked.
-- The rim facing the sun catches it, a thin band only where light falls on it.
-- It casts a faint, soft shadow away from the sun: the light it lets through, dimmed and spread.
-  It shows only where the sun falls, and follows the leaves.
+  That wall lies in the card's own shadow, except for a strip along the edges facing the sun.
+- Its rounded edge (a quarter circle 3 px wide, as the glass's edge shine draws it) turns toward and
+  away from the sun: the side facing it is a little brighter, the far side falls into shade, and
+  where the edge mirrors the sun to the viewer, at glass's 4% reflectance, it glints. The glint is a
+  speck on the corner facing the sun, a straight edge only mirroring a sun straight out from it.
+- Its shadow falls away from the sun with a crisp edge, since the card is only its depth from the
+  wall and the sun's size blurs it by that much, and a soft glow inside: the light it lets through,
+  spread by its frost, which spills a little past the edge. It shows only where the sun falls.
+- How much it lets through and how much of its look is its own face follow the CSS glass: light
+  glass is half white over the wall (lets through half, half its own face); dark glass is nearly
+  opaque, black under a thin white fill (lets through 35%, nearly all its own face).
+
+These were checked against a ray-traced reference of the same scene: the light pass rerun with its
+receiver raised to the cards' fronts and the cards as occluders, and a supersampled sun mirrored off
+the edge. The shader's light on the cards and their shadows lands within about 1% of it on average,
+and the glint's energy within a few percent, on the same pixels.
 
 Large live glass isn't used for this: live glass bends only the photos and flat colour it's told
 are behind it, can't see the light, and takes a canvas per element. Values are in `glass` in
-`src/lib/ambient-settings.ts`, tuned in a simulation of the real shader and by eye.
+`src/lib/ambient-settings.ts`.

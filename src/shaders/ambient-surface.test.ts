@@ -32,11 +32,11 @@ const noGlass = {
   aimY: 0.45,
   softness: 0.65,
   progressiveSoftness: 3,
-  transmission: 0.55,
-  surfaceShare: 0.62,
+  transmission: 0.5,
+  surfaceShare: 0.51,
   frost: 0.02,
   scatter: 0.003,
-  rim: 0.6,
+  glint: 1,
   shadowSpread: 0.6,
   paneCount: 0,
   paneFade: [-1000, -999],
@@ -262,7 +262,7 @@ void test('a glass pane shades the wall behind it and keeps its own front lit', 
     const shader = await surfaceShader(params, {
       ...glass,
       paneRect0: rect,
-      paneProfile0: [0.005, depth, 0, 0],
+      paneProfile0: [0.005, depth, 0.003, 0],
     })
     try {
       shader.light(255, 255)
@@ -280,10 +280,18 @@ void test('a glass pane shades the wall behind it and keeps its own front lit', 
   // A pane out toward the sun, where the ray from here crosses its plane: here is in its shadow.
   const [shaded] = await render([here[0] + depth, here[1], 0.02, 0.02])
   assert.ok(shaded < wall - 0.05, `the shadow darkens the lit wall: ${shaded} vs ${wall}`)
-  // A pane over here, in even light: its front is lit as the wall is.
+  // A small pane over here, in even light: its front is lit as the wall is, and the wall behind
+  // it is out of its shadow, which falls a depth away.
   const [front] = await render([here[0], here[1], 0.02, 0.02])
   assert.ok(
     Math.abs(front - wall) < 0.002,
     `the pane's front is lit as the wall: ${front} vs ${wall}`,
+  )
+  // A wide pane over here: the wall seen through it lies in its shadow, so it looks dimmer than
+  // the wall but brighter than the shadow, its front being lit.
+  const [wide] = await render([here[0], here[1], 0.2, 0.2])
+  assert.ok(
+    wide < wall - 0.01 && wide > shaded + 0.01,
+    `a wide pane shows its shadow through it: ${shaded} < ${wide} < ${wall}`,
   )
 })
