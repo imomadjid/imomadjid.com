@@ -26,6 +26,7 @@ import { decodedImage, decodedNow } from '#/lib/gallery-images'
 import type { GalleryTuning } from '#/lib/gallery-settings'
 import { useMediaQuery } from '#/lib/media-query'
 import { fullScaleRect, revealReceded } from '#/lib/page-recede'
+import { FLIGHT_PHOTO_SIZE, prepareMips, wholePhotoPlan } from '#/lib/photo-mips'
 import { readoutBar, readoutGrid, readoutSpace } from '#/lib/readout-layout'
 import { TILE_RADIUS } from '#/lib/see-more-grid'
 import { tw } from '#/lib/tw'
@@ -661,10 +662,16 @@ export function useGalleryLightbox(
     return () => lifted?.removeAttribute('data-lifted')
   }, [lifted])
 
-  /** Warms up the sharp photos either side of `index`, so a step shows them straight away. */
+  /**
+   * Warms up the sharp photos either side of `index`, so a step shows them straight away, and the
+   * mips a close after the step flies them with.
+   */
   const warmNeighbours = (set: readonly GalleryPhoto[], index: number) => {
     for (const near of [set[index + 1], set[index - 1]])
-      if (near) decodedImage(near.large).catch(() => {})
+      if (near)
+        decodedImage(near.large)
+          .then((image) => prepareMips(image, wholePhotoPlan(image, FLIGHT_PHOTO_SIZE)))
+          .catch(() => {})
   }
 
   const openPhoto: OpenPhotoIn = (photo, tile, keyboard, set) => {
@@ -712,8 +719,10 @@ export function useGalleryLightbox(
         })
         setShown((shown) => (shown && current() ? { ...shown, airborne: true } : shown))
         stage.show()
+        // Its mips are drawn off the main thread first, so the swap doesn't stall the flight.
         sharp
-          .then((sharpImage) => {
+          .then(async (sharpImage) => {
+            await prepareMips(sharpImage, wholePhotoPlan(sharpImage, FLIGHT_PHOTO_SIZE))
             if (current()) flight.sharpen(photoImage, sharpImage)
           })
           .catch(() => {})

@@ -3,6 +3,14 @@ import type { Draw, Effect, Gpu, Surface } from 'vgpu'
 
 import { transitionTiming } from '#/lib/ambient-transition'
 import { drawable } from '#/lib/gallery-images'
+import {
+  middleSquarePlans,
+  mipLevels,
+  squeezedPlan,
+  takeMips,
+  wholePhotoPlan,
+} from '#/lib/photo-mips'
+import type { Region } from '#/lib/photo-mips'
 import { createRingMotion } from '#/lib/ring-motion'
 import type { RingMotion } from '#/lib/ring-motion'
 import type { TransitionConfig } from '#/lib/transition'
@@ -233,10 +241,28 @@ function uploadMips(
   gpu: Gpu,
   texture: GPUTexture,
   image: HTMLImageElement,
-  source: { x: number; y: number; width: number; height: number },
+  source: Region,
   layer = 0,
   decoded?: ImageBitmap,
 ) {
+  const plan = {
+    source,
+    width: texture.width,
+    height: texture.height,
+    levels: texture.mipLevelCount,
+  }
+  const drawn = takeMips(image, plan)
+  if (drawn) {
+    for (const [mipLevel, mip] of drawn.entries()) {
+      gpu.gpu.queue.copyExternalImageToTexture(
+        { source: mip },
+        { texture, mipLevel, origin: [0, 0, layer] },
+        [mip.width, mip.height],
+      )
+      mip.close()
+    }
+    return
+  }
   let previous: { canvas: HTMLCanvasElement; width: number; height: number } | null = null
   for (let mipLevel = 0; mipLevel < texture.mipLevelCount; mipLevel += 1) {
     const width = Math.max(1, texture.width >> mipLevel)
@@ -267,11 +293,6 @@ function uploadMips(
   }
 }
 
-/** Mip levels down to about `smallest` texels on the longer side. */
-function mipLevels(width: number, height: number, smallest = 16) {
-  return Math.max(1, Math.floor(Math.log2(Math.max(width, height) / smallest)) + 1)
-}
-
 /**
  * One photo per layer of a square 2D array texture with mips: each photo's middle square. Layers
  * are as large as the smallest source, up to `maxSize`.
@@ -281,12 +302,8 @@ export function squarePhotoLayers(
   images: readonly HTMLImageElement[],
   { maxSize, label }: { maxSize: number; label: string },
 ) {
-  const sources = images.map((image) => {
-    const { naturalWidth: width, naturalHeight: height } = image
-    const side = Math.min(width, height)
-    return { x: (width - side) / 2, y: (height - side) / 2, width: side, height: side, side }
-  })
-  const size = Math.max(1, Math.min(maxSize, ...sources.map((source) => Math.floor(source.side))))
+  const plans = middleSquarePlans(images, maxSize)
+  const size = plans[0]?.width ?? 1
   const layers = texture(gpu, {
     kind: '2d-array',
     size: [size, size],
@@ -297,29 +314,22 @@ export function squarePhotoLayers(
     label,
   })
   for (const [layer, image] of images.entries())
-    uploadMips(gpu, layers.gpu, image, sources[layer], layer)
+    uploadMips(gpu, layers.gpu, image, plans[layer].source, layer)
   return { layers, size }
 }
 
 /** A sampled 2D texture of a whole photo, at most `maxSize` on its longer side. */
 export function photoTexture(gpu: Gpu, image: HTMLImageElement, maxSize: number, label: string) {
-  const scale = Math.min(1, maxSize / Math.max(image.naturalWidth, image.naturalHeight))
-  const width = Math.max(1, Math.round(image.naturalWidth * scale))
-  const height = Math.max(1, Math.round(image.naturalHeight * scale))
+  const { source, width, height, levels } = wholePhotoPlan(image, maxSize)
   const photo = texture(gpu, {
     kind: '2d',
     size: [width, height],
     format: 'rgba8unorm',
-    mipLevelCount: mipLevels(width, height),
+    mipLevelCount: levels,
     usage: ['texture_binding', 'copy_dst', 'render_attachment'],
     label,
   }).gpu
-  uploadMips(gpu, photo, image, {
-    x: 0,
-    y: 0,
-    width: image.naturalWidth,
-    height: image.naturalHeight,
-  })
+  uploadMips(gpu, photo, image, source)
   return photo
 }
 
@@ -365,9 +375,8 @@ export function photoLayerPool(gpu: Gpu, { size, count, label }: PoolOptions) {
             held.delete(evicted)
             order = order.filter((old) => old !== evicted)
           }
-          const { naturalWidth: width, naturalHeight: height } = image
-          const bitmap = decoded?.(image)
-          uploadMips(gpu, layers.gpu, image, { x: 0, y: 0, width, height }, layer, bitmap)
+          const { source } = squeezedPlan(image, size)
+          uploadMips(gpu, layers.gpu, image, source, layer, decoded?.(image))
           held.set(image, layer)
         }
         return layer

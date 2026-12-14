@@ -11,6 +11,7 @@ import {
 } from '#/lib/gallery-gpu'
 import type { RingTuning } from '#/lib/gallery-gpu'
 import { decodedImage } from '#/lib/gallery-images'
+import { prepareMips, wholePhotoPlan } from '#/lib/photo-mips'
 import { ringUniforms } from '#/lib/ring-motion'
 import { TILE_RADIUS } from '#/lib/see-more-grid'
 import photoSource from '#/shaders/gallery-photo.wgsl'
@@ -50,6 +51,8 @@ export async function startPhotoZoom(
   try {
     life.assertLive()
     const photo = await image
+    life.assertLive()
+    await prepareMips(photo, wholePhotoPlan(photo, MAX_TEXTURE_SIZE))
     life.assertLive()
     const aspect = photo.naturalWidth / photo.naturalHeight
     const texture = photoTexture(gpu, photo, MAX_TEXTURE_SIZE, 'gallery-photo')
