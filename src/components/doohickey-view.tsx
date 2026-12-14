@@ -302,6 +302,11 @@ export default function DoohickeyView({
 
   const swipe = useSwipeHome(flight, landed, requestClose)
 
+  // A direct visit's text is already on screen in the cover, which the view takes over from, so
+  // it doesn't come in again; any other doohickey shown after it, or after a close, does.
+  const [quietId, setQuietId] = useState(openedOnLoad)
+  if (quietId !== null && ((shownId !== null && shownId !== quietId) || closing)) setQuietId(null)
+
   if (shownId === null) return null
   const doohickey = doohickeyById(shownId)
   return (
@@ -342,7 +347,13 @@ export default function DoohickeyView({
           landed && !closing && 'overflow-y-auto overscroll-contain',
         )}
       >
-        <DoohickeyText name={doohickey?.name} titleId="doohickey-title" />
+        {/* Keyed, so a step's text comes in afresh. */}
+        <DoohickeyText
+          key={shownId}
+          name={doohickey?.name}
+          titleId="doohickey-title"
+          enter={shownId !== quietId}
+        />
       </div>
       <DoohickeyControls shown={landed && !closing} onBack={requestClose} swipe={swipe} />
     </section>
