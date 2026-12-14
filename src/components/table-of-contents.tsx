@@ -161,6 +161,9 @@ function FirstRow({
         'relative data-current:font-semibold data-current:text-neutral-950 dark:data-current:text-neutral-50',
       )}
     >
+      {/* The arrow's stroke matches the logo's at rest: 9.34 of the logo's 68 units at 14 px is
+          1.92 px, which is 3.3 of the arrow's 24 units at 14 px. As "Home" rolls in on hover or
+          keyboard focus, it eases back to Tabler's own 2 (1.17 px), a text's weight. */}
       <span
         aria-hidden="true"
         className={cn(
@@ -169,7 +172,15 @@ function FirstRow({
           back ? 'w-5 scale-100 opacity-100' : 'w-0 scale-50 opacity-0',
         )}
       >
-        <IconArrowLeft size={14} strokeWidth={2} className="shrink-0" />
+        <IconArrowLeft
+          size={14}
+          strokeWidth={2}
+          className={cn(
+            'shrink-0 [stroke-width:3.3] group-hover:[stroke-width:2] group-has-focus-visible:[stroke-width:2]',
+            rolls,
+            'transition-[stroke-width]',
+          )}
+        />
       </span>
       <span aria-hidden="true" className="grid items-center justify-items-start">
         {Mark ? (
