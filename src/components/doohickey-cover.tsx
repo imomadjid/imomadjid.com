@@ -20,7 +20,7 @@ export function DoohickeyCover({ id }: { id: string }) {
   return (
     <div data-doohickey-cover aria-hidden="true" inert className="fixed inset-0 z-40 bg-surface-1">
       <div className="absolute inset-x-0 top-6 bottom-0 flex flex-col sm:top-12 pointer-coarse:top-14 sm:pointer-coarse:top-14">
-        <div className="mx-auto flex h-[50dvh] w-[min(100%_-_3rem,34rem)] shrink-0 items-center justify-center rounded-2xl glass-surface shadow-glass dark:bg-black/60">
+        <div className="mx-auto flex h-[50dvh] w-[min(100%_-_3rem,34rem)] shrink-0 items-center justify-center rounded-2xl glass-surface glass-card">
           {doohickey?.sample === 'button' && <SampleButton inCard />}
         </div>
         <DoohickeyText name={doohickey?.name} />

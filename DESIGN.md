@@ -173,9 +173,16 @@ by scaling its canvas.
 ### Large surfaces
 
 The fits come from buttons. Over a large area, dark glass's added light reads as a grey panel
-rather than glass, so a card puts black under the fill in dark (`dark:bg-black/60` on the
-Doohickeys cards, about `#2a2a2a` on the `#171717` page, tuned by eye) and keeps the rim light.
-Light glass needs nothing.
+rather than glass (iOS's own untinted `.regular` does too: 49 levels on the `#171717` page at the
+cards' size). So the Doohickeys cards and the open card's frame (`glass-card`) are, in dark, iOS 27's
+`.regular.tint(.black.opacity(0.5))`, fitted to the simulator at their size
+(`tools/glass-doohickey`): a black shade over the fill and under the rim light, as iOS lays its tint
+(`--glass-card-shade-dark`, 54%, for a body of 25 levels on the page's 23, iOS's), a faint sheen
+inside the top and bottom rims, and no side rim, which a straight edge doesn't have in iOS
+(`--glass-card-shadow-dark`). The card reads by its rims, a level or two over the wall. Of the
+variants captured, 30% black stayed a grey panel (34) and 70% read as a hole (15); `.clear` is
+brighter still. Light glass needs nothing. The shade is a registered, non-inheriting property, so
+glass inside a card (the sample button) keeps its own look.
 
 ### Glass in the light
 
@@ -200,8 +207,8 @@ material shader adds how the room's light meets it, from the cards' rects
   the leaves' and slats', which the scene softens on purpose; a crisp edge read as harsh, so it is
   softened to at least 16 px either side (`shadowEdge`), as theirs are.
 - How much it lets through and how much of its look is its own face follow the CSS glass: light
-  glass is half white over the wall (lets through half, half its own face); dark glass is nearly
-  opaque, black under a thin white fill (lets through 35%, nearly all its own face).
+  glass is half white over the wall (lets through half, half its own face); dark glass is a thin
+  white fill under a 54% black shade (lets through 40%, nearly all its own face, 0.95).
 
 These were checked against a ray-traced reference of the same scene: the light pass rerun with its
 receiver raised to the cards' fronts and the cards as occluders, and a supersampled sun mirrored off

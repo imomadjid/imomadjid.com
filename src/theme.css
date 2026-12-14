@@ -84,7 +84,8 @@
 }
 
 /* Static glass layers, top first: hover/press overlay and shine (tinted only, gated to zero
-   width by --btn-tinted), the tint color, then the fitted --glass-fill. iOS keeps its edge
+   width by --btn-tinted), a card's shade (glass-card, below), the tint color, then the fitted
+   --glass-fill. iOS keeps its edge
    shine above the tint and brightens mid-tones while leaving 0 and 255 channels alone, which
    soft-light white reproduces: per device row, strongest at the edge, fading over 1.3px with a
    tail to 4.8px, fitted to iOS 27 simulator captures at 3x and the same in both themes. The
@@ -95,14 +96,26 @@
   --glass-tint: color-mix(in srgb, var(--btn-tint, transparent), white var(--glass-tint-lift, 0%));
   background-image:
     linear-gradient(var(--glass-press), var(--glass-press)), var(--glass-tint-shine),
+    linear-gradient(var(--glass-shade), var(--glass-shade)),
     linear-gradient(var(--glass-tint), var(--glass-tint)), var(--glass-fill);
-  background-blend-mode: normal, var(--glass-shine-blend, normal), normal, normal;
+  background-blend-mode: normal, var(--glass-shine-blend, normal), normal, normal, normal;
   background-repeat: no-repeat;
   background-size:
     calc(var(--btn-tinted, 0) * 100%) 100%,
     calc(var(--btn-tinted, 0) * 100%) 100%,
     100% 100%,
+    100% 100%,
     100% 100%;
+}
+
+/* Glass cards (the Doohickeys cards and the open card's frame): static glass with the card
+   shadow, and in dark a black shade over the fill, as iOS 27 draws
+   .regular.tint(.black.opacity(0.5)) on a card this size (tools/glass-doohickey). Over a large
+   area, dark glass's added light reads as a grey panel; tinted, it sits a level or two over the
+   wall with only its rims standing out. Use with glass-surface; the tokens are in styles.css. */
+@utility glass-card {
+  --glass-shade: var(--glass-card-shade, transparent);
+  box-shadow: var(--glass-card-shadow, var(--glass-shadow));
 }
 
 /* Labels: the tint's label color when tinted, else the foreground on glass and the background
@@ -113,6 +126,13 @@
 
 @utility text-primary-label {
   color: var(--btn-tint-label, var(--background));
+}
+
+/* A glass card's shade; not inherited, so glass inside the card keeps its own. */
+@property --glass-shade {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: transparent;
 }
 
 /* Hover and press overlay on tinted glass; registered so the color transitions. */
