@@ -15,14 +15,40 @@ export function DoohickeyCover({ id }: { id: string }) {
   const doohickey = doohickeyById(id)
   return (
     <div data-doohickey-cover aria-hidden="true" inert className="fixed inset-0 z-40 bg-surface-1">
-      <div className="absolute top-6 right-6 left-6 h-[50dvh] sm:top-12 sm:right-12 sm:left-12 lg:left-48 pointer-coarse:top-14 sm:pointer-coarse:top-14">
-        <div className="absolute inset-0 flex items-center justify-center rounded-[32px] glass-surface shadow-glass dark:bg-black/60">
+      <div className="absolute inset-x-0 top-6 bottom-0 flex flex-col sm:top-12 pointer-coarse:top-14 sm:pointer-coarse:top-14">
+        <div className="mx-6 flex h-[50dvh] shrink-0 items-center justify-center rounded-2xl glass-surface shadow-glass sm:mx-12 lg:ml-48 dark:bg-black/60">
           {doohickey?.sample === 'button' && <SampleButton inCard />}
         </div>
-        <p className="absolute top-full left-0 pt-3 text-sm font-medium text-neutral-900 dark:text-neutral-100">
-          {doohickey?.name}
-        </p>
+        <DoohickeyText name={doohickey?.name} />
       </div>
+    </div>
+  )
+}
+
+/**
+ * The open doohickey's name and what it says, under the open card in the homepage's column (34rem
+ * wide, centred, in from the screen's sides as the page is), set as the homepage's intro is.
+ * Lorem ipsum until the real doohickeys go in.
+ */
+export function DoohickeyText({ name, titleId }: { name?: string; titleId?: string }) {
+  return (
+    <div className="mx-auto w-full max-w-[34rem] px-6 pt-8 pb-32 text-base leading-[1.8] text-neutral-600 transition-colors duration-300 motion-reduce:transition-none lg:pb-16 dark:text-neutral-400">
+      <h2
+        id={titleId}
+        className="font-medium text-neutral-900 transition-colors duration-300 motion-reduce:transition-none dark:text-neutral-100"
+      >
+        {name}
+      </h2>
+      <p className="mt-4">
+        Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut
+        labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco
+        laboris nisi ut aliquip ex ea commodo consequat.
+      </p>
+      <p className="mt-4">
+        Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla
+        pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt
+        mollit anim id est laborum.
+      </p>
     </div>
   )
 }

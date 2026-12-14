@@ -14,13 +14,12 @@ export const doohickeyTuning = {
     /**
      * Our own: the open card, as wide as the screen less its padding (`narrow` below `wide` px
      * across, as on a phone, else `wide`, and on the left past the contents from `lg`), `height`
-     * of the screen tall, its corners `radius`.
+     * of the screen tall. Its corners keep the card's radius as it grows (doohickey-flight.ts).
      */
     card: {
       padding: { narrow: 24, wide: 48 },
       wide: 640,
       height: 0.5,
-      radius: 32,
       // From `lg` (1024 px), past the contents in the left gutter: 12rem, where the homepage's
       // Doohickeys row fades out before its own contents.
       contents: { from: 1024, left: 192 },

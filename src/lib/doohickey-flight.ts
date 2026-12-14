@@ -9,7 +9,7 @@ import { toMotion } from '#/lib/transition'
 
 // A doohickey's open view flying out of its card and back (src/components/doohickey-view.tsx).
 
-// The card's corner radius (rounded-2xl), which the open card's corners start from.
+// The card's corner radius (rounded-2xl), which its glass keeps as it grows into the open card.
 const cardRadius = 16
 
 const cardOf = (id: string) =>
@@ -183,22 +183,19 @@ export class DoohickeyFlight {
     this.followCard()
     const to = wideRect()
     const frame = mixRect(this.rect ?? middleRect(), to, p)
-    const radius = mix(cardRadius, tuning.open.card.radius, p)
     const backdrop = root.querySelector<HTMLElement>('[data-flight="backdrop"]')
     if (backdrop) backdrop.style.opacity = String(p)
     const glass = root.querySelector<HTMLElement>('[data-flight="frame"]')
-    if (glass) place(glass, frame, radius)
+    if (glass) place(glass, frame, cardRadius)
     const content = root.querySelector<HTMLElement>('[data-flight="content"]')
     if (content) {
-      place(content, to, tuning.open.card.radius)
+      place(content, to, cardRadius)
       // The open card's content, cropped to the glass where it has got to.
-      content.style.clipPath = `inset(${frame.y - to.y}px ${to.x + to.width - frame.x - frame.width}px ${to.y + to.height - frame.y - frame.height}px ${frame.x - to.x}px round ${radius}px)`
+      content.style.clipPath = `inset(${frame.y - to.y}px ${to.x + to.width - frame.x - frame.width}px ${to.y + to.height - frame.y - frame.height}px ${frame.x - to.x}px round ${cardRadius}px)`
     }
     const caption = root.querySelector<HTMLElement>('[data-flight="caption"]')
-    if (caption) {
-      caption.style.left = `${to.x}px`
-      caption.style.top = `${to.y + to.height}px`
-    }
+    // In the homepage's column, under the open card.
+    if (caption) caption.style.top = `${to.y + to.height}px`
     const fade = String(clamp01((p - (1 - tuning.open.fade)) / tuning.open.fade))
     for (const faded of root.querySelectorAll<HTMLElement>('[data-doohickey-fade]'))
       faded.style.opacity = fade

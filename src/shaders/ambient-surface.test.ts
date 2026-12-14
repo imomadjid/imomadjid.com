@@ -263,7 +263,8 @@ void test('a glass pane shades the wall behind it and keeps its own front lit', 
     const shader = await surfaceShader(params, {
       ...glass,
       paneRect0: rect,
-      paneProfile0: [0.005, depth, 0.003, 0],
+      // Full strength: the last value fades a pane in (data-glass-light).
+      paneProfile0: [0.005, depth, 0.003, 1],
     })
     try {
       shader.light(255, 255)
