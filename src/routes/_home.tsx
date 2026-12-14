@@ -379,16 +379,20 @@ function Home() {
             holds the wand, and scaling forms a stacking context that would hold the wand under
             the light layer. While a dialog is open About is far above the screen anyway. */}
         <div data-recede className={recedeClass}>
-          {/* Sections sit 8rem apart; About's bottom padding supplies half of the first gap. */}
+          {/* Sections sit 8rem apart, and Doohickeys 12rem from its neighbours; About's bottom
+              padding supplies half of the first gap. */}
           <Section id="projects" className="mt-16">
             <ProjectList projects={projects} />
           </Section>
 
-          <Section id="doohickeys" className="mt-32">
+          <Section id="doohickeys" className="mt-48">
+            <p className="mb-8 text-sm leading-relaxed text-neutral-600 transition-colors duration-300 motion-reduce:transition-none dark:text-neutral-400">
+              Some interactive exercises in details and motion.
+            </p>
             <DoohickeyCarousel label="Doohickeys" items={doohickeys} />
           </Section>
 
-          <Section id="gallery" className="mt-32">
+          <Section id="gallery" className="mt-48">
             <Suspense>
               <GallerySection />
             </Suspense>

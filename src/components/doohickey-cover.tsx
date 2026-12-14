@@ -2,7 +2,9 @@ import type { CSSProperties } from 'react'
 
 import { SampleButton } from '#/components/doohickey-sample'
 import { WordReveal } from '#/components/word-reveal'
-import { doohickeyById } from '#/lib/doohickeys'
+import { type Doohickey, doohickeyById, madeLabel } from '#/lib/doohickeys'
+import { figuresClass } from '#/lib/figures'
+import { cn } from '#/lib/utils'
 
 /**
  * The open card as a visit straight to /doohickeys/<id> first paints it, from the server's HTML,
@@ -23,7 +25,7 @@ export function DoohickeyCover({ id }: { id: string }) {
         <div className="mx-auto flex h-[50dvh] w-[min(100%_-_3rem,34rem)] shrink-0 items-center justify-center rounded-2xl glass-surface glass-card">
           {doohickey?.sample === 'button' && <SampleButton inCard />}
         </div>
-        <DoohickeyText name={doohickey?.name} />
+        <DoohickeyText name={doohickey?.name} made={doohickey?.made} />
       </div>
     </div>
   )
@@ -45,7 +47,9 @@ const placeholder = [
  * wide, centred, in from the screen's sides as the page is), set as the homepage's intro is. The
  * name is the card's caption grown (a shared element, `title`): it flies from under the card, so
  * its box is as wide as its text and as tall for its size as the caption's (`text-sm`'s 20/14),
- * and scaling one into the other keeps the letters' shape. With `enter`, the paragraphs come in as
+ * and scaling one into the other keeps the letters' shape. Across from it, when it was made, set as
+ * the Gallery's camera label is (all caps, semibold, tabular slashed figures), fading in with the
+ * rest of the open card (`data-doohickey-fade`). With `enter`, the paragraphs come in as
  * the About section's do, word by word out of a soft blur (`WordReveal`), a slot apart from the
  * mount, so the first starts as the card nears its size; without it (the cover, and the view on a
  * direct visit, which takes over from the cover) they are simply there. Closing, they go back into
@@ -53,22 +57,37 @@ const placeholder = [
  */
 export function DoohickeyText({
   name,
+  made,
   titleId,
   enter = false,
 }: {
   name?: string
+  made?: Doohickey['made']
   titleId?: string
   enter?: boolean
 }) {
   return (
     <div className="mx-auto w-[min(100%_-_3rem,34rem)] pt-8 pb-32 text-base leading-[1.8] text-neutral-600 transition-colors duration-300 motion-reduce:transition-none lg:pb-16 dark:text-neutral-400">
-      <h2
-        id={titleId}
-        data-doohickey-shared="title"
-        className="w-fit leading-[calc(20/14)] font-medium text-neutral-900 transition-colors duration-300 motion-reduce:transition-none dark:text-neutral-100"
-      >
-        {name}
-      </h2>
+      <div className="flex items-baseline justify-between gap-6">
+        <h2
+          id={titleId}
+          data-doohickey-shared="title"
+          className="w-fit leading-[calc(20/14)] font-medium text-neutral-900 transition-colors duration-300 motion-reduce:transition-none dark:text-neutral-100"
+        >
+          {name}
+        </h2>
+        {made && (
+          <p
+            data-doohickey-fade
+            className={cn(
+              'text-xs font-semibold text-neutral-500 transition-colors duration-300 motion-reduce:transition-none',
+              figuresClass,
+            )}
+          >
+            {madeLabel(made)}
+          </p>
+        )}
+      </div>
       <div data-doohickey-leave>
         {placeholder.map((text, index) => (
           <p key={text} className="mt-4" style={slot(index + 1)}>

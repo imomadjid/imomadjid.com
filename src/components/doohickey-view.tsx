@@ -356,6 +356,7 @@ export default function DoohickeyView({
         <DoohickeyText
           key={shownId}
           name={doohickey?.name}
+          made={doohickey?.made}
           titleId="doohickey-title"
           enter={shownId !== quietId}
         />
