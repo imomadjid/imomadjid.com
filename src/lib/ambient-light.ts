@@ -249,6 +249,10 @@ export async function startAmbient(
       const wallX = (x: number) => ((x - view.left) / view.width - 1) * aspect
       const wallY = (y: number) => (y - view.top) / view.height
       const unit = (px: number) => px / view.height
+      // A glass value given per theme, at the theme's place in a change between them.
+      const byTheme = ({ light, dark }: { light: number; dark: number }) =>
+        light + (dark - light) * night
+      const { glass } = settings
       const shown = panes.slice(0, MAX_PANES)
       const slots: Record<string, number[]> = {}
       for (let index = 0; index < MAX_PANES; index += 1) {
@@ -262,10 +266,9 @@ export async function startAmbient(
             ]
           : NO_PANE
         slots[`paneProfile${index}`] = pane
-          ? [unit(pane.radius), unit(settings.glass.depth), unit(settings.glass.bevel), 0]
+          ? [unit(pane.radius), unit(glass.depth), unit(glass.bevel), 0]
           : NO_PANE
       }
-      const { glass } = settings
       return {
         aspect,
         pixel: view.viewSpan / output.size[1],
@@ -274,10 +277,8 @@ export async function startAmbient(
         aimY,
         softness: settings.light.softness,
         progressiveSoftness: settings.light.progressiveSoftness,
-        transmission:
-          glass.transmission.light + (glass.transmission.dark - glass.transmission.light) * night,
-        surfaceShare:
-          glass.surfaceShare.light + (glass.surfaceShare.dark - glass.surfaceShare.light) * night,
+        transmission: byTheme(glass.transmission),
+        surfaceShare: byTheme(glass.surfaceShare),
         frost: unit(glass.frost),
         scatter: unit(glass.scatter),
         glint: glass.glint,

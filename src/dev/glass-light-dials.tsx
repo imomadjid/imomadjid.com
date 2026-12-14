@@ -31,43 +31,38 @@ export function useGlassLightDials(): AmbientSettings {
   const dials = useDialKit('Glass light', glassControls)
   const { on, depth, transmission, darkTransmission, surfaceShare, darkSurfaceShare } = dials
   const { frost, scatter, bevel, glint, shadowSpread } = dials
-  return useMemo(
-    () => ({
-      ...defaultAmbientSettings,
-      glass: on
-        ? {
-            depth,
-            transmission: { light: transmission, dark: darkTransmission },
-            surfaceShare: { light: surfaceShare, dark: darkSurfaceShare },
-            frost,
-            scatter,
-            bevel,
-            glint,
-            shadowSpread,
-          }
-        : {
-            depth: 0,
-            transmission: { light: 1, dark: 1 },
-            surfaceShare: { light: 1, dark: 1 },
-            frost,
-            scatter: 0,
-            bevel: 0,
-            glint: 0,
-            shadowSpread,
-          },
-    }),
-    [
-      on,
+  return useMemo(() => {
+    const lit = {
       depth,
-      transmission,
-      darkTransmission,
-      surfaceShare,
-      darkSurfaceShare,
+      transmission: { light: transmission, dark: darkTransmission },
+      surfaceShare: { light: surfaceShare, dark: darkSurfaceShare },
       frost,
       scatter,
       bevel,
       glint,
       shadowSpread,
-    ],
-  )
+    }
+    const clear = { light: 1, dark: 1 }
+    const off = {
+      depth: 0,
+      transmission: clear,
+      surfaceShare: clear,
+      scatter: 0,
+      bevel: 0,
+      glint: 0,
+    }
+    return { ...defaultAmbientSettings, glass: on ? lit : { ...lit, ...off } }
+  }, [
+    on,
+    depth,
+    transmission,
+    darkTransmission,
+    surfaceShare,
+    darkSurfaceShare,
+    frost,
+    scatter,
+    bevel,
+    glint,
+    shadowSpread,
+  ])
 }
