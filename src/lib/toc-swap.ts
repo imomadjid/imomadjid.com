@@ -65,9 +65,44 @@ export function doohickeyRow(
       }
 }
 
-/** The doohickeys' branch line, which comes and goes with the first of them but stays under the heading. */
+/**
+ * Where the doohickeys' branches hang: with the first of them, under the heading. They never fade:
+ * they draw themselves in and out (`branch`).
+ */
 export function branchLine(count: number, hinge: number, open: boolean): RowMotion {
-  return { ...doohickeyRow(0, count, hinge, open), x: 0, fade: open ? after : (count - 1) * beat }
+  return { ...doohickeyRow(0, count, hinge, open), x: 0, shown: true }
+}
+
+// The branches, in px from where they hang: the line drops from just under the heading (`top`),
+// down the left of the names (`left`, the middle of a 1 px stroke on a whole pixel), turns on a
+// quarter circle (`turn`) and runs on into the name (`end`), level with its middle.
+const top = -6
+const left = 5.5
+const turn = 6
+const end = 15.5
+/** How fast a branch draws, px a ms: a row's height a cascade beat, so its tip keeps up with them. */
+const speed = rowHeight / cascade
+
+/** How far into a name's fade its branch's tip reaches it, so the tip arrives with the name, not before. */
+const settleIn = 120
+
+/** A doohickey's branch: its path, its length and how it draws in or out. */
+type Branch = { d: string; length: number; duration: number; delay: number }
+
+/**
+ * The branch to a doohickey (`index` of `count`): one path down the line and round into its name,
+ * drawn along its length at one speed for all, so where they share the line their tips run
+ * together, and each turns off into its name as the tip passes, as the name comes in. Closing,
+ * the deepest goes first, and each starts back as the one below's tip passes its turn.
+ */
+export function branch(index: number, count: number, open: boolean): Branch {
+  const middle = index * rowHeight + rowHeight / 2
+  const drop = middle - turn - top
+  const length = drop + (Math.PI * turn) / 2 + (end - left - turn)
+  const d = `M${left} ${top}V${middle - turn}A${turn} ${turn} 0 0 0 ${left + turn} ${middle}H${end}`
+  const first = rowHeight / 2 - turn - top + (Math.PI * turn) / 2 + (end - left - turn)
+  const delay = open ? after + settleIn - first / speed : ((count - 1 - index) * rowHeight) / speed
+  return { d, length, duration: length / speed, delay }
 }
 
 /**
