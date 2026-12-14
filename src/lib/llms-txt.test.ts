@@ -5,7 +5,7 @@ import { test } from 'node:test'
 // public/llms.txt is static text for agents that read the site without running it, so nothing
 // generates it from the homepage. This keeps its project list in step with the homepage's.
 const root = new URL('../../', import.meta.url)
-const home = readFileSync(new URL('src/routes/index.tsx', root), 'utf8')
+const home = readFileSync(new URL('src/routes/_home.tsx', root), 'utf8')
 const llms = readFileSync(new URL('public/llms.txt', root), 'utf8')
 
 const block = home.slice(home.indexOf('const projects = ['), home.indexOf('] as const satisfies'))
@@ -17,7 +17,7 @@ void test('llms.txt lists every homepage project, in its order, as the homepage 
   const descriptions = field('description')
   const hrefs = field('href')
   const years = [...block.matchAll(/year: (\d+)/g)].map((m) => m[1])
-  assert.ok(names.length > 0, 'no projects found in src/routes/index.tsx')
+  assert.ok(names.length > 0, 'no projects found in src/routes/_home.tsx')
   assert.deepEqual([descriptions.length, hrefs.length, years.length], Array(3).fill(names.length))
 
   const expected = names.map(
