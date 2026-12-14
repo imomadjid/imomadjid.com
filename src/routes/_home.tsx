@@ -1,4 +1,4 @@
-import { createFileRoute, Outlet, useParams } from '@tanstack/react-router'
+import { createFileRoute, Outlet, useMatch } from '@tanstack/react-router'
 import { lazy, Suspense, useState } from 'react'
 import type { ReactNode } from 'react'
 
@@ -246,7 +246,11 @@ const useAmbientSettings = import.meta.env.DEV_TOOLS
 function Home() {
   const ambientSettings = useAmbientSettings()
   // The doohickey open at /doohickeys/<id>, if any.
-  const { id: openId } = useParams({ strict: false })
+  const openId = useMatch({
+    from: '/_home/doohickeys/$id',
+    shouldThrow: false,
+    select: (match) => match.params.id,
+  })
   // Mounted from the first open on, so its close can play out after the URL is back at /.
   const [viewed, setViewed] = useState(false)
   if (openId && !viewed) setViewed(true)
