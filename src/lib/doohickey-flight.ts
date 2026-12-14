@@ -346,6 +346,11 @@ export class DoohickeyFlight {
     this.remeasure()
   }
 
+  /** Rests the Doohickeys row on the card a close is flying home to, if one is. */
+  restRow = () => {
+    if (this.phase === 'closing' && this.card?.isConnected) restRowOn(this.card)
+  }
+
   /**
    * Closing: the open card flies home to the card as the page grows back round it, following the
    * card as it goes (followCard).

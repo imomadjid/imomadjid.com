@@ -248,6 +248,11 @@ export default function DoohickeyView({
     }
   }, [flight, progress])
 
+  // A close that goes Back has the router restore the homepage's scroll as it renders, the
+  // Doohickeys row's sideways scroll included: back to the card the doohickey was opened from, not
+  // the one it closes on after a step. The row rests on its card again once the router has.
+  useEffect(() => router.subscribe('onRendered', flight.restRow), [flight, router])
+
   // The motion and the page behind follow the URL.
   useLayoutEffect(() => {
     if (!openId) flight.close({ reduceMotion })
