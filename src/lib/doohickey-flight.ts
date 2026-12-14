@@ -149,6 +149,8 @@ type Phase = 'closed' | 'open' | 'closing'
  */
 export class DoohickeyFlight {
   phase: Phase = 'closed'
+  /** The text follows the progress (`data-doohickey-leave`) until the view next lands open. */
+  private textFollows = false
   /** The doohickey whose card is lifted. */
   onScreen: string | null = null
   /** The card's link. */
@@ -199,6 +201,14 @@ export class DoohickeyFlight {
     const fade = String(clamp01((p - (1 - tuning.open.fade)) / tuning.open.fade))
     for (const faded of root.querySelectorAll<HTMLElement>('[data-doohickey-fade]'))
       faded.style.opacity = fade
+    // Text that came in out of a blur on its own (DoohickeyText) goes back into it as the card
+    // leaves, over the same share of the way, and follows a swipe or a close turned round back
+    // out of it; an open is left to its entrance.
+    const leaving = this.phase === 'closing' || this.textFollows
+    for (const text of root.querySelectorAll<HTMLElement>('[data-doohickey-leave]')) {
+      text.style.opacity = leaving ? fade : ''
+      text.style.filter = leaving ? `blur(${(1 - Number(fade)) * 8}px)` : ''
+    }
     for (const shared of root.querySelectorAll<HTMLElement>('[data-doohickey-shared]'))
       this.paintShared(shared, p)
   }
@@ -268,8 +278,11 @@ export class DoohickeyFlight {
       ...toMotion(target === 1 ? tuning.open.motion : tuning.close),
       onComplete: () => {
         this.motion = null
-        if (target === 1) this.events.landed()
-        else this.relight()
+        if (target === 1) {
+          this.textFollows = false
+          this.paint()
+          this.events.landed()
+        } else this.relight()
       },
     }
     if (velocity !== undefined) options.velocity = velocity
@@ -296,6 +309,8 @@ export class DoohickeyFlight {
       this.measureCard(card)
     }
     this.phase = 'open'
+    // Turned round mid-close, the text comes back with the card rather than all at once.
+    this.textFollows = reopening
     this.unlight()
     this.onScreen = id
     holdPage(true)
@@ -377,6 +392,7 @@ export class DoohickeyFlight {
   /** A swipe takes the view from the spring and aims it at the card's full-size place. */
   hold() {
     this.stop()
+    this.textFollows = true
     if (this.card?.isConnected) this.measureCard(this.card)
   }
 

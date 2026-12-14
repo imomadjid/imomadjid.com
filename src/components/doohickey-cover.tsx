@@ -1,4 +1,7 @@
+import type { CSSProperties } from 'react'
+
 import { SampleButton } from '#/components/doohickey-sample'
+import { WordReveal } from '#/components/word-reveal'
 import { doohickeyById } from '#/lib/doohickeys'
 
 /**
@@ -26,15 +29,37 @@ export function DoohickeyCover({ id }: { id: string }) {
   )
 }
 
+/** An entrance slot, as the About section's paragraphs take theirs (`--enter-index`). */
+const slot = (index: number): CSSProperties & { '--enter-index': number } => ({
+  '--enter-index': index,
+})
+
+/** Lorem ipsum until the real doohickeys go in. */
+const placeholder = [
+  'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.',
+  'Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.',
+]
+
 /**
  * The open doohickey's name and what it says, under the open card in the homepage's column (34rem
- * wide, centred, in from the screen's sides as the page is), set as the homepage's intro is.
- * Lorem ipsum until the real doohickeys go in. The name is the card's caption grown (a shared
- * element, `title`): it flies from under the card, so its box is as wide as its text and as tall
- * for its size as the caption's (`text-sm`'s 20/14), and scaling one into the other keeps the
- * letters' shape. The text fades in over the last of the way.
+ * wide, centred, in from the screen's sides as the page is), set as the homepage's intro is. The
+ * name is the card's caption grown (a shared element, `title`): it flies from under the card, so
+ * its box is as wide as its text and as tall for its size as the caption's (`text-sm`'s 20/14),
+ * and scaling one into the other keeps the letters' shape. With `enter`, the paragraphs come in as
+ * the About section's do, word by word out of a soft blur (`WordReveal`), a slot apart from the
+ * mount, so the first starts as the card nears its size; without it (the cover, and the view on a
+ * direct visit, which takes over from the cover) they are simply there. Closing, they go back into
+ * the blur as the card leaves (`data-doohickey-leave`, doohickey-flight.ts).
  */
-export function DoohickeyText({ name, titleId }: { name?: string; titleId?: string }) {
+export function DoohickeyText({
+  name,
+  titleId,
+  enter = false,
+}: {
+  name?: string
+  titleId?: string
+  enter?: boolean
+}) {
   return (
     <div className="mx-auto w-[min(100%_-_3rem,34rem)] pt-8 pb-32 text-base leading-[1.8] text-neutral-600 transition-colors duration-300 motion-reduce:transition-none lg:pb-16 dark:text-neutral-400">
       <h2
@@ -44,16 +69,13 @@ export function DoohickeyText({ name, titleId }: { name?: string; titleId?: stri
       >
         {name}
       </h2>
-      <p data-doohickey-fade className="mt-4">
-        Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut
-        labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco
-        laboris nisi ut aliquip ex ea commodo consequat.
-      </p>
-      <p data-doohickey-fade className="mt-4">
-        Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla
-        pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt
-        mollit anim id est laborum.
-      </p>
+      <div data-doohickey-leave>
+        {placeholder.map((text, index) => (
+          <p key={text} className="mt-4" style={slot(index + 1)}>
+            {enter ? <WordReveal>{text}</WordReveal> : text}
+          </p>
+        ))}
+      </div>
     </div>
   )
 }
