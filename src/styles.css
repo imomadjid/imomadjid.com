@@ -352,6 +352,21 @@
   --glass-shadow-dark:
     inset 0 0.67px 0.6px rgb(255 255 255 / 0.29), inset 0 -0.67px 0.6px rgb(255 255 255 / 0.29),
     -0.5px 0 0 0 rgb(0 0 0 / 0.85), 0.5px 0 0 0 rgb(0 0 0 / 0.85), 0 5px 6px 0 rgb(0 0 0 / 0.045);
+  /* Glass cards in dark (glass-card), fitted to iOS 27 simulator captures of
+     .regular.tint(.black.opacity(0.5)) on 352 pt cards over #171717 (tools/glass-doohickey).
+     iOS lays the tint over the glass's added light and keeps the rim light above it, so the
+     shade sits over the fill and under the inset rims. 54% black takes the body from 55 levels
+     to iOS's 25 (iOS's own untinted body is 49 at this size, the button fit's a little more).
+     Shadow layers: top and bottom rim light, a faint sheen fading 6pt in from each, the side
+     rings and the drop shadow. A straight edge has no side rim in iOS, so the insets are
+     shifted out past the sides by a negative spread and an equal extra offset. Within 2 levels
+     of iOS across the rim but its third device pixel (+5); the drop shadow is the Sunlit
+     light's (DESIGN.md's Glass in the light), within a level of iOS's. */
+  --glass-card-shade-dark: rgb(0 0 0 / 0.54);
+  --glass-card-shadow-dark:
+    inset 0 2px 1px -1.5px rgb(255 255 255 / 0.28), inset 0 -2px 1px -1.5px rgb(255 255 255 / 0.28),
+    inset 0 12px 8px -12px rgb(255 255 255 / 0.06), inset 0 -12px 8px -12px rgb(255 255 255 / 0.06),
+    -0.5px 0 0 0 rgb(0 0 0 / 0.85), 0.5px 0 0 0 rgb(0 0 0 / 0.85), 0 5px 6px 0 rgb(0 0 0 / 0.045);
   /* Dark tinted glass drops the rim light and the outer ring. The tint takes 1% white, the
      share of the dark glass's added light that shows through an opaque tint (+5 levels on
      #1c1c1e, none on black). */
@@ -364,6 +379,8 @@
   --glass-tint-ring: var(--glass-tint-ring-light);
   --glass-tint-shadow: var(--glass-tint-shadow-light);
   --glass-tint-lift: var(--glass-tint-lift-light);
+  --glass-card-shade: transparent;
+  --glass-card-shadow: var(--glass-shadow-light);
 }
 
 .dark {
@@ -436,6 +453,8 @@
   --glass-tint-ring: var(--glass-tint-ring-dark);
   --glass-tint-shadow: var(--glass-tint-shadow-dark);
   --glass-tint-lift: var(--glass-tint-lift-dark);
+  --glass-card-shade: var(--glass-card-shade-dark);
+  --glass-card-shadow: var(--glass-card-shadow-dark);
 }
 
 .dark [data-scene-tone='day'] {
@@ -444,6 +463,8 @@
   --glass-tint-ring: var(--glass-tint-ring-light);
   --glass-tint-shadow: var(--glass-tint-shadow-light);
   --glass-tint-lift: var(--glass-tint-lift-light);
+  --glass-card-shade: transparent;
+  --glass-card-shadow: var(--glass-shadow-light);
 }
 
 /* The outline follows each element's own corners; a radius here would reshape the element. */
