@@ -28,8 +28,7 @@ export function DoohickeyCover({ id }: { id: string }) {
 
 /**
  * The open doohickey's name and what it says, under the open card in the homepage's column (34rem
- * wide, centred, in from the screen's sides as the page is, and in from the open card's edge by its
- * 16 px corner radius), set as the homepage's intro is.
+ * wide, centred, in from the screen's sides as the page is), set as the homepage's intro is.
  * Lorem ipsum until the real doohickeys go in. The name is the card's caption grown (a shared
  * element, `title`): it flies from under the card, so its box is as wide as its text and as tall
  * for its size as the caption's (`text-sm`'s 20/14), and scaling one into the other keeps the
@@ -37,7 +36,7 @@ export function DoohickeyCover({ id }: { id: string }) {
  */
 export function DoohickeyText({ name, titleId }: { name?: string; titleId?: string }) {
   return (
-    <div className="mx-auto w-full max-w-[34rem] px-10 pt-8 pb-32 text-base leading-[1.8] text-neutral-600 transition-colors duration-300 motion-reduce:transition-none lg:pb-16 dark:text-neutral-400">
+    <div className="mx-auto w-[min(100%_-_3rem,34rem)] pt-8 pb-32 text-base leading-[1.8] text-neutral-600 transition-colors duration-300 motion-reduce:transition-none lg:pb-16 dark:text-neutral-400">
       <h2
         id={titleId}
         data-doohickey-shared="title"
