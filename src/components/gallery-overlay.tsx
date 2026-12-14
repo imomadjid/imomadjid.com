@@ -254,8 +254,11 @@ export function useSeeMoreOverlay({
     return () => window.removeEventListener('pointermove', moved)
   }, [overlayUp])
 
+  // Decodes the photos the open flies and uploads them ahead of it, a frame at a time.
   const prepare = () => {
-    for (const photo of photos) decodedImage(photo.small).catch(() => {})
+    Promise.all(photos.map((photo) => decodedImage(photo.small)))
+      .then((images) => stage.flightRef.current?.prepareCells(images))
+      .catch(() => {})
   }
 
   const openOverlay = () => {

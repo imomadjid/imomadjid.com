@@ -30,17 +30,24 @@ export const recedeClass = tw(
 export function recedePage(from: Element, receded: boolean, tuning: RecedeTuning) {
   const page = from.closest<HTMLElement>('[data-recede]')
   if (!page) return
-  page.style.setProperty('--recede-scale', String(tuning.scale))
-  if (receded === page.hasAttribute('data-receded')) return
+  const changes = receded !== page.hasAttribute('data-receded')
+  // Measured before anything is written, so the read doesn't force a style recalc.
+  const origin = changes && receded ? originOf(page) : null
+  setVar(page, '--recede-scale', String(tuning.scale))
+  if (!changes) return
   const { duration, easing } = cssSpring(receded ? tuning.open : tuning.close)
-  page.style.setProperty('--recede-duration', `${duration}s`)
-  page.style.setProperty('--recede-ease', easing)
-  if (receded) {
-    placeOrigin(page)
+  setVar(page, '--recede-duration', `${duration}s`)
+  setVar(page, '--recede-ease', easing)
+  if (origin) {
+    setVar(page, '--recede-origin', origin)
     page.setAttribute('data-receded', '')
   } else {
     page.removeAttribute('data-receded')
   }
+}
+
+function setVar(page: HTMLElement, name: string, value: string) {
+  if (page.style.getPropertyValue(name) !== value) page.style.setProperty(name, value)
 }
 
 /**
@@ -57,15 +64,15 @@ function layoutBox(page: HTMLElement) {
 }
 
 /**
- * Sets the point `page` shrinks about to the viewport's middle, in its own box (from its layout
+ * The point `page` shrinks about: the viewport's middle, in its own box (from its layout
  * position, so a shrink that starts while the last one is still easing back measures it
  * unscaled). Being in the page's box, it scrolls with the page.
  */
-function placeOrigin(page: HTMLElement) {
+function originOf(page: HTMLElement) {
   const { left, top } = layoutBox(page)
   const x = window.innerWidth / 2 - left
   const y = window.innerHeight / 2 - top
-  page.style.setProperty('--recede-origin', `${x}px ${y}px`)
+  return `${x}px ${y}px`
 }
 
 /**
@@ -97,7 +104,7 @@ export function fullScaleRect(element: Element): Rect {
   const rect = element.getBoundingClientRect()
   const page = element.closest<HTMLElement>('[data-recede]')
   const scale = page ? Number.parseFloat(getComputedStyle(page).scale) : Number.NaN
-  // The point it shrinks about, in its own box (placeOrigin), as `Xpx Ypx`.
+  // The point it shrinks about, in its own box (originOf), as `Xpx Ypx`.
   const [originX, originY] = (page?.style.getPropertyValue('--recede-origin') ?? '')
     .split(' ')
     .map(Number.parseFloat)

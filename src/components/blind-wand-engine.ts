@@ -89,6 +89,36 @@ const ROOM_LIGHT_Z = 0.9 / Math.hypot(0.45, 0.9)
 
 type Paint = { color: Rgb; opacity: number }
 
+// The attribute values last written, so a repaint touches only what changed: every write
+// invalidates the SVG's style, even with the value it already has.
+const written = new WeakMap<Element, Map<string, string>>()
+
+function put(element: Element | null | undefined, name: string, value: string) {
+  if (!element) return
+  let values = written.get(element)
+  if (!values) written.set(element, (values = new Map()))
+  if (values.get(name) === value) return
+  values.set(name, value)
+  element.setAttribute(name, value)
+}
+
+/** Whether two scene lights would light the wand the same. */
+function sameScene(a: SceneLight | null, b: SceneLight | null) {
+  if (a === b) return true
+  if (!a || !b) return false
+  return (
+    a.night === b.night &&
+    a.direction === b.direction &&
+    a.entrance === b.entrance &&
+    a.entranceNight === b.entranceNight &&
+    a.aimX === b.aimX &&
+    a.aimY === b.aimY &&
+    a.plumb === b.plumb &&
+    a.phoneTilt.every((value, index) => value === b.phoneTilt[index]) &&
+    a.surface.every((value, index) => value === b.surface[index])
+  )
+}
+
 function sectionPaint(section: Section, facet: Facet, light: WandLight) {
   const { surface, sun, direct, night } = light
   const reach = direct * mix(1, 0.3, night)
@@ -150,9 +180,9 @@ function paintStops(stops: SVGStopElement[], facets: Facet[], paints: Paint[], s
       [stops[slot * 2], start],
       [stops[slot * 2 + 1], end],
     ] as const) {
-      stop?.setAttribute('offset', offset.toFixed(4))
-      stop?.setAttribute('stop-color', color)
-      stop?.setAttribute('stop-opacity', opacity)
+      put(stop, 'offset', offset.toFixed(4))
+      put(stop, 'stop-color', color)
+      put(stop, 'stop-opacity', opacity)
     }
   }
 }
@@ -349,10 +379,45 @@ export function startBlindWand(
     )
   }
 
+  // Whether the wand is near the viewport. Away from it, nothing is drawn into its SVG, but its
+  // pose is still handed to the light, which draws its shadow.
+  let inView = true
+
   function paint() {
     const downX = Math.sin(angle)
     const downY = Math.cos(angle)
     const top = hangTop + drop
+    // The hole faces the room at rest and closes to a slit as the flat tip turns edge-on.
+    const holeWidth = HOLE_RADIUS * smoothstep(0.12, 1, Math.abs(Math.cos(turn)))
+    if (inView) paintSvg(downX, downY, top, holeWidth)
+    else {
+      const facets = profileFacets(profiles.tip, turn)
+      const first = facets[0]
+      const final = facets.at(-1)
+      if (first && final) tipWidth = ((final.right - first.left) * ROD_RADIUS) / 2
+    }
+    // The scene measures the wand from its top along its length, so hand it the point the
+    // swinging wand would reach at the hook's height, in the light's frame.
+    wandPose.set({
+      x: (originX + pivotX - downX * HANG_Y) / width,
+      y: (originY + top - downY * HANG_Y) / height,
+      angle,
+      hang: HANG_Y / height,
+      tipStart: TIP_START / height,
+      tipWidth: tipWidth / height,
+      tipCorner: TIP_CORNER / height,
+      taperStart: TAPER_START / height,
+      rodStart: ROD_START / height,
+      holeY: HOLE_Y / height,
+      holeWidth: holeWidth / height,
+      holeHeight: HOLE_RADIUS / height,
+      length: length / height,
+      radius: ROD_RADIUS / height,
+      opacity: presence,
+    })
+  }
+
+  function paintSvg(downX: number, downY: number, top: number, holeWidth: number) {
     const last = Math.max(stripeStops.length - 1, 1)
     const points = stripeStops.map((_, index) => {
       const along = TIP_START + ((length - TIP_START) * index) / last
@@ -370,9 +435,10 @@ export function startBlindWand(
     const shadeColor = toCss(mapRgb(light.surface, (value) => value * 0.25))
     for (const [index, stop] of stripeStops.entries()) {
       const through = light.stripes[index] ?? 1
-      stop.setAttribute('stop-opacity', through.toFixed(3))
-      shadeStops[index]?.setAttribute('stop-color', shadeColor)
-      shadeStops[index]?.setAttribute(
+      put(stop, 'stop-opacity', through.toFixed(3))
+      put(shadeStops[index], 'stop-color', shadeColor)
+      put(
+        shadeStops[index],
         'stop-opacity',
         // A clear rod mostly shows the wall through it, so the slats darken it less.
         (light.direct * (1 - through) * 0.35).toFixed(3),
@@ -408,47 +474,26 @@ export function startBlindWand(
     }
     for (const { section, layers, gradients } of parts) {
       const [left, right] = edges[section]
-      for (const layer of layers) layer.setAttribute('d', outlines[section])
+      for (const layer of layers) put(layer, 'd', outlines[section])
       // Faces map across the section's own width; the taper below the tip reuses its middle.
       for (const gradient of gradients) {
-        gradient.setAttribute('x1', left.toFixed(3))
-        gradient.setAttribute('x2', right.toFixed(3))
+        put(gradient, 'x1', left.toFixed(3))
+        put(gradient, 'x2', right.toFixed(3))
       }
     }
-    // The hole faces the room at rest and closes to a slit as the flat tip turns edge-on.
-    const facing = Math.abs(Math.cos(turn))
-    const holeWidth = HOLE_RADIUS * smoothstep(0.12, 1, facing)
-    for (const hole of holes) hole.setAttribute('rx', holeWidth.toFixed(3))
+    for (const hole of holes) put(hole, 'rx', holeWidth.toFixed(3))
     const hookPath = hookPaths(turn)
     const metal = mixRgb(light.surface, [0.55, 0.57, 0.6], 0.6)
     for (const hook of hooks) {
       const front = hook.dataset.wandHook === 'front'
-      hook.setAttribute('d', front ? hookPath.front : hookPath.back)
-      hook.setAttribute('stroke', toCss(mixRgb(metal, light.sun, light.direct * 0.4)))
+      put(hook, 'd', front ? hookPath.front : hookPath.back)
+      put(hook, 'stroke', toCss(mixRgb(metal, light.sun, light.direct * 0.4)))
     }
     const degrees = ((-angle * 180) / Math.PI).toFixed(3)
-    hang?.setAttribute('transform', `translate(${boxHalfWidth} ${drop - PIVOT_ABOVE})`)
-    box.style.opacity = presence.toFixed(3)
-    for (const swing of swings) swing.setAttribute('transform', `rotate(${degrees} 0 ${HANG_Y})`)
-    // The scene measures the wand from its top along its length, so hand it the point the
-    // swinging wand would reach at the hook's height, in the light's frame.
-    wandPose.set({
-      x: (originX + pivotX - downX * HANG_Y) / width,
-      y: (originY + top - downY * HANG_Y) / height,
-      angle,
-      hang: HANG_Y / height,
-      tipStart: TIP_START / height,
-      tipWidth: tipWidth / height,
-      tipCorner: TIP_CORNER / height,
-      taperStart: TAPER_START / height,
-      rodStart: ROD_START / height,
-      holeY: HOLE_Y / height,
-      holeWidth: holeWidth / height,
-      holeHeight: HOLE_RADIUS / height,
-      length: length / height,
-      radius: ROD_RADIUS / height,
-      opacity: presence,
-    })
+    put(hang, 'transform', `translate(${boxHalfWidth} ${drop - PIVOT_ABOVE})`)
+    const opacity = presence.toFixed(3)
+    if (box.style.opacity !== opacity) box.style.opacity = opacity
+    for (const swing of swings) put(swing, 'transform', `rotate(${degrees} 0 ${HANG_Y})`)
   }
 
   function wake() {
@@ -712,7 +757,25 @@ export function startBlindWand(
   button.addEventListener('focus', hurry, options)
   window.addEventListener('scroll', follow, { ...options, passive: true })
   reducedMotion.addEventListener('change', wake, options)
-  const unsubscribe = sceneLight.subscribe(wake)
+  // The renderer publishes its light every frame while its leaves move, but the wand only needs
+  // repainting when that light changes.
+  let litBy = sceneLight.get()
+  const unsubscribe = sceneLight.subscribe((next) => {
+    if (sameScene(litBy, next)) return
+    litBy = next
+    wake()
+  })
+  // Generous, so the wand is drawn again before it comes back into view.
+  const visibility = new IntersectionObserver(
+    ([entry]) => {
+      const near = entry?.isIntersecting ?? true
+      if (near === inView) return
+      inView = near
+      if (near) paint()
+    },
+    { rootMargin: '50% 0px' },
+  )
+  visibility.observe(box)
   const resizeObserver = new ResizeObserver(measure)
   resizeObserver.observe(main)
   // The viewport can resize without changing `main`, once the page is taller than it.
@@ -726,6 +789,7 @@ export function startBlindWand(
     dispose() {
       listeners.abort()
       unsubscribe()
+      visibility.disconnect()
       resizeObserver.disconnect()
       cancelAnimationFrame(frameId)
       wandPose.set(null)

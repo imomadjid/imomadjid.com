@@ -10,6 +10,7 @@ import {
   rendererLife,
   watchCanvasPixels,
 } from '#/lib/gallery-gpu'
+import { decodeBitmap } from '#/lib/gallery-images'
 import material from '#/lib/live-glass-material.json'
 import { LIVE_GLASS_MARGIN } from '#/lib/live-glass-source'
 import type { LiveGlassPhoto, LiveGlassSource } from '#/lib/live-glass-source'
@@ -167,7 +168,21 @@ export async function startLiveGlass(
         Math.ceil((box.bottom + reach - top) / pair) * pair,
       )
       const scene = source.scene(region)
-      const photos = nearest(scene.photos, region, box)
+      const near = nearest(scene.photos, region, box)
+      // A photo goes up decoded: drawing one that isn't decodes it on this thread, for tens of
+      // milliseconds a frame as photos scroll in. Until it is, the first frame waits on it
+      // (the static glass shows), and later ones, which meet it at the edge of the region it
+      // scrolls in through, leave it out.
+      const waiting = near.filter((photo) => !isDecoded(photo.image))
+      for (const photo of waiting) decode(photo.image)
+      // A photo decoded for the glass that has since scrolled away lets go of its bitmap.
+      for (const [image, { bitmap }] of decoded)
+        if (!near.some((photo) => photo.image === image)) {
+          bitmap.close()
+          decoded.delete(image)
+        }
+      if (!drawn && waiting.length > 0) return false
+      const photos = waiting.length > 0 ? near.filter((photo) => isDecoded(photo.image)) : near
       const signature = [
         box.x,
         box.y,
@@ -202,7 +217,7 @@ export async function startLiveGlass(
       scrolled = false
       placed = new Map(photos.map((photo) => [photo.image, photo.rect]))
 
-      const layers = pool.place(photos.map((photo) => photo.image))
+      const layers = place(photos.map((photo) => photo.image))
       // The region spans whole pairs of 3x samples, so each sharp texel covers exactly a 2x2 block.
       const sharpSize = [
         Math.round((region.width * COMPOSE_SCALE) / 2),
@@ -279,6 +294,50 @@ export async function startLiveGlass(
         now.pass(output, glass)
       })
       return true
+    }
+
+    // Photos decoded off the main thread and not yet uploaded, each held only until it is, and
+    // those that couldn't be, drawn from their <img> as they are.
+    const decoded = new Map<HTMLImageElement, { src: string; bitmap: ImageBitmap }>()
+    const undecodable = new WeakSet<HTMLImageElement>()
+    const decoding = new WeakSet<HTMLImageElement>()
+    life.onDispose(() => {
+      for (const { bitmap } of decoded.values()) bitmap.close()
+      decoded.clear()
+    })
+    const bitmapFor = (image: HTMLImageElement) => {
+      const entry = decoded.get(image)
+      return entry?.src === image.currentSrc ? entry.bitmap : undefined
+    }
+    const isDecoded = (image: HTMLImageElement) =>
+      pool.holds(image) || undecodable.has(image) || bitmapFor(image) !== undefined
+
+    function decode(image: HTMLImageElement) {
+      if (decoding.has(image)) return
+      decoding.add(image)
+      const src = image.currentSrc || image.src
+      void decodeBitmap(src).then((bitmap) => {
+        decoding.delete(image)
+        if (life.disposed()) bitmap?.close()
+        else if (!bitmap) undecodable.add(image)
+        else {
+          decoded.get(image)?.bitmap.close()
+          decoded.set(image, { src, bitmap })
+        }
+        wake()
+      })
+    }
+
+    /** Uploads the photos the pool doesn't hold yet, and lets go of their bitmaps. */
+    function place(images: readonly HTMLImageElement[]) {
+      const layers = pool.place(images, bitmapFor)
+      for (const image of images) {
+        const entry = decoded.get(image)
+        if (!entry) continue
+        entry.bitmap.close()
+        decoded.delete(image)
+      }
+      return layers
     }
 
     function wake() {
@@ -425,10 +484,19 @@ function half(value: number) {
 
 const colors = new Map<string, [number, number, number]>()
 
-/** A CSS colour as sRGB in 0-1, resolved by the browser. */
+/** A CSS colour as sRGB in 0-1: hex colours parsed here, anything else resolved by the browser. */
 function cssColor(css: string): [number, number, number] {
   const known = colors.get(css)
   if (known) return known
+  // Drawing the first colour sets up a 2D canvas, too slow for the first frame of an opening.
+  const hex = /^#([\da-f]{3}|[\da-f]{6})$/i.exec(css)?.[1]
+  if (hex) {
+    const full = hex.length === 3 ? hex.replaceAll(/./g, '$&$&') : hex
+    const channel = (at: number) => Number.parseInt(full.slice(at, at + 2), 16) / 255
+    const rgb: [number, number, number] = [channel(0), channel(2), channel(4)]
+    colors.set(css, rgb)
+    return rgb
+  }
   const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
   let rgb: [number, number, number] = [1, 1, 1]
   if (context) {

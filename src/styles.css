@@ -14,6 +14,26 @@
 @source not './components/ui/{badge,button,checkbox,field,input,radio-group,scroll-area,sidebar,sidebar-core,sidebar-menu,slider,switch,textarea,tooltip}.tsx';
 @source not './lib/{font-weight,icon-context,key-cap,omit,shape-context,size-context,springs,type-scale}.{ts,tsx}';
 
+/* The receding page's spring and the point it shrinks about (src/lib/page-recede.ts), set on the
+   [data-recede] wrapper and read only there. Registered so they don't inherit: an inherited
+   custom property set on the wrapper restyles everything inside it, the whole page below About. */
+@property --recede-scale {
+  syntax: '*';
+  inherits: false;
+}
+@property --recede-origin {
+  syntax: '*';
+  inherits: false;
+}
+@property --recede-duration {
+  syntax: '*';
+  inherits: false;
+}
+@property --recede-ease {
+  syntax: '*';
+  inherits: false;
+}
+
 /* Allo 1.0.3, SIL Open Font License 1.1: https://github.com/joshpuckett/allo
    The variable Friendly webfont, unmodified: weight 100 to 900 and optical size 9 to 32, without
    the roundness axis. Its 400 matches the static Regular, and weight changes animate. */
