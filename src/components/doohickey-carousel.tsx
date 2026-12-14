@@ -348,7 +348,12 @@ export function DoohickeyCarousel({
                       </span>
                     )}
                   </div>
-                  <p className="mt-3 text-sm font-medium text-neutral-900 transition-colors duration-300 motion-reduce:transition-none dark:text-neutral-100">
+                  {/* Its name flies to the open doohickey's title (a shared element), so it
+                      hides with the glass while the view is out of the card. */}
+                  <p
+                    data-doohickey-shared="title"
+                    className="mt-3 w-fit text-sm font-medium text-neutral-900 transition-colors duration-300 group-data-lifted:invisible motion-reduce:transition-none dark:text-neutral-100"
+                  >
                     {item.name}
                   </p>
                 </Link>

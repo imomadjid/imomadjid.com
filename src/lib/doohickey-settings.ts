@@ -12,17 +12,17 @@ export const doohickeyTuning = {
      */
     motion: swiftui.smooth,
     /**
-     * Our own: the open card, as wide as the screen less its padding (`narrow` below `wide` px
-     * across, as on a phone, else `wide`, and on the left past the contents from `lg`), `height`
-     * of the screen tall. Its corners keep the card's radius as it grows (doohickey-flight.ts).
+     * Our own: the open card, as wide as the homepage's column (`column` px at most, `side` px in
+     * from the screen's sides, as the column is) and centred as it is, `height` of the screen tall,
+     * as far down as `top` (`narrow` below `wide` px across, as on a phone). Its corners keep the
+     * card's radius as it grows (doohickey-flight.ts).
      */
     card: {
-      padding: { narrow: 24, wide: 48 },
+      column: 544,
+      side: 24,
+      top: { narrow: 24, wide: 48 },
       wide: 640,
       height: 0.5,
-      // From `lg` (1024 px), past the contents in the left gutter: 12rem, where the homepage's
-      // Doohickeys row fades out before its own contents.
-      contents: { from: 1024, left: 192 },
     },
     /** Our own: the open card's content, but for shared elements, fades in over this last share. */
     fade: 0.4,

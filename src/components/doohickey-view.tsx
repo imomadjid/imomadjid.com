@@ -333,11 +333,14 @@ export default function DoohickeyView({
       <div data-flight="content" className="fixed">
         <DoohickeyContent id={shownId} direction={direction} reduceMotion={reduceMotion} />
       </div>
-      {/* Its name and text under it, in the homepage's column; scrolls if the screen is short. */}
+      {/* Its name and text under it, in the homepage's column. Landed, it scrolls if the screen
+          is short; in flight it can't, or it would clip the name flying in from the card. */}
       <div
         data-flight="caption"
-        data-doohickey-fade
-        className="fixed inset-x-0 bottom-0 overflow-y-auto overscroll-contain"
+        className={cn(
+          'fixed inset-x-0 bottom-0',
+          landed && !closing && 'overflow-y-auto overscroll-contain',
+        )}
       >
         <DoohickeyText name={doohickey?.name} titleId="doohickey-title" />
       </div>
