@@ -12,6 +12,10 @@
     // Static assets ignore byte ranges, so the preview videos go through src/server.ts, which
     // answers them. Everything else is still served before the Worker runs.
     "run_worker_first": ["/assets/*.webm", "/assets/*.mp4"],
+    // Start prerenders each doohickey as its own folder's index.html. By default a page so stored
+    // answers its address with a redirect to it plus a slash, and the router, given an address it
+    // didn't render, remounted the open doohickey mid-open: a direct visit landed on the homepage.
+    "html_handling": "drop-trailing-slash",
   },
   // The postmark footer's ledger (src/lib/postmark-ledger-object.ts): one SQLite-backed Durable
   // Object holding every visitor's stamp. Sleep Focus (src/lib/sleep-focus-object.ts) is another,
