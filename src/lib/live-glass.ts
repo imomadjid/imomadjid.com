@@ -14,6 +14,7 @@ import { decodeBitmap } from '#/lib/gallery-images'
 import material from '#/lib/live-glass-material.json'
 import { LIVE_GLASS_MARGIN } from '#/lib/live-glass-source'
 import type { LiveGlassPhoto, LiveGlassSource } from '#/lib/live-glass-source'
+import { prepareMips, squeezedPlan } from '#/lib/photo-mips'
 import blurSource from '#/shaders/live-glass-blur.wgsl'
 import composeSource from '#/shaders/live-glass-compose.wgsl'
 import glassSource from '#/shaders/live-glass.wgsl'
@@ -316,16 +317,23 @@ export async function startLiveGlass(
       if (decoding.has(image)) return
       decoding.add(image)
       const src = image.currentSrc || image.src
-      void decodeBitmap(src).then((bitmap) => {
-        decoding.delete(image)
-        if (life.disposed()) bitmap?.close()
-        else if (!bitmap) undecodable.add(image)
-        else {
-          decoded.get(image)?.bitmap.close()
-          decoded.set(image, { src, bitmap })
-        }
-        wake()
-      })
+      void decodeBitmap(src)
+        .then(async (bitmap) => {
+          // Its mips are drawn in the worker too, so placing it only copies them.
+          if (bitmap && !life.disposed())
+            await prepareMips(image, squeezedPlan(image, LAYER_SIZE), bitmap)
+          return bitmap
+        })
+        .then((bitmap) => {
+          decoding.delete(image)
+          if (life.disposed()) bitmap?.close()
+          else if (!bitmap) undecodable.add(image)
+          else {
+            decoded.get(image)?.bitmap.close()
+            decoded.set(image, { src, bitmap })
+          }
+          wake()
+        })
     }
 
     /** Uploads the photos the pool doesn't hold yet, and lets go of their bitmaps. */

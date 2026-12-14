@@ -10,6 +10,7 @@ import {
 } from '#/lib/gallery-gpu'
 import type { RingTuning } from '#/lib/gallery-gpu'
 import { decodedImage } from '#/lib/gallery-images'
+import { middleSquarePlans, prepareMips } from '#/lib/photo-mips'
 import { ringUniforms } from '#/lib/ring-motion'
 import {
   SEE_MORE_CELL_RADIUS,
@@ -54,6 +55,9 @@ export async function startGalleryWarp(
   try {
     life.assertLive()
     const loaded = await images
+    life.assertLive()
+    const plans = middleSquarePlans(loaded, MAX_TEXTURE_SIZE)
+    await Promise.all(loaded.map((image, index) => prepareMips(image, plans[index])))
     life.assertLive()
     const { layers: photos, size: textureSize } = squarePhotoLayers(gpu, loaded, {
       maxSize: MAX_TEXTURE_SIZE,

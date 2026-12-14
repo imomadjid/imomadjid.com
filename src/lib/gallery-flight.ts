@@ -26,12 +26,11 @@ import {
   rendererLife,
   watchCanvasPixels,
 } from '#/lib/gallery-gpu'
+import { FLIGHT_PHOTO_SIZE, prepareMips, squeezedPlan } from '#/lib/photo-mips'
 import type { TransitionConfig } from '#/lib/transition'
 import cellsFlightSource from '#/shaders/gallery-cells-flight.wgsl'
 import flightSource from '#/shaders/gallery-flight.wgsl'
 
-// Full-screen photos come from the 1600px files.
-const MAX_TEXTURE_SIZE = 2048
 // The See more hero flies the 640px files into masonry cells about a quarter of the viewport wide.
 const CELL_TEXTURE_SIZE = 512
 // The most cells one flight draws; the cells shader's uniform arrays hold this many.
@@ -131,8 +130,9 @@ export type Flight = {
    */
   sharpen: (from: HTMLImageElement, to: HTMLImageElement) => void
   /**
-   * Uploads photos `flyCells` is about to fly, one a frame, so its first frame doesn't upload
-   * them all at once. Decoded photos only: drawing one that isn't decodes it there and then.
+   * Uploads photos `flyCells` is about to fly, one a frame once the worker has drawn its mips
+   * (prepareMips), so its first frame doesn't upload them all at once. Decoded photos only:
+   * drawing one that isn't decodes it there and then.
    */
   prepareCells: (photos: readonly HTMLImageElement[]) => void
   clear: () => void
@@ -529,7 +529,10 @@ export async function startGalleryFlight(
     function loadPhoto(photo: HTMLImageElement) {
       if (photoTextureFor?.photo === photo) return
       photoTextureFor?.gpu.destroy()
-      photoTextureFor = { photo, gpu: photoTexture(gpu, photo, MAX_TEXTURE_SIZE, 'gallery-flight') }
+      photoTextureFor = {
+        photo,
+        gpu: photoTexture(gpu, photo, FLIGHT_PHOTO_SIZE, 'gallery-flight'),
+      }
       photoFlight.set({ photo: photoTextureFor.gpu, photoSampler: sampler })
     }
 
@@ -599,8 +602,10 @@ export async function startGalleryFlight(
       prepareCells(photos) {
         if (life.disposed()) return
         const pool = cellPool()
-        const queue = photos.slice(0, MAX_CELLS).filter((photo) => !pool.holds(photo))
+        const queue: HTMLImageElement[] = []
         cancelAnimationFrame(preparing)
+        preparing = 0
+        // Uploads one photo a frame: a quick copy once its mips are drawn, a full draw if not.
         const next = () => {
           preparing = 0
           if (life.disposed()) return
@@ -614,7 +619,13 @@ export async function startGalleryFlight(
           }
           if (queue.length > 0) preparing = requestAnimationFrame(next)
         }
-        if (queue.length > 0) preparing = requestAnimationFrame(next)
+        for (const photo of photos.slice(0, MAX_CELLS)) {
+          if (pool.holds(photo)) continue
+          void prepareMips(photo, squeezedPlan(photo, CELL_TEXTURE_SIZE)).then(() => {
+            queue.push(photo)
+            if (!preparing) preparing = requestAnimationFrame(next)
+          })
+        }
       },
       clear() {
         leg?.land(false)
