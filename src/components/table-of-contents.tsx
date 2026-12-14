@@ -8,6 +8,7 @@ import { closeDoohickey } from '#/lib/doohickey-close'
 import { doohickeys } from '#/lib/doohickeys'
 import { cssSpring } from '#/lib/flight-springs'
 import {
+  branch,
   branchLine,
   doohickeyRow,
   indent,
@@ -122,14 +123,11 @@ const rolls = tw(
 const row = tw(
   'absolute top-0 left-0 w-max [transition-property:translate,opacity,filter] [transition-duration:var(--settle-duration),240ms,240ms] [transition-timing-function:var(--settle-ease),ease-out,ease-out] motion-reduce:transition-none',
 )
-// The doohickeys' faint branches off the Doohickeys row: one line down from under it, and each
-// doohickey's curve off that line into its name, the curve's own left edge on the line, so they
-// join without a seam. The line hangs just inside the D, and runs from just under the Doohickeys
-// row to where the last doohickey's curve begins, which carries it on round to the name.
-const branch = tw(
-  'pointer-events-none absolute left-[5px] border-neutral-300 dark:border-neutral-700',
+// The doohickeys' faint branches off the Doohickeys row: one line down from under it, turning into
+// each name (`branch` in src/lib/toc-swap.ts), each a path of its own that draws itself in and out.
+const branches = tw(
+  'pointer-events-none absolute top-0 left-0 overflow-visible fill-none stroke-neutral-300 dark:stroke-neutral-700',
 )
-const curve = tw(`${branch} top-2.5 h-1.5 w-2.5 rounded-bl-md border-b border-l`)
 
 const homeLetters = ['H', 'o', 'm', 'e']
 
@@ -330,10 +328,21 @@ export function TableOfContents({
             className={row}
             style={rowMotionStyle(branchLine(doohickeys.length, hinge, open))}
           >
-            <span
-              className={cn(branch, '-top-1.5 border-l')}
-              style={{ height: (doohickeys.length - 1) * rowHeight + 16 }}
-            />
+            <svg width={16} height={doohickeys.length * rowHeight} className={branches}>
+              {doohickeys.map(({ id }, index) => {
+                const { d, length, duration, delay } = branch(index, doohickeys.length, open)
+                return (
+                  <path
+                    key={id}
+                    d={d}
+                    strokeDasharray={`${length} ${length}`}
+                    strokeDashoffset={open ? 0 : length}
+                    className="transition-[stroke-dashoffset] ease-linear motion-reduce:transition-none"
+                    style={{ transitionDuration: `${duration}ms`, transitionDelay: `${delay}ms` }}
+                  />
+                )
+              })}
+            </svg>
           </div>
           {/* The branch line is a hard edge: a doohickey sliding in comes out from behind it. */}
           <ol
@@ -347,7 +356,6 @@ export function TableOfContents({
                 className={row}
                 style={rowMotionStyle(doohickeyRow(index, doohickeys.length, hinge, open))}
               >
-                <span aria-hidden="true" className={curve} />
                 <Link
                   to="/doohickeys/$id"
                   params={{ id }}
