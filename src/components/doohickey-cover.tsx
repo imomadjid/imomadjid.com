@@ -6,8 +6,9 @@ import { doohickeyById } from '#/lib/doohickeys'
  * before the open view's code has loaded: the page's colour over the whole page, the open card's
  * glass at its place with what it holds, and its name (the contents above it are the homepage's
  * own, already in their doohickey rows). Without it the homepage showed first and the
- * open card popped in over it. Its boxes mirror `wideRect` in src/lib/doohickey-flight.ts (24 px
- * in, 48 px from 640 px, past the contents from 1024 px; below the 56 px swipe strip on a touch screen; half the screen tall), so
+ * open card popped in over it. Its boxes mirror `wideRect` in src/lib/doohickey-flight.ts (the
+ * homepage's column, 34rem at most, 24 px in from the sides and centred; 24 px down, 48 px from
+ * 640 px, below the 56 px swipe strip on a touch screen; half the screen tall), so
  * the view takes over from it without a jump; the view hides it as it mounts (`setRoot`), and it
  * stays hidden for the rest of the visit.
  */
@@ -16,7 +17,7 @@ export function DoohickeyCover({ id }: { id: string }) {
   return (
     <div data-doohickey-cover aria-hidden="true" inert className="fixed inset-0 z-40 bg-surface-1">
       <div className="absolute inset-x-0 top-6 bottom-0 flex flex-col sm:top-12 pointer-coarse:top-14 sm:pointer-coarse:top-14">
-        <div className="mx-6 flex h-[50dvh] shrink-0 items-center justify-center rounded-2xl glass-surface shadow-glass sm:mx-12 lg:ml-48 dark:bg-black/60">
+        <div className="mx-auto flex h-[50dvh] w-[min(100%_-_3rem,34rem)] shrink-0 items-center justify-center rounded-2xl glass-surface shadow-glass dark:bg-black/60">
           {doohickey?.sample === 'button' && <SampleButton inCard />}
         </div>
         <DoohickeyText name={doohickey?.name} />
@@ -27,24 +28,29 @@ export function DoohickeyCover({ id }: { id: string }) {
 
 /**
  * The open doohickey's name and what it says, under the open card in the homepage's column (34rem
- * wide, centred, in from the screen's sides as the page is), set as the homepage's intro is.
- * Lorem ipsum until the real doohickeys go in.
+ * wide, centred, in from the screen's sides as the page is, and in from the open card's edge by its
+ * 16 px corner radius), set as the homepage's intro is.
+ * Lorem ipsum until the real doohickeys go in. The name is the card's caption grown (a shared
+ * element, `title`): it flies from under the card, so its box is as wide as its text and as tall
+ * for its size as the caption's (`text-sm`'s 20/14), and scaling one into the other keeps the
+ * letters' shape. The text fades in over the last of the way.
  */
 export function DoohickeyText({ name, titleId }: { name?: string; titleId?: string }) {
   return (
-    <div className="mx-auto w-full max-w-[34rem] px-6 pt-8 pb-32 text-base leading-[1.8] text-neutral-600 transition-colors duration-300 motion-reduce:transition-none lg:pb-16 dark:text-neutral-400">
+    <div className="mx-auto w-full max-w-[34rem] px-10 pt-8 pb-32 text-base leading-[1.8] text-neutral-600 transition-colors duration-300 motion-reduce:transition-none lg:pb-16 dark:text-neutral-400">
       <h2
         id={titleId}
-        className="font-medium text-neutral-900 transition-colors duration-300 motion-reduce:transition-none dark:text-neutral-100"
+        data-doohickey-shared="title"
+        className="w-fit leading-[calc(20/14)] font-medium text-neutral-900 transition-colors duration-300 motion-reduce:transition-none dark:text-neutral-100"
       >
         {name}
       </h2>
-      <p className="mt-4">
+      <p data-doohickey-fade className="mt-4">
         Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut
         labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco
         laboris nisi ut aliquip ex ea commodo consequat.
       </p>
-      <p className="mt-4">
+      <p data-doohickey-fade className="mt-4">
         Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla
         pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt
         mollit anim id est laborum.

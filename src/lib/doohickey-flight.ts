@@ -112,23 +112,22 @@ function middleRect(): Rect {
 }
 
 /**
- * The open card: as wide as the screen less its padding, `wide.height` of the screen tall, at the
- * top, as far down as its padding at the sides. On a touch screen it sits below the strip a swipe
+ * The open card: as wide as the homepage's column and centred as it is, `height` of the screen
+ * tall, at the top. On a touch screen it sits below the strip a swipe
  * down starts in, so the grabber isn't drawn over it.
  */
 function wideRect(): Rect {
   const width = window.innerWidth
   const height = window.innerHeight
-  const { padding, wide, height: share, contents } = tuning.open.card
-  const pad = width < wide ? padding.narrow : padding.wide
-  // From `lg` the contents sit in the left gutter, and the card starts past them.
-  const left = width >= contents.from ? contents.left : pad
-  const cardHeight = Math.round(height * share)
+  const { column, side, top, wide, height: share } = tuning.open.card
+  const pad = width < wide ? top.narrow : top.wide
+  // The homepage's column: as wide as it, and centred as it is.
+  const cardWidth = Math.min(column, width - 2 * side)
   return {
-    x: left,
+    x: (width - cardWidth) / 2,
     y: matchMedia('(pointer: coarse)').matches ? Math.max(pad, tuning.swipe.edge) : pad,
-    width: width - left - pad,
-    height: cardHeight,
+    width: cardWidth,
+    height: Math.round(height * share),
   }
 }
 
