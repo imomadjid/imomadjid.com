@@ -1,8 +1,8 @@
 import { IconArrowLeft } from '@tabler/icons-react'
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { play } from 'cuelume'
 import { useEffect, useState } from 'react'
-import type { ComponentType, CSSProperties, SVGProps } from 'react'
+import type { ComponentType, CSSProperties, MouseEvent, SVGProps } from 'react'
 
 import { closeDoohickey } from '#/lib/doohickey-close'
 import { doohickeys } from '#/lib/doohickeys'
@@ -64,6 +64,26 @@ function readActive(sections: readonly PageSection[]) {
     if (top !== undefined && top <= point) active = id
   }
   return active
+}
+
+/**
+ * Follows a section link through the router once the page has hydrated (before that it is a plain
+ * anchor). A plain hash jump leaves a history entry without the router's key, which it then makes
+ * up afresh each time it reads the entry, so the page's scroll saved under one key was never found
+ * under the next: going Back to it from a doohickey scrolled to the section's top instead of where
+ * the page had been. The router's entry keeps its key, and the router scrolls to the section (the
+ * page's `scroll-behavior` glides it there). A modified click is left to the browser.
+ */
+function useSectionLink() {
+  const navigate = useNavigate()
+  return (event: MouseEvent<HTMLAnchorElement>, id: string) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+      return
+    event.preventDefault()
+    // The router does nothing for the address it is at, where a plain anchor scrolls back to it.
+    if (location.hash === `#${id}`) document.getElementById(id)?.scrollIntoView()
+    else void navigate({ to: '/', hash: id, hashScrollIntoView: true })
+  }
 }
 
 function useActiveSection(sections: readonly PageSection[]) {
@@ -143,6 +163,7 @@ function FirstRow({
   back: boolean
 }) {
   const Mark = section.mark
+  const toSection = useSectionLink()
   return (
     <div
       data-current={(!back && active) || undefined}
@@ -182,6 +203,7 @@ function FirstRow({
       ) : (
         <a
           href={`#${section.id}`}
+          onClick={(event) => toSection(event, section.id)}
           aria-label={section.label}
           aria-current={active ? 'true' : undefined}
           className={control}
@@ -219,6 +241,7 @@ export function TableOfContents({
   enter?: boolean
 }) {
   const active = useActiveSection(sections)
+  const toSection = useSectionLink()
   // One section is the whole page, with nowhere to go.
   if (sections.length < 2) return null
 
@@ -259,6 +282,7 @@ export function TableOfContents({
               >
                 <a
                   href={`#${id}`}
+                  onClick={(event) => toSection(event, id)}
                   aria-current={!open && active === id ? 'true' : undefined}
                   className={link}
                 >
