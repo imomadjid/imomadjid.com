@@ -1,3 +1,5 @@
+import { roundedBox } from "./rings.wgsl";
+
 struct SurfaceParams {
   surfaceColor: vec3f,
   night: f32,
@@ -74,10 +76,6 @@ fn encodeHardLight(wall: vec3f, backdrop: vec3f) -> vec3f {
   return select(light, shade, wall <= backdrop);
 }
 
-fn roundRect(p: vec2f, half: vec2f, radius: f32) -> f32 {
-  let q = abs(p) - half + vec2f(radius);
-  return length(max(q, vec2f(0.0))) + min(max(q.x, q.y), 0.0) - radius;
-}
 // Wall point to the lighting texture's UV.
 fn wallUv(p: vec2f) -> vec2f {
   return vec2f(p.x / params.aspect + 1.0, (p.y - params.viewTop) / params.viewSpan);
@@ -85,15 +83,17 @@ fn wallUv(p: vec2f) -> vec2f {
 fn visibilityAt(p: vec2f) -> f32 {
   return textureSampleLevel(lighting, linearSampler, wallUv(p), 0.0).r;
 }
-// The wall's visibility averaged over a disk of this radius (wall units): a golden-angle spiral.
-fn blurredVisibility(p: vec2f, radius: f32) -> f32 {
+// The wall's visibility averaged over a disk of this radius (wall units): a golden-angle spiral of
+// this many taps.
+fn blurredVisibility(p: vec2f, radius: f32, taps: u32) -> f32 {
   var sum = 0.0;
-  for (var i = 0u; i < 16u; i += 1u) {
+  let count = f32(taps);
+  for (var i = 0u; i < taps; i += 1u) {
     let fi = f32(i);
     let theta = fi * 2.399963;
-    sum += visibilityAt(p + vec2f(cos(theta), sin(theta)) * radius * sqrt((fi + 0.5) / 16.0));
+    sum += visibilityAt(p + vec2f(cos(theta), sin(theta)) * radius * sqrt((fi + 0.5) / count));
   }
-  return sum / 16.0;
+  return sum / count;
 }
 
 struct Paned {
@@ -112,6 +112,7 @@ struct Paned {
 // which is in the pane's own shadow except along the edges facing the sun. Its rounded edge (a
 // quarter circle `bevel` wide) turns toward and away from the sun: the side facing it catches more
 // light and glints where it mirrors the sun to the viewer, the far side falls into shade.
+// The panes share one depth (`glass.depth`), so the light they let through spreads alike.
 fn glassPanes(uv: vec2f, visibility: f32) -> Paned {
   if (params.paneCount < 0.5) { return Paned(visibility, 0.0); }
   let p = vec2f((uv.x - 1.0) * params.aspect, params.viewTop + uv.y * params.viewSpan);
@@ -121,92 +122,98 @@ fn glassPanes(uv: vec2f, visibility: f32) -> Paned {
   let sun = normalize(toSource);
   let aim = vec2f((params.aimX - 1.0) * params.aspect, params.aimY);
   let defocus = smoothstep(0.12, 0.9, length(p - aim));
-  let sourceRadius = params.softness * 0.14 * (1.0 + params.progressiveSoftness * defocus);
   // The sun's angular radius as the light pass draws it here.
-  let sunAngle = sourceRadius / length(toSource);
+  let sunAngle = params.softness * 0.14 * (1.0 + params.progressiveSoftness * defocus) / length(toSource);
   let rects = array<vec4f, 4>(params.paneRect0, params.paneRect1, params.paneRect2, params.paneRect3);
   let profiles = array<vec4f, 4>(params.paneProfile0, params.paneProfile1, params.paneProfile2, params.paneProfile3);
-  // The pane this point is on, if any.
+  // The pane this point is on, if any, and how far inside its edge.
   var on = -1;
   var coverage = 0.0;
+  var inside = 0.0;
   for (var i = 0u; i < 4u; i += 1u) {
     if (f32(i) >= params.paneCount) { break; }
-    let inside = roundRect(p - rects[i].xy, rects[i].zw, profiles[i].x);
-    let c = (1.0 - smoothstep(-params.pixel, params.pixel, inside)) * shown;
-    if (c > coverage) { coverage = c; on = i32(i); }
+    let distance = roundedBox(p - rects[i].xy, rects[i].zw, profiles[i].x);
+    let c = (1.0 - smoothstep(-params.pixel, params.pixel, distance)) * shown;
+    if (c > coverage) { coverage = c; on = i32(i); inside = distance; }
   }
   // The wall, unless a pane covers this point whole: what reaches it past the panes and through them.
   var wall = visibility;
   if (coverage < 1.0) {
     var direct = visibility;
-    var glow = 0.0;
+    var held = 0.0;
+    var spread = params.pixel;
     for (var i = 0u; i < 4u; i += 1u) {
       if (f32(i) >= params.paneCount) { break; }
       let depth = profiles[i].y;
+      spread = max(params.shadowSpread * depth, params.pixel);
       // The ray from here toward the sun crosses the pane's plane at p + slope * depth.
-      let edge = roundRect(p + slope * depth - rects[i].xy, rects[i].zw, profiles[i].x);
-      let penumbra = sourceRadius * depth / length(toSource) + params.pixel;
-      let spread = max(params.shadowSpread * depth, params.pixel);
+      let edge = roundedBox(p + slope * depth - rects[i].xy, rects[i].zw, profiles[i].x);
       if (edge > spread) { continue; }
+      let penumbra = sunAngle * depth + params.pixel;
       direct *= 1.0 - (1.0 - smoothstep(-penumbra, penumbra, edge)) * shown;
-      let held = (1.0 - smoothstep(-spread, spread, edge)) * shown;
-      glow += params.transmission * blurredVisibility(p, spread) * held;
+      held += (1.0 - smoothstep(-spread, spread, edge)) * shown;
     }
-    wall = direct + glow;
+    wall = direct;
+    if (held > 0.0) {
+      wall += params.transmission * blurredVisibility(p, spread, 16u) * held;
+    }
   }
   if (on < 0) { return Paned(wall, 0.0); }
   let rect = rects[on];
   let profile = profiles[on];
-  let depth = profile.y;
   let local = p - rect.xy;
-  let inside = roundRect(local, rect.zw, profile.x);
-  // The pane's front: lit as the wall would be where this point's ray to the sun lands.
-  let front = visibilityAt(p - slope * depth);
-  // Light scattered inside the frosted pane softens its own pattern a little.
-  let softened = mix(front, blurredVisibility(p - slope * depth, params.scatter), 0.5);
+  let toLanding = slope * profile.y;
+  // The pane's front: lit as the wall would be where this point's ray to the sun lands. Light
+  // scattered inside the frosted pane softens its pattern a little, over a few px.
+  let lands = p - toLanding;
+  let front = visibilityAt(lands);
+  let softened = mix(front, blurredVisibility(lands, params.scatter, 5u), 0.5);
   // The wall behind, seen through the frost: in the pane's shadow but for a strip along the edges
   // facing the sun, whose rays slip past the pane.
   let frost = max(params.frost, params.pixel);
-  let shaded = 1.0 - smoothstep(-frost, frost, roundRect(local + slope * depth, rect.zw, profile.x));
-  let behind = blurredVisibility(p, frost) * mix(1.0, params.transmission, shaded);
-  // The rounded edge: its normal tilts out from the face by the quarter circle's angle here.
-  let e = 0.5 * params.pixel;
-  let outward = normalize(vec2f(
-    roundRect(local + vec2f(e, 0.0), rect.zw, profile.x) - roundRect(local - vec2f(e, 0.0), rect.zw, profile.x),
-    roundRect(local + vec2f(0.0, e), rect.zw, profile.x) - roundRect(local - vec2f(0.0, e), rect.zw, profile.x))
-    + vec2f(1e-6));
+  let shaded = 1.0 - smoothstep(-frost, frost, roundedBox(local + toLanding, rect.zw, profile.x));
+  let behind = blurredVisibility(p, frost, 16u) * mix(1.0, params.transmission, shaded);
+  // The rounded edge, a quarter circle: its normal tilts out from the face by `tilt` (the sine of
+  // its angle), from flat where the edge begins to square at the rim.
   let bevel = max(profile.z, params.pixel);
   let tilt = clamp(1.0 + inside / bevel, 0.0, 1.0);
-  let normal = vec3f(outward * tilt, sqrt(1.0 - tilt * tilt));
-  // Lambert on the tilted surface against the flat face's: brighter facing the sun, dark past the
-  // terminator facing away.
-  let turned = max(dot(normal, sun), 0.0) / sun.z;
+  var turned = 1.0;
+  var glint = 0.0;
+  if (tilt > 0.0) {
+    // Outward across the edge: along the corner's radius in a corner, else straight out of the side.
+    let q = abs(local) - rect.zw + vec2f(profile.x);
+    let corner = q.x > 0.0 && q.y > 0.0;
+    let outward = sign(local) * select(select(vec2f(0.0, 1.0), vec2f(1.0, 0.0), q.x > q.y), normalize(q), corner);
+    let rise = sqrt(1.0 - tilt * tilt);
+    let normal = vec3f(outward * tilt, rise);
+    // Lambert on the tilted surface against the flat face's: brighter facing the sun, dark past the
+    // terminator facing away.
+    turned = max(dot(normal, sun), 0.0) / sun.z;
+    // The glint: the sun mirrored to the viewer (straight in front, as the screen is) where the
+    // normal halves the angle between them, at glass's Fresnel reflectance, in units of a white
+    // face in full sun. The mirrored ray leaves at twice the normal's tilt, toward the normal's
+    // side; it misses the sun by that against the sun's own angle from the face, and by the turn
+    // between the two sides around the face. The sun is a disk; a Gaussian of the same variance,
+    // widened in each direction by how far the mirrored ray sweeps across one pixel (out across
+    // the edge, and around a corner), keeps the glint's energy whatever its size.
+    let lean = length(sun.xy);
+    let sunSide = sun.xy / max(lean, 1e-6);
+    let azimuth = atan2(outward.x * sunSide.y - outward.y * sunSide.x, dot(outward, sunSide));
+    let missOut = 2.0 * asin(tilt) - acos(clamp(sun.z, -1.0, 1.0));
+    let missAround = lean * azimuth;
+    let across = 2.0 * params.pixel / (bevel * max(rise, 0.05));
+    let curve = select(0.0, params.pixel / max(profile.x + inside, params.pixel), corner);
+    let around = 2.0 * tilt * rise * curve;
+    let sunSpread = 0.25 * sunAngle * sunAngle;
+    let spreadOut = sunSpread + across * across / 12.0;
+    let spreadAround = sunSpread + around * around / 12.0;
+    let grazing = 1.0 - rise;
+    let fresnel = 0.04 + 0.96 * grazing * grazing * grazing * grazing * grazing;
+    let mirror = fresnel / sun.z * exp(-0.5 * (missOut * missOut / spreadOut + missAround * missAround / spreadAround))
+      / (2.0 * sqrt(spreadOut * spreadAround));
+    glint = select(0.0, mirror, inside < 0.0);
+  }
   let pane = mix(behind, softened * turned, params.surfaceShare);
-  // The glint: the sun mirrored to the viewer (straight in front, as the screen is) where the
-  // normal halves the angle between them, at glass's Fresnel reflectance, in units of a white face
-  // in full sun. The mirrored ray leaves at twice the normal's tilt, toward the normal's side; it
-  // misses the sun by that against the sun's own angle from the face, and by the turn between the
-  // two sides around the face. The sun is a disk; a Gaussian of the same variance, widened in each
-  // direction by how far the mirrored ray sweeps across one pixel (out across the edge, and around
-  // a corner), keeps the glint's energy whatever its size.
-  let polar = 2.0 * asin(tilt);
-  let sunPolar = acos(clamp(sun.z, -1.0, 1.0));
-  let sunSide = sun.xy / max(length(sun.xy), 1e-6);
-  let azimuth = atan2(outward.x * sunSide.y - outward.y * sunSide.x, dot(outward, sunSide));
-  let missOut = polar - sunPolar;
-  let missAround = sin(sunPolar) * azimuth;
-  let across = 2.0 * params.pixel / (bevel * max(normal.z, 0.05));
-  let q = abs(local) - rect.zw + vec2f(profile.x);
-  let curve = select(0.0, params.pixel / max(profile.x + inside, params.pixel), min(q.x, q.y) > 0.0);
-  let around = sin(polar) * curve;
-  let sunSpread = 0.25 * sunAngle * sunAngle;
-  let spreadOut = sunSpread + across * across / 12.0;
-  let spreadAround = sunSpread + around * around / 12.0;
-  let fresnel = 0.04 + 0.96 * pow(1.0 - normal.z, 5.0);
-  let glint = select(0.0,
-    fresnel / sun.z * exp(-0.5 * (missOut * missOut / spreadOut + missAround * missAround / spreadAround))
-      / (2.0 * sqrt(spreadOut * spreadAround)),
-    inside < 0.0 && tilt > 0.0);
   return Paned(mix(wall, pane, coverage), params.glint * glint * front * coverage);
 }
 
@@ -242,13 +249,15 @@ fn fs_main(@location(0) uv: vec2f, @builtin(position) position: vec4f) -> @locat
   let graded = mix(dawnSurface, srgbToLinear(vec3f(0.96, 0.59, 0.29)), entranceGold);
   // A small direct moonlight contribution makes canopy occlusion readable on
   // the dark material. Visibility still comes from the traced light rays.
-  let moonlight = vec3f(0.63, 0.76, 1.0) * (0.0175 * n * n * params.intensity * sunExposure);
+  // Moonlight's direct light on a white surface, before shadow.
+  let moonWhite = 0.0175 * n * n * params.intensity * lightingSample.g;
+  let moonlight = vec3f(0.63, 0.76, 1.0) * moonWhite * light;
   // Shade keeps the cooler skylight fill, so lit and shaded areas differ in hue as well as level.
   let shade = directShare * (1.0 - light);
   let skyFill = mix(vec3f(1.0), vec3f(0.89, 0.94, 1.0), clamp(params.warmth * (1.0 - n) * shade * 3.0, 0.0, 1.0));
   // The glint is in units of a white face in full sun: what direct light adds to white, by day
   // its share of the exposure, by night the moonlight's.
-  let directWhite = mix(directShare, 0.0175 * params.intensity * lightingSample.g, n);
+  let directWhite = directShare * (1.0 - n) + moonWhite;
   let glint = vec3f(1.0, 0.985, 0.95) * paned.glint * directWhite;
   let color = graded * illumination * skyFill + moonlight + glint;
   let wall = clamp(linearToSrgb(color), vec3f(0.0), vec3f(1.0));

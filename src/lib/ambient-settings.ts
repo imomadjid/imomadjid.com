@@ -38,8 +38,10 @@ export const defaultAmbientSettings = {
     // the static glass scatters back as much as its fill's white (0.5 light, 0.13 dark) and, in
     // dark, the black under its fill takes 60% of the rest.
     transmission: { light: 0.5, dark: 0.35 },
-    // The share of a pane's look that is its own lit front, by theme; the rest is the wall seen
-    // through it. Light glass is half white fill over the wall; dark glass is nearly opaque.
+    // The share of a pane's brightness that is its own lit front, by theme; the rest is the wall
+    // seen through it. Light glass is half white fill (0.5) over the #fafafa wall (0.48 of it), so
+    // 0.51; dark glass is 0.13 white over 60% black over the #171717 wall, whose 0.003 is next to
+    // nothing, so 0.98. Not 1 - transmission: that is the light through it, this is the look.
     surfaceShare: { light: 0.51, dark: 0.98 },
     // How far the frost spreads the wall seen through a pane.
     frost: 20,
