@@ -27,6 +27,11 @@ import { cn } from '#/lib/utils'
 const siteUrl = 'https://imomadjid.com/'
 const title = 'Imo Madjid'
 const description = 'Software engineer at DocDraft, based in Jakarta.'
+// The Person's line, which portfolios.here also shows on Imo's entry there. From the intro.
+const personDescription =
+  'Software engineer at DocDraft, based in Jakarta, who likes to think his love for design, engineering, and product makes him worthy of being called a design engineer.'
+// Imo's entry on portfolios.here, which links back here as his own site (rel="me" both ways).
+const portfoliosEntry = 'https://portfolios.here/imo-madjid'
 const ogImage = {
   url: `${siteUrl}og.jpg`,
   alt: 'The imo logo on a wall in dappled sunlight, through blinds and leaves',
@@ -49,6 +54,7 @@ const structuredData = {
       name: 'Imo Madjid',
       alternateName: 'Imo',
       url: siteUrl,
+      description: personDescription,
       image: `${siteUrl}images/imo-avatar.webp`,
       jobTitle: 'Software engineer',
       worksFor: { '@type': 'Organization', name: 'DocDraft', url: 'https://docdraft.ai' },
@@ -83,7 +89,10 @@ export const Route = createFileRoute('/')({
       { 'script:ld+json': structuredData },
     ],
     // The Worker also answers on workers.dev; the canonical keeps search results on the domain.
-    links: [{ rel: 'canonical', href: siteUrl }],
+    links: [
+      { rel: 'canonical', href: siteUrl },
+      { rel: 'me', href: portfoliosEntry },
+    ],
   }),
   component: Home,
 })
