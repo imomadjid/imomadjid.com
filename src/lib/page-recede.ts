@@ -22,7 +22,7 @@ export const recedeClass = tw(
 
 /**
  * Shrinks the `[data-recede]` wrapper that holds `from` (the page below About in
- * src/routes/index.tsx, or the See more overlay's photos) about the middle of the viewport, or
+ * src/routes/_home.tsx, or the See more overlay's photos) about the middle of the viewport, or
  * brings it back, as iOS shrinks the Home Screen behind an opening app. The wrapper scales in CSS, on a spring sampled into a
  * `linear()` easing; it scales only while receded, so it forms a stacking context only then.
  * The point it shrinks about is in its own box, so it scrolls with it (revealReceded).

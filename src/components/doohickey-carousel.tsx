@@ -1,4 +1,5 @@
 import { IconArrowLeft, IconArrowRight } from '@tabler/icons-react'
+import { Link } from '@tanstack/react-router'
 import { play } from 'cuelume'
 import { animate, useMotionValue, useReducedMotion } from 'motion/react'
 import type { AnimationPlaybackControls, ValueAnimationTransition } from 'motion/react'
@@ -6,15 +7,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 
 import { IconButton } from '#/components/ui/icon-button'
+import type { Doohickey } from '#/lib/doohickeys'
 import { wallColor } from '#/lib/sunlit-scene'
 import { swiftui, toMotion } from '#/lib/transition'
 import { tw } from '#/lib/tw'
 import { cn } from '#/lib/utils'
-
-export type Doohickey = {
-  id: string
-  name: string
-}
 
 // Arrows and a released drag glide to their card on SwiftUI's `.smooth` (DESIGN.md): a move that
 // lands in place doesn't bounce, and a drag's speed carries into it.
@@ -367,15 +364,29 @@ export function DoohickeyCarousel({
           <ul className="flex w-max gap-4 px-(--gutter) py-4">
             {items.map((item) => (
               <li key={item.id} data-snap className="w-[min(22rem,calc(100vw-6rem))] snap-start">
-                {/* Static glass, as the homepage's link buttons wear it (#/lib/glass). Empty for
-                    now. */}
-                {/* Dark glass adds light (fitted to iOS), so a card this large reads grey
-                    over the dark page; black under the fill takes it down to about #2a2a2a,
-                    keeping the rim light. Tuned by eye. */}
-                <div className="aspect-square rounded-2xl glass-surface shadow-glass dark:bg-black/60" />
-                <p className="mt-3 text-sm font-medium text-neutral-900 transition-colors duration-300 motion-reduce:transition-none dark:text-neutral-100">
-                  {item.name}
-                </p>
+                {/* Opens the doohickey full screen at its own address, over the page
+                    (src/components/doohickey-view.tsx), which flies it out of the card's glass
+                    and hides the card's glass (data-lifted) until it lands back. Not draggable, so a
+                    mouse drag scrolls the row rather than dragging the link. */}
+                <Link
+                  to="/doohickeys/$id"
+                  params={{ id: item.id }}
+                  resetScroll={false}
+                  draggable={false}
+                  data-doohickey-id={item.id}
+                  data-cuelume-open
+                  className="group block rounded-2xl outline-none"
+                >
+                  {/* Static glass, as the homepage's link buttons wear it (#/lib/glass). Empty
+                      for now. */}
+                  {/* Dark glass adds light (fitted to iOS), so a card this large reads grey
+                      over the dark page; black under the fill takes it down to about #2a2a2a,
+                      keeping the rim light. Tuned by eye. */}
+                  <div className="aspect-square rounded-2xl glass-surface shadow-glass group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-focus-ring group-data-lifted:invisible dark:bg-black/60" />
+                  <p className="mt-3 text-sm font-medium text-neutral-900 transition-colors duration-300 motion-reduce:transition-none dark:text-neutral-100">
+                    {item.name}
+                  </p>
+                </Link>
               </li>
             ))}
           </ul>

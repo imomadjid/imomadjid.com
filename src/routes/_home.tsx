@@ -1,11 +1,10 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { lazy, Suspense } from 'react'
+import { createFileRoute, Outlet, useParams } from '@tanstack/react-router'
+import { lazy, Suspense, useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { AmbientLight } from '#/components/ambient-light'
 import { BlindWand } from '#/components/blind-wand'
 import { DoohickeyCarousel } from '#/components/doohickey-carousel'
-import type { Doohickey } from '#/components/doohickey-carousel'
 import { Logo } from '#/components/logo'
 import { ProfileAvatar } from '#/components/profile-avatar'
 import { ProjectList } from '#/components/project-list'
@@ -16,6 +15,7 @@ import type { PageSection } from '#/components/table-of-contents'
 import { LinkButton } from '#/components/ui/link-button'
 import { WordReveal } from '#/components/word-reveal'
 import { defaultAmbientSettings } from '#/lib/ambient-settings'
+import { doohickeys } from '#/lib/doohickeys'
 import { recedeClass } from '#/lib/page-recede'
 import { PostmarkStamp } from '#/lib/postmark-client'
 import { projectFile, projectVideo } from '#/lib/project-media'
@@ -62,7 +62,9 @@ const structuredData = {
   ],
 }
 
-export const Route = createFileRoute('/')({
+// The homepage's layout: the page itself, under / and under each open doohickey
+// (/doohickeys/<id>), so opening one leaves the page mounted beneath it.
+export const Route = createFileRoute('/_home')({
   head: () => ({
     meta: [
       { title },
@@ -188,11 +190,9 @@ const projects = [
   },
 ] as const satisfies readonly Project[]
 
-// Placeholders until the real doohickeys go in.
-const doohickeys = Array.from({ length: 4 }, (_, index) => ({
-  id: `untitled-${index + 1}`,
-  name: 'Untitled',
-})) satisfies readonly Doohickey[]
+// The open doohickey, full screen over the page. Lazy: its route's loader loads it, which a hover
+// or focus on a card preloads.
+const DoohickeyView = lazy(() => import('#/components/doohickey-view'))
 
 // Lazy, so the first load carries neither its code nor its photos.
 const GallerySection = lazy(() => import('#/components/gallery'))
@@ -237,6 +237,13 @@ function Section({
 }
 
 function Home() {
+  // The doohickey open at /doohickeys/<id>, if any.
+  const { id: openId } = useParams({ strict: false })
+  // Mounted from the first open on, so its close can play out after the URL is back at /.
+  const [viewed, setViewed] = useState(false)
+  if (openId && !viewed) setViewed(true)
+  // A visit straight to a doohickey's address opens it already full screen.
+  const [openedOnLoad] = useState(() => openId ?? null)
   // While Imo's phone is in its Sleep Focus (src/lib/sleep-focus.ts); /dev/sleep plays it alone.
   const isSleeping = useSleepFocus()
 
@@ -339,7 +346,7 @@ function Home() {
           </div>
         </Section>
 
-        {/* Shrinks behind an open Gallery dialog (src/lib/page-recede.ts). About stays out: it
+        {/* Shrinks behind an open Gallery dialog or doohickey (src/lib/page-recede.ts). About stays out: it
             holds the wand, and scaling forms a stacking context that would hold the wand under
             the light layer. While a dialog is open About is far above the screen anyway. */}
         <div data-recede className={recedeClass}>
@@ -367,6 +374,12 @@ function Home() {
       {/* The postmark pile's foot blur, at the page's foot, which is the pile's, and outside the
           shrinking wrapper above (src/dev/postmark-pile.tsx says why). */}
       <div data-pile-foot className="pointer-events-none absolute inset-x-0 bottom-0" />
+      {viewed && (
+        <Suspense>
+          <DoohickeyView openId={openId ?? null} openedOnLoad={openedOnLoad} />
+        </Suspense>
+      )}
+      <Outlet />
     </main>
   )
 }

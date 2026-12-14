@@ -199,7 +199,7 @@ export function PostmarkPile({
   )
   // The darkening covers the blur's fade, at least the bottom 120 px.
   const fade = Math.max(120, height * fadeShare)
-  // The homepage keeps a slot for the blur at the foot of `main` (src/routes/index.tsx), outside
+  // The homepage keeps a slot for the blur at the foot of `main` (src/routes/_home.tsx), outside
   // the wrapper that shrinks behind the Gallery's dialogs (src/lib/page-recede.ts). Shrunk, that
   // wrapper is an isolated group, and the stamps' blending composites it apart: a blur inside it
   // reads the page from before the stamps and has nothing to blur, so the foot turned sharp while
