@@ -11,6 +11,8 @@ import type { CSSProperties } from 'react'
 const beat = 35
 /** When the doohickeys start fading in, or the rows below them back. */
 const after = 80
+/** The beat between the doohickeys as they come in, a little slower than the rest so they read as a cascade. */
+const cascade = 50
 /** A row's height: a link's 32 px (min-h-8). */
 export const rowHeight = 32
 /** How far the doohickeys sit in from the Doohickeys row, room for their branches. */
@@ -36,7 +38,7 @@ export function sectionRow(index: number, hinge: number, open: boolean): RowMoti
   // Below it: it rises with the hinge, fading out top-down, and comes back fading in.
   const below = index - hinge - 1
   return open
-    ? { x: indent, y: home - rise, shown: false, move: 0, fade: below * beat }
+    ? { x: indent, y: home - rise, shown: false, move: below * cascade, fade: below * beat }
     : { y: home, shown: true, move: 0, fade: after + below * beat }
 }
 
@@ -53,7 +55,7 @@ export function doohickeyRow(
 ): RowMotion {
   const y = (index + 1) * rowHeight
   return open
-    ? { y, shown: true, move: 0, fade: after + index * beat }
+    ? { y, shown: true, move: index * cascade, fade: after + index * cascade }
     : {
         x: -indent,
         y: y + Math.max(0, hinge) * rowHeight,

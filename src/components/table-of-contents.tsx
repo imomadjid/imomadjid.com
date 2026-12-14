@@ -335,7 +335,12 @@ export function TableOfContents({
               style={{ height: (doohickeys.length - 1) * rowHeight + 16 }}
             />
           </div>
-          <ol aria-label="Doohickeys" inert={!open}>
+          {/* The branch line is a hard edge: a doohickey sliding in comes out from behind it. */}
+          <ol
+            aria-label="Doohickeys"
+            inert={!open}
+            className="[clip-path:inset(-100vh_-100vw_-100vh_5px)]"
+          >
             {doohickeys.map(({ id, name }, index) => (
               <li
                 key={id}
