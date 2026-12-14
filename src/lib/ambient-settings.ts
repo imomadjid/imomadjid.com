@@ -36,13 +36,14 @@ export const defaultAmbientSettings = {
     depth: 28,
     // The share of the light they let through, onto the wall behind (their shadow), by theme:
     // the static glass scatters back as much as its fill's white (0.5 light, 0.13 dark) and, in
-    // dark, the black under its fill takes 60% of the rest.
-    transmission: { light: 0.5, dark: 0.35 },
+    // dark, the card's black shade over its fill (glass-card) takes 54% of the rest.
+    transmission: { light: 0.5, dark: 0.4 },
     // The share of a pane's brightness that is its own lit front, by theme; the rest is the wall
     // seen through it. Light glass is half white fill (0.5) over the #fafafa wall (0.48 of it), so
-    // 0.51; dark glass is 0.13 white over 60% black over the #171717 wall, whose 0.003 is next to
-    // nothing, so 0.98. Not 1 - transmission: that is the light through it, this is the look.
-    surfaceShare: { light: 0.51, dark: 0.98 },
+    // 0.51; dark glass is 0.13 white over the #171717 wall (0.008 linear), both under 54% black,
+    // so 0.058 of face to 0.003 of wall, 0.95. Not 1 - transmission: that is the light through it,
+    // this is the look.
+    surfaceShare: { light: 0.51, dark: 0.95 },
     // How far the frost spreads the wall seen through a pane.
     frost: 20,
     // How far light scattered inside a pane softens the pattern on its front.
