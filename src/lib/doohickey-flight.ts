@@ -405,18 +405,21 @@ export class DoohickeyFlight {
   }
 
   /**
-   * Landed: the flying card sits above the Sunlit light, so it is unlit, and the card under it is
-   * lit. The card takes its place at once (they are the same glass, so nothing shows the swap but
-   * the light) and relights from unlit, its face from the plain surface and its shadow from none,
-   * as the Gallery's photos do (`expand.relight`). Crossfaded instead, the two translucent fills
-   * stacked into one brighter one for a moment, a flash in dark mode, where glass is a white fill,
-   * or, faded against each other, covered less than one and dimmed it. The card's pane goes to the
-   * light unlit two frames ahead, under the flying card, so the light has drawn it by the swap.
+   * Landed: the flying card sits above the Sunlit light, so it is unlit, over the lit wall, and the
+   * card is glass under the light, lit and casting a shadow. The flying card fades out as the card
+   * fades in under it, the card's pane coming to the light as its glass does (`data-glass-light`),
+   * so it relights from just how the flying card looked, as the Gallery's photos do
+   * (`expand.relight`). The two are the same translucent glass: crossfaded at plain opacities they
+   * covered the wall more than one does at first (shown whole under the flying card, a flash in
+   * dark mode, where glass is a white fill) or less midway (a dip), so the card comes in at the
+   * opacity that keeps the two covering as one (`underneath`). Swapped at once instead (tried), the
+   * card jumped from the flying card's look to an unlit one.
    */
   private relight() {
     const root = this.root
     const glass = this.card?.isConnected ? glassOf(this.card) : null
     if (!root || !glass) {
+      lift(null)
       this.finishClose()
       return
     }
@@ -425,34 +428,35 @@ export class DoohickeyFlight {
       if (panes) glassPanes.set(panes)
     }
     const shine = (light: number) => {
-      glass.dataset.glassLight = String(light)
+      const under = underneath(1 - light)
+      glass.dataset.glassLight = String(under)
+      glass.style.opacity = String(under)
+      root.style.opacity = String(1 - light)
       wake()
     }
     shine(0)
-    const swap = () => {
-      if (this.phase !== 'closing') return
-      root.style.opacity = '0'
-      lift(null)
-      this.motion = animate(0, 1, {
-        duration: tuning.relight,
-        ease: 'easeOut',
-        onUpdate: shine,
-        onComplete: () => {
-          this.motion = null
-          delete glass.dataset.glassLight
-          wake()
-          this.finishClose()
-        },
-      })
-    }
-    requestAnimationFrame(() => requestAnimationFrame(swap))
+    lift(null)
+    this.motion = animate(0, 1, {
+      duration: tuning.relight,
+      ease: 'easeInOut',
+      onUpdate: shine,
+      onComplete: () => {
+        this.motion = null
+        delete glass.dataset.glassLight
+        glass.style.removeProperty('opacity')
+        wake()
+        this.finishClose()
+      },
+    })
   }
 
   /** Undoes a relight cut short (a reopen during it): the view shows whole, every card lit. */
   private unlight() {
     this.root?.style.removeProperty('opacity')
-    for (const lit of document.querySelectorAll<HTMLElement>('[data-glass-light]'))
+    for (const lit of document.querySelectorAll<HTMLElement>('[data-glass-light]')) {
       delete lit.dataset.glassLight
+      lit.style.removeProperty('opacity')
+    }
   }
 
   private finishClose() {
@@ -465,6 +469,17 @@ export class DoohickeyFlight {
       this.card.focus({ preventScroll: true, focusVisible: this.keyboard })
     this.events.closed()
   }
+}
+
+/**
+ * How opaque the card's glass shows under the flying card, at `over` opacity, for the two to cover
+ * the wall as one glass does: `coverage` is how much of the wall one glass covers, about 0.7 as
+ * measured. A plain crossfade dimmed dark glass by 3 levels of 255 midway; this keeps it within 1,
+ * and light glass, which dims by 1 whichever way, as it was.
+ */
+const coverage = 0.7
+function underneath(over: number) {
+  return (1 - (1 - coverage) / (1 - coverage * over)) / coverage
 }
 
 /** Sets a fixed element's box on screen. */

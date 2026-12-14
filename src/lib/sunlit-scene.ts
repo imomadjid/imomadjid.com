@@ -53,9 +53,8 @@ export type GlassPane = {
   height: number
   radius: number
   /**
-   * How lit the pane is, 0 to 1 (1 if left out): its shadow shows so much, and its face shows the
-   * plain surface where it is unlit. A card landing from full screen, unlit above the light,
-   * relights so.
+   * How much of the pane there is to the light, 0 to 1 (1 if left out): its light and shadow show
+   * so much. A card landing from full screen comes in so as its glass fades in.
    */
   strength?: number
 }
