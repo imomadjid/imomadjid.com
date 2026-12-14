@@ -120,6 +120,13 @@ const homeLetters = ['H', 'o', 'm', 'e']
 const rollsAway = tw(
   'group-hover:-translate-y-2 group-hover:opacity-0 group-hover:blur-[2px] group-has-focus-visible:-translate-y-2 group-has-focus-visible:opacity-0 group-has-focus-visible:blur-[2px]',
 )
+// The mark rolls away by its parts (the logo's three shapes, `data-part`), one after another, left
+// to right, as "Home" rolls in by its letters: each lifts and fades on the roll's spring, 30 ms
+// after the one before. The lift is in the logo's own units (40 of its 68 tall, about the 8 px the
+// letters travel at its 14 px), and the mark as a whole blurs as they go.
+const partsRollAway = tw(
+  '*:transition-[translate,opacity] *:[transition-delay:calc(var(--part,0)*30ms)] *:[transition-duration:var(--roll-duration)] *:[transition-timing-function:var(--roll-ease)] group-hover:blur-[2px] group-hover:*:-translate-y-[40px] group-hover:*:opacity-0 group-has-focus-visible:blur-[2px] group-has-focus-visible:*:-translate-y-[40px] group-has-focus-visible:*:opacity-0 motion-reduce:*:transition-none',
+)
 const rollsIn = tw(
   'translate-y-2 opacity-0 blur-[2px] group-hover:translate-y-0 group-hover:opacity-100 group-hover:blur-none group-has-focus-visible:translate-y-0 group-has-focus-visible:opacity-100 group-has-focus-visible:blur-none',
 )
@@ -168,10 +175,11 @@ function FirstRow({
         {Mark ? (
           <Mark
             className={cn(
-              'col-start-1 row-start-1 h-3.5 w-auto [stroke-width:9.34] group-data-current:[stroke-width:12]',
+              // Drawn past its box, so its shapes aren't cut off as they roll up out of it.
+              'col-start-1 row-start-1 h-3.5 w-auto overflow-visible [stroke-width:9.34] group-data-current:[stroke-width:12]',
               rolls,
-              'transition-[translate,opacity,filter,stroke-width]',
-              back && rollsAway,
+              'transition-[filter,stroke-width]',
+              back && partsRollAway,
             )}
           />
         ) : (
