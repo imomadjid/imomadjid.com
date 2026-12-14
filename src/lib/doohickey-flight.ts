@@ -178,6 +178,7 @@ export class DoohickeyFlight {
   paint = () => {
     const root = this.root
     if (!root) return
+    root.removeAttribute('data-unposed')
     const p = clamp01(this.progress.get())
     // Read before anything is written, so the reads don't force a layout mid-frame.
     this.followCard()
@@ -307,6 +308,10 @@ export class DoohickeyFlight {
       // A reduced-motion close fading out, turned round.
       this.root?.style.removeProperty('opacity')
       this.progress.jump(1)
+      // Painted here: a view that mounts open is opened in a layout effect, before the effect that
+      // paints on every change has subscribed, so the jump alone left it as its first paint drew it,
+      // closed in the middle of the screen. (StrictMode's remount in development painted it again.)
+      this.paint()
       return
     }
     if (!reopening) this.progress.jump(0)

@@ -314,7 +314,11 @@ export default function DoohickeyView({
       ref={setRoot}
       tabIndex={-1}
       aria-labelledby="doohickey-title"
-      className="fixed inset-0 z-40 outline-none motion-reduce:transition-opacity motion-reduce:duration-200 motion-reduce:starting:opacity-0"
+      // Hidden until the flight first paints it: the server renders it too, unposed (a backdrop of
+      // the page's colour over the cover's card, the card at nothing, its content in the corner),
+      // and a direct visit showed that until the page hydrated.
+      data-unposed=""
+      className="fixed inset-0 z-40 outline-none data-unposed:invisible motion-reduce:transition-opacity motion-reduce:duration-200 motion-reduce:starting:opacity-0"
     >
       {/* The page's colour, covering the page behind as the card grows. */}
       <div data-flight="backdrop" className="fixed inset-0 bg-surface-1" />
