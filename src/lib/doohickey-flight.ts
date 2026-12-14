@@ -49,6 +49,29 @@ function centrePageOn(card: HTMLElement) {
   })
 }
 
+/**
+ * While a doohickey is open: the homepage behind goes inert (its column, where the cards, the
+ * wand and the links are; not its contents, which stay in reach above the view), its scroll is
+ * locked, and the document carries `data-doohickey-layer` until the view has gone, which keeps
+ * the contents raised above it (src/components/table-of-contents.tsx). The scrollbar's width,
+ * where there is one, pads the page as it goes, so nothing shifts.
+ */
+function holdPage(held: boolean) {
+  const root = document.documentElement
+  const column = document.querySelector('[data-sunlit-anchor]')
+  if (held) {
+    column?.setAttribute('inert', '')
+    const scrollbar = window.innerWidth - root.clientWidth
+    root.style.overflow = 'hidden'
+    if (scrollbar > 0) root.style.paddingRight = `${scrollbar}px`
+    root.setAttribute('data-doohickey-layer', '')
+  } else {
+    column?.removeAttribute('inert')
+    root.style.removeProperty('overflow')
+    root.style.removeProperty('padding-right')
+  }
+}
+
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value))
 const mix = (from: number, to: number, amount: number) => from + (to - from) * amount
 const mixRect = (from: Rect, to: Rect, amount: number): Rect => ({
@@ -258,13 +281,14 @@ export class DoohickeyFlight {
     }
     this.phase = 'open'
     this.onScreen = id
-    // The homepage's contents give way to the doohickey's (src/lib/toc-swap.ts).
-    document.documentElement.setAttribute('data-doohickey-open', '')
+    holdPage(true)
     this.card = card
     lift(card)
     if (card) recedePage(card, true, tuning.recede)
     if (atOnce || reduceMotion) {
       this.stop()
+      // A reduced-motion close fading out, turned round.
+      this.root?.style.removeProperty('opacity')
       this.progress.jump(1)
       return
     }
@@ -293,7 +317,8 @@ export class DoohickeyFlight {
   close({ reduceMotion }: { reduceMotion: boolean }) {
     if (this.phase !== 'open') return
     this.phase = 'closing'
-    document.documentElement.removeAttribute('data-doohickey-open')
+    // The page is back in reach as the card flies home to it.
+    holdPage(false)
     const id = this.onScreen
     const card = this.card?.isConnected ? this.card : id ? cardOf(id) : null
     this.card = card
@@ -311,9 +336,18 @@ export class DoohickeyFlight {
     const velocity = this.releaseVelocity
     this.releaseVelocity = undefined
     if (reduceMotion) {
-      // Base UI fades the popup out (data-ending-style) as it closes.
+      // Nothing moves: the view fades out where it is.
       this.stop()
-      this.finishClose(false)
+      const root = this.root
+      if (!root) {
+        this.finishClose()
+        return
+      }
+      const fade = animate(root, { opacity: 0 }, { duration: 0.2, ease: 'easeOut' })
+      this.motion = fade
+      void fade.then(() => {
+        if (this.phase === 'closing') this.finishClose()
+      })
       return
     }
     this.run(0, velocity)
@@ -343,16 +377,21 @@ export class DoohickeyFlight {
     this.stop()
     this.phase = 'closed'
     this.everOpened = false
-    document.documentElement.removeAttribute('data-doohickey-open')
+    holdPage(false)
+    document.documentElement.removeAttribute('data-doohickey-layer')
     this.onScreen = null
     lift(null)
   }
 
-  private finishClose(notify = true) {
+  private finishClose() {
     this.phase = 'closed'
     this.onScreen = null
     lift(null)
-    if (notify) this.events.closed()
+    document.documentElement.removeAttribute('data-doohickey-layer')
+    // Focus goes back to the card, as keyboard focus only if a key opened it.
+    if (this.card?.isConnected)
+      this.card.focus({ preventScroll: true, focusVisible: this.keyboard })
+    this.events.closed()
   }
 }
 

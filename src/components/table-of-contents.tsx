@@ -1,7 +1,16 @@
+import { IconArrowLeft } from '@tabler/icons-react'
+import { Link } from '@tanstack/react-router'
+import { play } from 'cuelume'
 import { useEffect, useState } from 'react'
-import type { ComponentType, SVGProps } from 'react'
+import type { ComponentType, CSSProperties, SVGProps } from 'react'
 
-import { homeTocRow, rowStyle } from '#/lib/toc-swap'
+import { closeDoohickey } from '#/lib/doohickey-close'
+import { doohickeys } from '#/lib/doohickeys'
+import { cssSpring } from '#/lib/flight-springs'
+import { rowStyle, tocRow } from '#/lib/toc-swap'
+import { swiftui } from '#/lib/transition'
+import { tw } from '#/lib/tw'
+import { cn } from '#/lib/utils'
 
 /**
  * A section of the page: `id` is its element's id, `label` its name in the contents. A `mark`
@@ -76,47 +85,218 @@ function useActiveSection(sections: readonly PageSection[]) {
   return active
 }
 
+// As the contents wear their links: muted, darkening on hover, the current one semibold (marked by
+// `aria-current`: `true` for the section being read, `page` for the open doohickey, which the
+// router's Link marks).
+const link = tw(
+  'group inline-flex min-h-8 items-center text-neutral-400 transition-[color,font-weight] duration-300 hover:text-neutral-950 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 aria-[current=page]:font-semibold aria-[current=page]:text-neutral-950 aria-[current=true]:font-semibold aria-[current=true]:text-neutral-950 motion-reduce:transition-none dark:text-neutral-600 dark:hover:text-neutral-50 dark:aria-[current=page]:text-neutral-50 dark:aria-[current=true]:text-neutral-50',
+)
+
+// A row is a link's 32 px (min-h-8): the rows below the first take that much each, so the list's
+// height follows their count, and the contents, centred, move to stay centred as it changes.
+const rowHeight = 32
+
+// The motion of the contents' own changes: the list's height and the back arrow on SwiftUI's
+// `.smooth`; the hover's roll from the logo to "Home" on its `.bouncy`, as Scritto's bouncy preset
+// rolls the Gallery's readout. Sampled into CSS `linear()` easings (cssSpring).
+const settle = cssSpring(swiftui.smooth)
+const roll = cssSpring(swiftui.bouncy)
+const motionStyle: CSSProperties & Record<`--${string}`, string> = {
+  '--settle-duration': `${settle.duration}s`,
+  '--settle-ease': settle.easing,
+  '--roll-duration': `${roll.duration}s`,
+  '--roll-ease': roll.easing,
+}
+const settles = tw(
+  '[transition-duration:var(--settle-duration)] [transition-timing-function:var(--settle-ease)] motion-reduce:transition-none',
+)
+const rolls = tw(
+  'transition-[translate,opacity,filter] [transition-duration:var(--roll-duration)] [transition-timing-function:var(--roll-ease)] motion-reduce:transition-none',
+)
+
+const homeLetters = ['H', 'o', 'm', 'e']
+
+// The logo and its label roll away on the row's hover or keyboard focus, in back mode.
+const rollsAway = tw(
+  'group-hover:-translate-y-2 group-hover:opacity-0 group-hover:blur-[2px] group-has-focus-visible:-translate-y-2 group-has-focus-visible:opacity-0 group-has-focus-visible:blur-[2px]',
+)
+const rollsIn = tw(
+  'translate-y-2 opacity-0 blur-[2px] group-hover:translate-y-0 group-hover:opacity-100 group-hover:blur-none group-has-focus-visible:translate-y-0 group-has-focus-visible:opacity-100 group-has-focus-visible:blur-none',
+)
+// The row's control lies over the whole row, so the arrow and the mark are all one target.
+const control = tw(
+  'absolute inset-0 cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4',
+)
+
+/**
+ * The contents' first row, which stays as the rest swap: the page's own (About, shown as the
+ * logo), or, while a doohickey is open, the way back home, the logo led by an arrow that grows in
+ * beside it. Hovered or focused there, the logo rolls up and away and "Home" rolls up in after it
+ * a letter at a time, as Scritto rolls text (Scritto rolls only text and numbers, so this is ours).
+ * The row stays put while its control swaps under it, a link to the section or a button home, so
+ * the arrow can grow in.
+ */
+function FirstRow({
+  section,
+  active,
+  back,
+}: {
+  section: PageSection
+  active: boolean
+  back: boolean
+}) {
+  const Mark = section.mark
+  return (
+    <div
+      data-current={(!back && active) || undefined}
+      className={cn(
+        link,
+        'relative data-current:font-semibold data-current:text-neutral-950 dark:data-current:text-neutral-50',
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          'inline-flex shrink-0 items-center overflow-hidden transition-[width,opacity,scale]',
+          settles,
+          back ? 'w-5 scale-100 opacity-100' : 'w-0 scale-50 opacity-0',
+        )}
+      >
+        <IconArrowLeft size={14} strokeWidth={2} className="shrink-0" />
+      </span>
+      <span aria-hidden="true" className="grid items-center justify-items-start">
+        {Mark ? (
+          <Mark
+            className={cn(
+              'col-start-1 row-start-1 h-3.5 w-auto [stroke-width:9.34] group-data-current:[stroke-width:12]',
+              rolls,
+              'transition-[translate,opacity,filter,stroke-width]',
+              back && rollsAway,
+            )}
+          />
+        ) : (
+          <span className={cn('col-start-1 row-start-1', rolls, back && rollsAway)}>
+            {section.label}
+          </span>
+        )}
+        {back && (
+          <span className="col-start-1 row-start-1 flex">
+            {homeLetters.map((letter, index) => (
+              <span
+                key={letter}
+                style={{ transitionDelay: `${index * 30}ms` }}
+                className={cn('inline-block', rolls, rollsIn)}
+              >
+                {letter}
+              </span>
+            ))}
+          </span>
+        )}
+      </span>
+      {back ? (
+        <button
+          type="button"
+          aria-label="Home"
+          data-cuelume-close
+          onClick={closeDoohickey}
+          className={control}
+        />
+      ) : (
+        <a
+          href={`#${section.id}`}
+          aria-label={section.label}
+          aria-current={active ? 'true' : undefined}
+          className={control}
+        />
+      )}
+    </div>
+  )
+}
+
 /**
  * Contents of the page, fixed to its left edge on wide viewports. The links are plain anchors,
  * so they work before hydration; `aria-current` marks the section being read.
+ *
+ * While a doohickey is open (`openId`, from the address) they are its contents: the first row
+ * stays, turning into the way home, and the rest swap for the doohickeys row by row through a
+ * staggered blur (src/lib/toc-swap.ts), the list's height following their count, so the
+ * contents, centred, settle to their new middle. Picking a doohickey replaces the address, as a
+ * step does. They rise above the open view (z-45 over its z-40) while it is there, from the
+ * address on the server or the `data-doohickey-layer` the flight sets until the view has gone,
+ * and are unlit by the Sunlit light meanwhile; the wall is covered then.
  */
-export function TableOfContents({ sections }: { sections: readonly PageSection[] }) {
+export function TableOfContents({
+  sections,
+  openId = null,
+  enter = true,
+}: {
+  sections: readonly PageSection[]
+  openId?: string | null
+  /** False for a visit straight to a doohickey: its contents show at once, with its open card. */
+  enter?: boolean
+}) {
   const active = useActiveSection(sections)
   // One section is the whole page, with nowhere to go.
   if (sections.length < 2) return null
 
+  const [first, ...rest] = sections
+  const open = openId !== null
+  const openIndex = doohickeys.findIndex((item) => item.id === openId)
+  const rows = open ? doohickeys.length : rest.length
+
   return (
     <nav
-      aria-label="On this page"
+      aria-label={open ? 'Doohickeys' : 'On this page'}
       // The postmark footer's pile measures the contents' foot to stop under it.
       data-table-of-contents
-      className="fixed top-1/2 left-8 z-10 hidden -translate-y-1/2 lg:block"
+      data-raised={open || undefined}
+      style={motionStyle}
+      className="fixed top-1/2 left-8 z-10 hidden -translate-y-1/2 data-raised:z-45 lg:block [[data-doohickey-layer]_&]:z-45"
     >
       {/* Last, once the page's own words are in (src/routes/_home.tsx counts its slots). */}
-      <ol className="animate-enter text-sm [--enter-index:10]">
-        {sections.map(({ id, label, mark: Mark }, index) => (
-          // Out, row by row, while a doohickey is open: its own contents take this place.
-          <li key={id} className={homeTocRow} style={rowStyle(index)}>
-            <a
-              href={`#${id}`}
-              aria-current={active === id ? 'true' : undefined}
-              className="group inline-flex min-h-8 items-center text-neutral-400 transition-[color,font-weight] duration-300 hover:text-neutral-950 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 aria-[current=true]:font-semibold aria-[current=true]:text-neutral-950 motion-reduce:transition-none dark:text-neutral-600 dark:hover:text-neutral-50 dark:aria-[current=true]:text-neutral-50"
-            >
-              {Mark ? (
-                <>
-                  <Mark
-                    aria-hidden="true"
-                    className="h-3.5 w-auto [stroke-width:9.34] transition-[stroke-width] duration-300 group-aria-[current=true]:[stroke-width:12] motion-reduce:transition-none"
-                  />
-                  <span className="sr-only">{label}</span>
-                </>
-              ) : (
-                label
-              )}
-            </a>
-          </li>
-        ))}
-      </ol>
+      <div className={cn('text-sm', enter && 'animate-enter [--enter-index:10]')}>
+        <FirstRow section={first} active={active === first.id} back={open} />
+        <div
+          className={cn('relative transition-[height]', settles)}
+          style={{ height: rows * rowHeight }}
+        >
+          <ol inert={open} className="absolute top-0 left-0 w-max">
+            {rest.map(({ id, label }, index) => (
+              <li key={id} className={open ? tocRow.hidden : tocRow.shown} style={rowStyle(index)}>
+                <a
+                  href={`#${id}`}
+                  aria-current={active === id ? 'true' : undefined}
+                  className={link}
+                >
+                  {label}
+                </a>
+              </li>
+            ))}
+          </ol>
+          <ol inert={!open} className="absolute top-0 left-0 w-max">
+            {doohickeys.map(({ id, name }, index) => (
+              <li key={id} className={open ? tocRow.shown : tocRow.hidden} style={rowStyle(index)}>
+                <Link
+                  to="/doohickeys/$id"
+                  params={{ id }}
+                  replace
+                  resetScroll={false}
+                  onClick={() => {
+                    if (index === openIndex) return
+                    play('select', {
+                      emphasis: 'subtle',
+                      direction: index > openIndex ? 'forward' : 'back',
+                    })
+                  }}
+                  className={link}
+                >
+                  {name}
+                </Link>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </div>
     </nav>
   )
 }

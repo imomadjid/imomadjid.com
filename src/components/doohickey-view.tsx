@@ -1,14 +1,13 @@
-import { Dialog } from '@base-ui/react/dialog'
 import { IconArrowLeft } from '@tabler/icons-react'
 import { useNavigate, useRouter } from '@tanstack/react-router'
 import { play } from 'cuelume'
 import { animate, useMotionValue, useReducedMotion } from 'motion/react'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+import type { PointerEvent as ReactPointerEvent } from 'react'
 
-import { BackLabel, backClass, DoohickeyContents } from '#/components/doohickey-contents'
 import { SampleButton } from '#/components/doohickey-sample'
 import { IconButton } from '#/components/ui/icon-button'
+import { setDoohickeyCloser } from '#/lib/doohickey-close'
 import { DoohickeyFlight } from '#/lib/doohickey-flight'
 import { doohickeyTuning as tuning } from '#/lib/doohickey-settings'
 import { doohickeyById, doohickeys } from '#/lib/doohickeys'
@@ -17,38 +16,57 @@ import { cn } from '#/lib/utils'
 
 type Step = 1 | -1
 
+const indexOf = (id: string) => doohickeys.findIndex((item) => item.id === id)
+
+type Shown = {
+  /** The doohickey on screen, which stays while its close plays out after the URL is back at /. */
+  id: string | null
+  closing: boolean
+  /** True once the open has landed, until the close starts. */
+  landed: boolean
+  /** Which way the last step went: the next content slides in from the side it lies on. */
+  direction: Step
+  /** The address last seen, and whether it has named a doohickey yet. */
+  seen: string | null
+  opened: boolean
+}
+
+const nothingShown: Shown = {
+  id: null,
+  closing: false,
+  landed: false,
+  direction: 1,
+  seen: null,
+  opened: false,
+}
+
 /**
- * What the view shows, following the URL as it changes: an id opens (or turns a close round),
- * another id steps, none closes. The doohickey stays shown while its close plays out after the URL
- * is back at /; `landed` is true once the open has landed, until the close starts.
+ * What the view shows once the address reads `openId`: an id opens (or turns a close round),
+ * another id steps, none closes. A direct visit's, or any with reduced motion, has landed already.
  */
+function follow(
+  shown: Shown,
+  openId: string | null,
+  openedOnLoad: string | null,
+  reduceMotion: boolean,
+): Shown {
+  const next = { ...shown, seen: openId, opened: shown.opened || openId !== null }
+  if (!openId) return shown.id === null ? next : { ...next, closing: true, landed: false }
+  const direct = !shown.opened && openId === openedOnLoad
+  if (shown.id === null || shown.closing)
+    return { ...next, id: openId, closing: false, landed: direct || reduceMotion }
+  if (openId === shown.id) return next
+  const direction: Step = indexOf(openId) > indexOf(shown.id) ? 1 : -1
+  return { ...next, id: openId, direction }
+}
+
+/** The view's state, following the address as it changes (follow). */
 function useShown(openId: string | null, openedOnLoad: string | null, reduceMotion: boolean) {
-  const [shownId, setShownId] = useState<string | null>(null)
-  const [closing, setClosing] = useState(false)
-  const [landed, setLanded] = useState(false)
-  const [seen, setSeen] = useState<{ openId: string | null; opened: boolean }>({
-    openId: null,
-    opened: false,
-  })
-  if (openId !== seen.openId) {
-    const direct = !seen.opened && openId !== null && openId === openedOnLoad
-    setSeen({ openId, opened: seen.opened || openId !== null })
-    if (openId) {
-      if (shownId === null || closing) setLanded(direct || reduceMotion)
-      setShownId(openId)
-      setClosing(false)
-    } else if (shownId !== null) {
-      setLanded(false)
-      // With reduced motion Base UI fades the popup out (data-ending-style) as it closes.
-      if (reduceMotion) setShownId(null)
-      else setClosing(true)
-    }
-  }
-  const closed = () => {
-    setClosing(false)
-    setShownId(null)
-  }
-  return { shownId, closing, landed, setLanded, closed }
+  const [shown, setShown] = useState(nothingShown)
+  if (openId !== shown.seen) setShown(follow(shown, openId, openedOnLoad, reduceMotion))
+  const setLanded = () => setShown((last) => ({ ...last, landed: true }))
+  const closed = () => setShown((last) => ({ ...last, id: null, closing: false }))
+  return { ...shown, shownId: shown.id, setLanded, closed }
 }
 
 /**
@@ -147,9 +165,11 @@ function DoohickeyContent({
  */
 function DoohickeyControls({
   shown,
+  onBack,
   swipe,
 }: {
   shown: boolean
+  onBack: () => void
   swipe: ReturnType<typeof useSwipeHome>
 }) {
   return (
@@ -169,11 +189,9 @@ function DoohickeyControls({
       </div>
 
       <div className="absolute inset-x-0 bottom-[max(2rem,env(safe-area-inset-bottom))] flex justify-center lg:hidden">
-        <Dialog.Close
-          render={<IconButton aria-label="Back" size="4xl" glass="static" data-cuelume-close />}
-        >
+        <IconButton aria-label="Back" size="4xl" glass="static" data-cuelume-close onClick={onBack}>
           <IconArrowLeft aria-hidden="true" />
-        </Dialog.Close>
+        </IconButton>
       </div>
     </div>
   )
@@ -201,22 +219,20 @@ export default function DoohickeyView({
   const router = useRouter()
   const navigate = useNavigate()
   const reduceMotion = useReducedMotion() ?? false
-  const { shownId, closing, landed, setLanded, closed } = useShown(
+  const { shownId, closing, landed, setLanded, closed, direction } = useShown(
     openId,
     openedOnLoad,
     reduceMotion,
   )
-  // Which way the last step went, for the incoming content's slide.
-  const [direction, setDirection] = useState<Step>(1)
   const progress = useMotionValue(0)
-  const [flight] = useState(
-    () => new DoohickeyFlight(progress, { landed: () => setLanded(true), closed }),
-  )
-  const popupRef = useRef<HTMLDivElement>(null)
+  const [flight] = useState(() => new DoohickeyFlight(progress, { landed: setLanded, closed }))
+  const rootRef = useRef<HTMLElement>(null)
   const setRoot = useCallback(
-    (root: HTMLDivElement | null) => {
-      popupRef.current = root
+    (root: HTMLElement | null) => {
+      rootRef.current = root
       flight.setRoot(root)
+      // The view takes focus as it opens, so keys reach it and a screen reader lands in it.
+      root?.focus({ preventScroll: true })
     },
     [flight],
   )
@@ -238,106 +254,90 @@ export default function DoohickeyView({
     else flight.open(openId, { direct: openId === openedOnLoad, reduceMotion })
   }, [flight, openId, openedOnLoad, reduceMotion])
 
-  const requestClose = () => {
+  const requestClose = useCallback(() => {
     if (flight.phase !== 'open') return
     if (flight.pushed && router.history.canGoBack()) router.history.back()
     else void navigate({ to: '/', replace: true, resetScroll: false })
-  }
+  }, [flight, navigate, router])
 
-  const index = doohickeys.findIndex((item) => item.id === shownId)
-  const canStep = (step: Step) =>
-    index >= 0 && index + step >= 0 && index + step < doohickeys.length
+  // The homepage's contents close it from their back row.
+  useEffect(() => setDoohickeyCloser(requestClose), [requestClose])
+
+  const index = shownId ? indexOf(shownId) : -1
 
   const stepTo = (step: Step) => {
-    if (!canStep(step) || flight.phase !== 'open') return
+    const next = doohickeys[index + step]
+    if (index < 0 || !next || flight.phase !== 'open') return
     play('select', { emphasis: 'subtle', direction: step > 0 ? 'forward' : 'back' })
-    setDirection(step)
     void navigate({
       to: '/doohickeys/$id',
-      params: { id: doohickeys[index + step].id },
+      params: { id: next.id },
       replace: true,
       resetScroll: false,
     })
   }
 
-  // A doohickey picked from the contents: its link replaces the address; this sounds the step and
-  // slides its content in from the side it lies on.
-  const onSelect = (id: string) => {
-    const to = doohickeys.findIndex((item) => item.id === id)
-    if (to === index || to < 0) return
-    const step: Step = to > index ? 1 : -1
-    play('select', { emphasis: 'subtle', direction: step > 0 ? 'forward' : 'back' })
-    setDirection(step)
-  }
-
-  const onKeyDown = (event: ReactKeyboardEvent) => {
+  // Escape closes it and the arrow keys step, wherever focus is while it is open (the view or
+  // the contents beside it).
+  const onKey = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key === 'Escape') {
+      play('close')
+      requestClose()
+      return
+    }
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
     // Not with a modifier (Alt+Left is the browser's Back), nor a held key's repeats.
     if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey || event.repeat) return
     event.preventDefault()
     stepTo(event.key === 'ArrowLeft' ? -1 : 1)
-  }
+  })
+  const open = shownId !== null && !closing
+  useEffect(() => {
+    if (!open) return
+    const listener = (event: KeyboardEvent) => onKey(event)
+    window.addEventListener('keydown', listener)
+    return () => window.removeEventListener('keydown', listener)
+  }, [open])
 
   const swipe = useSwipeHome(flight, landed, requestClose)
 
+  if (shownId === null) return null
+  const doohickey = doohickeyById(shownId)
   return (
-    <Dialog.Root
-      open={shownId !== null}
-      onOpenChange={(open, details) => {
-        if (open) return
-        if (details.reason === 'escape-key') play('close')
-        requestClose()
-      }}
+    // Not a dialog but a page of its own, over the homepage, which goes inert behind it
+    // (src/lib/doohickey-flight.ts): the homepage's contents stay above it and in reach, as they
+    // couldn't beside a modal dialog. In main, at z-40, over the Sunlit light (z-20) and the blind
+    // wand (z-30), and under the contents (z-45). With reduced motion it fades in, and out on
+    // closing (fadeOut).
+    <section
+      ref={setRoot}
+      tabIndex={-1}
+      aria-labelledby="doohickey-title"
+      className="fixed inset-0 z-40 outline-none motion-reduce:transition-opacity motion-reduce:duration-200 motion-reduce:starting:opacity-0"
     >
-      {/* Portalled to the body at z-50, so it covers the Sunlit light and the blind wand. */}
-      <Dialog.Portal>
-        <Dialog.Popup
-          ref={setRoot}
-          initialFocus={popupRef}
-          finalFocus={() => {
-            const card = flight.card
-            if (!card?.isConnected) return true
-            card.focus({ preventScroll: true, focusVisible: flight.keyboard })
-            return false
-          }}
-          onKeyDown={onKeyDown}
-          // The view flies within it; with reduced motion it fades in and out instead.
-          className="fixed inset-0 z-50 outline-none motion-reduce:transition-opacity motion-reduce:duration-200 motion-reduce:data-ending-style:opacity-0 motion-reduce:data-starting-style:opacity-0"
+      {/* The page's colour, covering the page behind as the card grows. */}
+      <div data-flight="backdrop" className="fixed inset-0 bg-surface-1" />
+      {/* The card's glass, growing from the card into the open card. Its box is set as it grows,
+          not scaled, so its rim stays a hairline at any size. */}
+      <div
+        data-flight="frame"
+        aria-hidden="true"
+        className="pointer-events-none fixed glass-surface shadow-glass dark:bg-black/60"
+      />
+      {/* What the open card holds, at its full size, cropped to the glass. */}
+      <div data-flight="content" className="fixed">
+        <DoohickeyContent id={shownId} direction={direction} reduceMotion={reduceMotion} />
+      </div>
+      {/* Its name under it, as the cards are captioned. */}
+      <div data-flight="caption" data-doohickey-fade className="fixed pt-3">
+        <h2
+          id="doohickey-title"
+          className="text-sm font-medium text-neutral-900 transition-colors duration-300 motion-reduce:transition-none dark:text-neutral-100"
         >
-          {/* The page's colour, covering the page behind as the card grows. */}
-          <div data-flight="backdrop" className="fixed inset-0 bg-surface-1" />
-          {/* The card's glass, growing from the card into the open card. Its box is set as it
-              grows, not scaled, so its rim stays a hairline at any size. */}
-          <div
-            data-flight="frame"
-            aria-hidden="true"
-            className="pointer-events-none fixed glass-surface shadow-glass dark:bg-black/60"
-          />
-          {/* What the open card holds, at its full size, cropped to the glass. */}
-          <div data-flight="content" className="fixed">
-            <DoohickeyContent id={shownId} direction={direction} reduceMotion={reduceMotion} />
-          </div>
-          {/* Its name under it, as the cards are captioned. */}
-          <div data-flight="caption" data-doohickey-fade className="fixed pt-3">
-            <Dialog.Title className="text-sm font-medium text-neutral-900 transition-colors duration-300 motion-reduce:transition-none dark:text-neutral-100">
-              {shownId ? doohickeyById(shownId)?.name : null}
-            </Dialog.Title>
-          </div>
-          <DoohickeyControls shown={landed && !closing} swipe={swipe} />
-          {/* The contents swap in for the homepage's as the card opens, and back as it closes.
-              A direct visit's are there from the start, as the server painted them. */}
-          <DoohickeyContents
-            shown={!closing}
-            entering={!landed}
-            onSelect={onSelect}
-            back={
-              <Dialog.Close data-cuelume-close className={backClass}>
-                <BackLabel />
-              </Dialog.Close>
-            }
-          />
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+          {doohickey?.name}
+        </h2>
+      </div>
+      <DoohickeyControls shown={landed && !closing} onBack={requestClose} swipe={swipe} />
+    </section>
   )
 }
