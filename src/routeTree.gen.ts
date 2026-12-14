@@ -9,8 +9,9 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
+import { Route as HomeRouteImport } from './routes/_home'
 import { Route as DevRouteRouteImport } from './routes/dev/route'
+import { Route as HomeIndexRouteImport } from './routes/_home/index'
 import { Route as DevIndexRouteImport } from './routes/dev/index'
 import { Route as DevComponentsRouteImport } from './routes/dev/components'
 import { Route as DevGalleryWarpRouteImport } from './routes/dev/gallery-warp'
@@ -23,16 +24,21 @@ import { Route as DevSleepRouteImport } from './routes/dev/sleep'
 import { Route as DevStampsRouteImport } from './routes/dev/stamps'
 import { Route as DevStoryRouteImport } from './routes/dev/story'
 import { Route as DevSurfacesRouteImport } from './routes/dev/surfaces'
+import { Route as HomeDoohickeysIdRouteImport } from './routes/_home/doohickeys.$id'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const HomeRoute = HomeRouteImport.update({
+  id: '/_home',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DevRouteRoute = DevRouteRouteImport.update({
   id: '/dev',
   path: '/dev',
   getParentRoute: () => rootRouteImport,
+} as any)
+const HomeIndexRoute = HomeIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => HomeRoute,
 } as any)
 const DevIndexRoute = DevIndexRouteImport.update({
   id: '/',
@@ -94,10 +100,15 @@ const DevSurfacesRoute = DevSurfacesRouteImport.update({
   path: '/surfaces',
   getParentRoute: () => DevRouteRoute,
 } as any)
+const HomeDoohickeysIdRoute = HomeDoohickeysIdRouteImport.update({
+  id: '/doohickeys/$id',
+  path: '/doohickeys/$id',
+  getParentRoute: () => HomeRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
   '/dev': typeof DevRouteRouteWithChildren
+  '/': typeof HomeIndexRoute
   '/dev/components': typeof DevComponentsRoute
   '/dev/gallery-warp': typeof DevGalleryWarpRoute
   '/dev/glass': typeof DevGlassRoute
@@ -110,9 +121,9 @@ export interface FileRoutesByFullPath {
   '/dev/story': typeof DevStoryRoute
   '/dev/surfaces': typeof DevSurfacesRoute
   '/dev/': typeof DevIndexRoute
+  '/doohickeys/$id': typeof HomeDoohickeysIdRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
   '/dev/components': typeof DevComponentsRoute
   '/dev/gallery-warp': typeof DevGalleryWarpRoute
   '/dev/glass': typeof DevGlassRoute
@@ -124,12 +135,14 @@ export interface FileRoutesByTo {
   '/dev/stamps': typeof DevStampsRoute
   '/dev/story': typeof DevStoryRoute
   '/dev/surfaces': typeof DevSurfacesRoute
+  '/': typeof HomeIndexRoute
   '/dev': typeof DevIndexRoute
+  '/doohickeys/$id': typeof HomeDoohickeysIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
   '/dev': typeof DevRouteRouteWithChildren
+  '/_home': typeof HomeRouteWithChildren
   '/dev/components': typeof DevComponentsRoute
   '/dev/gallery-warp': typeof DevGalleryWarpRoute
   '/dev/glass': typeof DevGlassRoute
@@ -141,13 +154,15 @@ export interface FileRoutesById {
   '/dev/stamps': typeof DevStampsRoute
   '/dev/story': typeof DevStoryRoute
   '/dev/surfaces': typeof DevSurfacesRoute
+  '/_home/': typeof HomeIndexRoute
   '/dev/': typeof DevIndexRoute
+  '/_home/doohickeys/$id': typeof HomeDoohickeysIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    | '/'
     | '/dev'
+    | '/'
     | '/dev/components'
     | '/dev/gallery-warp'
     | '/dev/glass'
@@ -160,9 +175,9 @@ export interface FileRouteTypes {
     | '/dev/story'
     | '/dev/surfaces'
     | '/dev/'
+    | '/doohickeys/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/'
     | '/dev/components'
     | '/dev/gallery-warp'
     | '/dev/glass'
@@ -174,11 +189,13 @@ export interface FileRouteTypes {
     | '/dev/stamps'
     | '/dev/story'
     | '/dev/surfaces'
+    | '/'
     | '/dev'
+    | '/doohickeys/$id'
   id:
     | '__root__'
-    | '/'
     | '/dev'
+    | '/_home'
     | '/dev/components'
     | '/dev/gallery-warp'
     | '/dev/glass'
@@ -190,21 +207,23 @@ export interface FileRouteTypes {
     | '/dev/stamps'
     | '/dev/story'
     | '/dev/surfaces'
+    | '/_home/'
     | '/dev/'
+    | '/_home/doohickeys/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
   DevRouteRoute: typeof DevRouteRouteWithChildren
+  HomeRoute: typeof HomeRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
+    '/_home': {
+      id: '/_home'
+      path: ''
       fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+      preLoaderRoute: typeof HomeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dev': {
@@ -213,6 +232,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/dev'
       preLoaderRoute: typeof DevRouteRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_home/': {
+      id: '/_home/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof HomeIndexRouteImport
+      parentRoute: typeof HomeRoute
     }
     '/dev/': {
       id: '/dev/'
@@ -298,6 +324,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DevSurfacesRouteImport
       parentRoute: typeof DevRouteRoute
     }
+    '/_home/doohickeys/$id': {
+      id: '/_home/doohickeys/$id'
+      path: '/doohickeys/$id'
+      fullPath: '/doohickeys/$id'
+      preLoaderRoute: typeof HomeDoohickeysIdRouteImport
+      parentRoute: typeof HomeRoute
+    }
   }
 }
 
@@ -335,9 +368,21 @@ const DevRouteRouteWithChildren = DevRouteRoute._addFileChildren(
   DevRouteRouteChildren,
 )
 
+interface HomeRouteChildren {
+  HomeIndexRoute: typeof HomeIndexRoute
+  HomeDoohickeysIdRoute: typeof HomeDoohickeysIdRoute
+}
+
+const HomeRouteChildren: HomeRouteChildren = {
+  HomeIndexRoute: HomeIndexRoute,
+  HomeDoohickeysIdRoute: HomeDoohickeysIdRoute,
+}
+
+const HomeRouteWithChildren = HomeRoute._addFileChildren(HomeRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
   DevRouteRoute: DevRouteRouteWithChildren,
+  HomeRoute: HomeRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
