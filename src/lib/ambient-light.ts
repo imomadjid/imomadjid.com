@@ -283,6 +283,7 @@ export async function startAmbient(
         scatter: unit(glass.scatter),
         glint: glass.glint,
         shadowSpread: glass.shadowSpread,
+        shadowEdge: unit(glass.shadowEdge),
         paneCount: shown.length,
         // Without a fade, both ends lie far to the left of the wall, so every pane shows whole.
         paneFade: fade ? [wallX(fade[0]), wallX(fade[1])] : [-1000, -999],

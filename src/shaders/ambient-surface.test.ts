@@ -38,6 +38,7 @@ const noGlass = {
   scatter: 0.003,
   glint: 1,
   shadowSpread: 0.6,
+  shadowEdge: 0.016,
   paneCount: 0,
   paneFade: [-1000, -999],
   paneRect0: noPane,

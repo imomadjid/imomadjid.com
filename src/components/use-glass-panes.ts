@@ -56,6 +56,9 @@ export function useGlassPanes(scrollerRef: RefObject<HTMLElement | null>, option
         const step = anchor && last ? [anchor.x - last.x, anchor.y - last.y] : [0, 0]
         const moving = step[0] !== 0 || step[1] !== 0
         const [leadX, leadY] = scrolled && stepped && moving ? step : [0, 0]
+        // A led frame is followed by one more, so the light never rests a step past the panes,
+        // even where the renderer stops drawing between changes (reduced motion).
+        if (leadX !== 0 || leadY !== 0) requestAnimationFrame(show)
         stepped = moving
         scrolled = false
         last = anchor ?? null

@@ -29,14 +29,15 @@ struct SurfaceParams {
   // The glass: the share of light it lets through, the share of its look that is its own front
   // (the rest is the wall seen through it), how far its frost spreads what's behind (wall units),
   // how much light scattered inside it softens its front, its edge's glint (1 is glass's own
-  // reflectance), and how far the light it lets through spreads per unit of depth. See `glass` in
-  // ambient-settings.ts.
+  // reflectance), how far the light it lets through spreads per unit of depth, and the least
+  // half-width of its shadow's edge (wall units). See `glass` in ambient-settings.ts.
   transmission: f32,
   surfaceShare: f32,
   frost: f32,
   scatter: f32,
   glint: f32,
   shadowSpread: f32,
+  shadowEdge: f32,
   paneCount: f32,
   // The panes fade out to the left between these wall x's, as the row's mask fades the cards.
   paneFade: vec2f,
@@ -104,10 +105,11 @@ struct Paned {
 
 // What glass panes do to the light here, checked against a ray-traced reference (a copy of the light
 // pass with its receiver raised to the panes' fronts and the panes as occluders).
-// On the wall: a pane blocks the sun's direct light with a crisp edge (its penumbra is only the
-// sun's size times its depth), and lets `transmission` of it through, spread by its frost around
-// where each ray lands, so its shadow is a soft glow inside a sharp outline that spills a little
-// past it. On a pane: its front lit as the wall would be where the front's ray to the sun lands
+// On the wall: a pane blocks the sun's direct light and lets `transmission` of it through, spread
+// by its frost around where each ray lands, so its shadow is a soft glow that spills a little past
+// its outline. The outline itself would be crisp (its penumbra is only the sun's size times the
+// pane's depth, a px or two), harder than any other shadow in the scene, whose sun is drawn larger
+// to soften them; so it is softened to at least `shadowEdge` either side, as theirs are. On a pane: its front lit as the wall would be where the front's ray to the sun lands
 // (the light pass's occluders are far above it), over the wall behind seen through the frost,
 // which is in the pane's own shadow except along the edges facing the sun. Its rounded edge (a
 // quarter circle `bevel` wide) turns toward and away from the sun: the side facing it catches more
@@ -146,10 +148,10 @@ fn glassPanes(uv: vec2f, visibility: f32) -> Paned {
       if (f32(i) >= params.paneCount) { break; }
       let depth = profiles[i].y;
       spread = max(params.shadowSpread * depth, params.pixel);
+      let penumbra = max(sunAngle * depth, params.shadowEdge) + params.pixel;
       // The ray from here toward the sun crosses the pane's plane at p + slope * depth.
       let edge = roundedBox(p + slope * depth - rects[i].xy, rects[i].zw, profiles[i].x);
-      if (edge > spread) { continue; }
-      let penumbra = sunAngle * depth + params.pixel;
+      if (edge > max(spread, penumbra)) { continue; }
       direct *= 1.0 - (1.0 - smoothstep(-penumbra, penumbra, edge)) * shown;
       held += (1.0 - smoothstep(-spread, spread, edge)) * shown;
     }
