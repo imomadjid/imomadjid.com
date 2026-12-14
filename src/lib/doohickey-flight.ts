@@ -46,7 +46,7 @@ function middleRect(): Rect {
  * spring. The corners shrink from the card's to none with it, our simplification of Apple's own
  * corner spring: the screen has no corners to land on.
  */
-export function pose(card: Rect, progress: number) {
+function pose(card: Rect, progress: number) {
   const width = window.innerWidth
   const height = window.innerHeight
   const p = clamp01(progress)

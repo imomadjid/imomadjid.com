@@ -6,6 +6,7 @@ import { transitionTiming } from '#/lib/ambient-transition'
 import type { GalleryPhoto } from '#/lib/gallery'
 import { decodedImage } from '#/lib/gallery-images'
 import type { PhotoZoom, PhotoZoomTuning } from '#/lib/gallery-photo-zoom'
+import { FLIGHT_PHOTO_SIZE, prepareMips, wholePhotoPlan } from '#/lib/photo-mips'
 import { TILE_RADIUS } from '#/lib/see-more-grid'
 import { tw } from '#/lib/tw'
 import { cn } from '#/lib/utils'
@@ -75,8 +76,10 @@ function useZoomingPhoto({
     if (zoomedIn) {
       setActive(true)
       setUnsupported(!('gpu' in navigator))
-      // Warm up the full-screen photo while the pointer is on its way to pressing.
-      decodedImage(photo.large).catch(() => {})
+      // Warm up the full-screen photo, and its flight's texture, while the pointer is on its way
+      // to pressing. A quick click flies the tile's own copy, the sharp one not decoded yet.
+      prepareFlight(photo.small)
+      prepareFlight(photo.large)
     } else if (lazy) {
       // Once zoomed back out, the photo at rest is the image beneath, so the canvas can go.
       const { duration } = transitionTiming(tuning.motion)
@@ -93,6 +96,12 @@ function useZoomingPhoto({
   const handlers = {
     onPointerEnter: (event: ReactPointerEvent) => {
       if (event.pointerType !== 'touch') zoomIn(true)
+    },
+    // A touch has no hover: its press flies whichever copy is decoded by the click.
+    onPointerDown: (event: ReactPointerEvent) => {
+      if (event.pointerType !== 'touch') return
+      prepareFlight(photo.small)
+      prepareFlight(photo.large)
     },
     onPointerLeave: () => zoomIn(false),
     onFocus: (event: ReactFocusEvent<HTMLElement>) => {
@@ -219,4 +228,11 @@ export function OverlayPhoto({
       {zoom.canvas}
     </button>
   )
+}
+
+/** Decodes the photo at `url` and draws the mips its flight will upload. */
+function prepareFlight(url: string) {
+  decodedImage(url)
+    .then((image) => prepareMips(image, wholePhotoPlan(image, FLIGHT_PHOTO_SIZE)))
+    .catch(() => {})
 }
