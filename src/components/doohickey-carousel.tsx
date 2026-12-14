@@ -348,11 +348,12 @@ export function DoohickeyCarousel({
                       </span>
                     )}
                   </div>
-                  {/* Its name flies to the open doohickey's title (a shared element), so it
-                      hides with the glass while the view is out of the card. */}
+                  {/* In from the card's edge by its corner radius, where the curve ends. Its name
+                      flies to the open doohickey's title (a shared element), so it hides with the
+                      glass while the view is out of the card. */}
                   <p
                     data-doohickey-shared="title"
-                    className="mt-3 w-fit text-sm font-medium text-neutral-900 transition-colors duration-300 group-data-lifted:invisible motion-reduce:transition-none dark:text-neutral-100"
+                    className="mt-3 ml-4 w-fit text-sm font-medium text-neutral-900 transition-colors duration-300 group-data-lifted:invisible motion-reduce:transition-none dark:text-neutral-100"
                   >
                     {item.name}
                   </p>
