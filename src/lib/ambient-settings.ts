@@ -27,8 +27,8 @@ export const defaultAmbientSettings = {
     depth: 0.09,
   },
   // Glass panes standing off the wall (the Doohickeys cards, src/components/use-glass-panes.ts):
-  // the light falls on their fronts shifted toward the sun by their depth, they cast a shadow with
-  // a crisp edge and a soft glow inside, and their rounded edges turn toward and away from the
+  // the light falls on their fronts shifted toward the sun by their depth, they cast a soft-edged
+  // shadow with a glow inside, and their rounded edges turn toward and away from the
   // sun and glint. Lengths are CSS px. Checked against a ray-traced reference of the same scene
   // (DESIGN.md's Glass in the light); the dev tools' "Glass light" panel tunes them live.
   glass: {
@@ -53,6 +53,9 @@ export const defaultAmbientSettings = {
     glint: 1,
     // How far the light a pane lets through spreads, per px of depth.
     shadowSpread: 0.6,
+    // The least half-width of a pane's shadow's edge. At its depth the sun would draw it crisp
+    // (a px or two), harder than the leaves' and slats', which the scene softens on purpose.
+    shadowEdge: 16,
   },
   foliage: {
     movement: 0.7,

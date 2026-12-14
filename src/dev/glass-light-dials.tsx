@@ -20,6 +20,7 @@ const glassControls = {
   bevel: [glass.bevel, 0, 12, 0.5],
   glint: [glass.glint, 0, 4, 0.05],
   shadowSpread: [glass.shadowSpread, 0, 2, 0.05],
+  shadowEdge: [glass.shadowEdge, 0, 40, 1],
 } satisfies DialConfig
 
 /**
@@ -30,7 +31,7 @@ const glassControls = {
 export function useGlassLightDials(): AmbientSettings {
   const dials = useDialKit('Glass light', glassControls)
   const { on, depth, transmission, darkTransmission, surfaceShare, darkSurfaceShare } = dials
-  const { frost, scatter, bevel, glint, shadowSpread } = dials
+  const { frost, scatter, bevel, glint, shadowSpread, shadowEdge } = dials
   return useMemo(() => {
     const lit = {
       depth,
@@ -41,6 +42,7 @@ export function useGlassLightDials(): AmbientSettings {
       bevel,
       glint,
       shadowSpread,
+      shadowEdge,
     }
     const clear = { light: 1, dark: 1 }
     const off = {
@@ -64,5 +66,6 @@ export function useGlassLightDials(): AmbientSettings {
     bevel,
     glint,
     shadowSpread,
+    shadowEdge,
   ])
 }

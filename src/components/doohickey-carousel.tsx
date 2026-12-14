@@ -4,11 +4,12 @@ import { play } from 'cuelume'
 import { animate, useMotionValue, useReducedMotion } from 'motion/react'
 import type { AnimationPlaybackControls, ValueAnimationTransition } from 'motion/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { PointerEvent as ReactPointerEvent } from 'react'
 
 import { SampleButton } from '#/components/doohickey-sample'
 import { IconButton } from '#/components/ui/icon-button'
 import { useGlassPanes } from '#/components/use-glass-panes'
+import { useRowDrag } from '#/components/use-row-drag'
+import { useRowWheel } from '#/components/use-row-wheel'
 import type { Doohickey } from '#/lib/doohickeys'
 import { wallColor } from '#/lib/sunlit-scene'
 import { swiftui, toMotion } from '#/lib/transition'
@@ -18,8 +19,6 @@ import { cn } from '#/lib/utils'
 // Arrows and a released drag glide to their card on SwiftUI's `.smooth` (DESIGN.md): a move that
 // lands in place doesn't bounce, and a drag's speed carries into it.
 const glide = toMotion(swiftui.smooth)
-// How far a mouse moves before a press becomes a drag, in px.
-const dragSlop = 4
 // A released drag lands on the card nearest where its speed would carry it, projected as iOS
 // decelerates a scroll view at its normal rate (0.998 a millisecond): a speed in px/s carries
 // about half a second's worth.
@@ -159,17 +158,6 @@ export function DoohickeyCarousel({
   const glideRef = useRef<AnimationPlaybackControls | null>(null)
   const targetRef = useRef<number | null>(null)
   const [edges, setEdges] = useState({ start: true, end: false })
-  // True from a mouse drag's release until the click it ends in.
-  const draggedRef = useRef(false)
-  // A mouse drags the row; touch and pens scroll it natively.
-  const drag = useRef<{
-    id: number
-    startX: number
-    startScroll: number
-    moved: boolean
-    samples: { t: number; x: number }[]
-  } | null>(null)
-
   const updateEdges = useCallback(() => {
     const scroller = scrollerRef.current
     if (!scroller) return
@@ -220,8 +208,26 @@ export function DoohickeyCarousel({
     [position, reduceMotion, stop, updateEdges],
   )
 
-  // A glide or a drag moves the row from the main thread, in step with the light already.
-  const driven = useCallback(() => glideRef.current !== null || drag.current?.moved === true, [])
+  // A wheel gesture over the row moves only what it's for (`useRowWheel`); a sideways one lands
+  // on the nearest card, as snapping would.
+  const wheelingRef = useRowWheel(scrollerRef, {
+    onStart: stop,
+    onSettle: (scroller) => glideTo(nearest(snapPoints(scroller), scroller.scrollLeft)),
+  })
+
+  // A mouse drags the row, and lands on the card nearest where its release speed would carry it.
+  const { handlers: dragHandlers, dragging } = useRowDrag(scrollerRef, {
+    onPress: stop,
+    onRelease: (scroller, velocity) =>
+      glideTo(nearest(snapPoints(scroller), scroller.scrollLeft + velocity * projection), velocity),
+  })
+
+  // A glide, a drag or a sideways wheel moves the row from the main thread, in step with the
+  // light already.
+  const driven = useCallback(
+    () => glideRef.current !== null || dragging.current?.moved === true || wheelingRef.current,
+    [dragging, wheelingRef],
+  )
   useGlassPanes(scrollerRef, { fade: cardsFade, driven })
 
   // The wall's colour for the walls under the blurs, through theme changes and the glow.
@@ -242,33 +248,23 @@ export function DoohickeyCarousel({
     const unsubscribe = position.on('change', (value) => {
       if (glideRef.current) scroller.scrollLeft = value
     })
-    // Any scroll of the visitor's own takes the row back from a glide.
+    // Any scroll of the visitor's own takes the row back from a glide (`useRowWheel` does for a
+    // wheel).
     const takeOver = () => {
       if (glideRef.current) stop()
     }
     const resize = new ResizeObserver(updateEdges)
     resize.observe(scroller)
     scroller.addEventListener('scroll', updateEdges, { passive: true })
-    scroller.addEventListener('wheel', takeOver, { passive: true })
     scroller.addEventListener('touchstart', takeOver, { passive: true })
     scroller.addEventListener('keydown', takeOver)
-    // A drag ends in a click on whatever it let go over; it shouldn't open it.
-    const swallowDragClick = (event: MouseEvent) => {
-      if (!draggedRef.current) return
-      draggedRef.current = false
-      event.preventDefault()
-      event.stopPropagation()
-    }
-    scroller.addEventListener('click', swallowDragClick, true)
     updateEdges()
     return () => {
       unsubscribe()
       resize.disconnect()
       scroller.removeEventListener('scroll', updateEdges)
-      scroller.removeEventListener('wheel', takeOver)
       scroller.removeEventListener('touchstart', takeOver)
       scroller.removeEventListener('keydown', takeOver)
-      scroller.removeEventListener('click', swallowDragClick, true)
       glideRef.current?.stop()
     }
   }, [position, stop, updateEdges])
@@ -285,61 +281,6 @@ export function DoohickeyCarousel({
     if (target === undefined) return
     play('navigate', { emphasis: 'subtle', direction: direction > 0 ? 'forward' : 'back' })
     glideTo(target)
-  }
-
-  const onPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
-    if (event.pointerType !== 'mouse' || event.button !== 0) return
-    const scroller = event.currentTarget
-    stop()
-    draggedRef.current = false
-    drag.current = {
-      id: event.pointerId,
-      startX: event.clientX,
-      startScroll: scroller.scrollLeft,
-      moved: false,
-      samples: [{ t: event.timeStamp, x: event.clientX }],
-    }
-  }
-
-  const onPointerMove = (event: ReactPointerEvent<HTMLElement>) => {
-    const state = drag.current
-    if (!state || state.id !== event.pointerId) return
-    const scroller = event.currentTarget
-    const dx = event.clientX - state.startX
-    if (!state.moved) {
-      if (Math.abs(dx) < dragSlop) return
-      // Captured only once it's a drag, so a plain click still reaches what's under it.
-      state.moved = true
-      scroller.setPointerCapture(event.pointerId)
-      scroller.style.scrollSnapType = 'none'
-      scroller.dataset.dragging = ''
-      window.getSelection()?.removeAllRanges()
-    }
-    scroller.scrollLeft = state.startScroll - dx
-    state.samples.push({ t: event.timeStamp, x: event.clientX })
-    // The last 100 ms is enough to read the release speed from.
-    while (state.samples.length > 2 && event.timeStamp - state.samples[0].t > 100)
-      state.samples.shift()
-  }
-
-  const release = (event: ReactPointerEvent<HTMLElement>) => {
-    const state = drag.current
-    if (!state || state.id !== event.pointerId) return
-    drag.current = null
-    if (!state.moved) return
-    draggedRef.current = true
-    const scroller = event.currentTarget
-    delete scroller.dataset.dragging
-    const first = state.samples[0]
-    const last = state.samples.at(-1) ?? first
-    const elapsed = (last.t - first.t) / 1000
-    // The row scrolls against the pointer, in px/s.
-    const velocity =
-      event.type === 'pointerup' && elapsed > 0 && event.timeStamp - last.t < 80
-        ? -(last.x - first.x) / elapsed
-        : 0
-    const target = nearest(snapPoints(scroller), scroller.scrollLeft + velocity * projection)
-    glideTo(target, velocity)
   }
 
   return (
@@ -365,10 +306,7 @@ export function DoohickeyCarousel({
         <section
           ref={scrollerRef}
           aria-label={label}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={release}
-          onPointerCancel={release}
+          {...dragHandlers}
           className={cn(
             // Positioned, so it paints over the walls under the blurs at every width.
             'relative snap-x snap-mandatory scroll-px-(--gutter) overflow-x-auto overscroll-x-contain',

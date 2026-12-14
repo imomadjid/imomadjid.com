@@ -194,9 +194,11 @@ material shader adds how the room's light meets it, from the cards' rects
   away from the sun: the side facing it is a little brighter, the far side falls into shade, and
   where the edge mirrors the sun to the viewer, at glass's 4% reflectance, it glints. The glint is a
   speck on the corner facing the sun, a straight edge only mirroring a sun straight out from it.
-- Its shadow falls away from the sun with a crisp edge, since the card is only its depth from the
-  wall and the sun's size blurs it by that much, and a soft glow inside: the light it lets through,
-  spread by its frost, which spills a little past the edge. It shows only where the sun falls.
+- Its shadow falls away from the sun with a soft edge and a soft glow inside: the light it lets
+  through, spread by its frost, which spills a little past the edge. It shows only where the sun
+  falls. At 28 px off the wall the real sun would draw that edge crisp (a px or two), harder than
+  the leaves' and slats', which the scene softens on purpose; a crisp edge read as harsh, so it is
+  softened to at least 16 px either side (`shadowEdge`), as theirs are.
 - How much it lets through and how much of its look is its own face follow the CSS glass: light
   glass is half white over the wall (lets through half, half its own face); dark glass is nearly
   opaque, black under a thin white fill (lets through 35%, nearly all its own face).
@@ -204,7 +206,8 @@ material shader adds how the room's light meets it, from the cards' rects
 These were checked against a ray-traced reference of the same scene: the light pass rerun with its
 receiver raised to the cards' fronts and the cards as occluders, and a supersampled sun mirrored off
 the edge. The shader's light on the cards and their shadows lands within about 1% of it on average,
-and the glint's energy within a few percent, on the same pixels.
+and the glint's energy within a few percent, on the same pixels. The shadow's soft edge departs
+from it on purpose, along the outline only.
 
 Large live glass isn't used for this: live glass bends only the photos and flat colour it's told
 are behind it, can't see the light, and takes a canvas per element. Values are in `glass` in
