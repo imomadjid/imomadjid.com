@@ -130,6 +130,11 @@ export type Flight = {
    * the full-size file can take over as soon as it decodes. Does nothing once `from` is gone.
    */
   sharpen: (from: HTMLImageElement, to: HTMLImageElement) => void
+  /**
+   * Uploads photos `flyCells` is about to fly, one a frame, so its first frame doesn't upload
+   * them all at once. Decoded photos only: drawing one that isn't decodes it there and then.
+   */
+  prepareCells: (photos: readonly HTMLImageElement[]) => void
   clear: () => void
   update: (tuning: FlightTuning) => void
   dispose: () => void
@@ -304,8 +309,10 @@ export async function startGalleryFlight(
     let motion: { kind: Kind; photos: readonly HTMLImageElement[]; state: SpringState } | null =
       null
     let frameId = 0
+    let preparing = 0
     life.onDispose(() => {
       cancelAnimationFrame(frameId)
+      cancelAnimationFrame(preparing)
       leg?.land(false)
       photoTextureFor?.gpu.destroy()
       cellPhotos?.destroy()
@@ -507,6 +514,18 @@ export async function startGalleryFlight(
       })
     }
 
+    function cellPool() {
+      if (!cellPhotos) {
+        cellPhotos = photoLayerPool(gpu, {
+          size: CELL_TEXTURE_SIZE,
+          count: 2 * MAX_CELLS,
+          label: 'gallery-cells-flight',
+        })
+        cellsFlight.set({ photos: cellPhotos.layers, photoSampler: sampler })
+      }
+      return cellPhotos
+    }
+
     function loadPhoto(photo: HTMLImageElement) {
       if (photoTextureFor?.photo === photo) return
       photoTextureFor?.gpu.destroy()
@@ -532,17 +551,13 @@ export async function startGalleryFlight(
       flyCells({ photos, into = photos, from, to, lags, direction, clip, settle, tuning }) {
         life.assertLive()
         if (photos.length > MAX_CELLS) throw new Error(`A flight draws at most ${MAX_CELLS} cells`)
-        if (!cellPhotos) {
-          cellPhotos = photoLayerPool(gpu, {
-            size: CELL_TEXTURE_SIZE,
-            count: 2 * MAX_CELLS,
-            label: 'gallery-cells-flight',
-          })
-          cellsFlight.set({ photos: cellPhotos.layers, photoSampler: sampler })
-        }
         // One layer per distinct photo, flown or turned into.
         const unique = [...new Set([...photos, ...into])]
-        const placed = new Map(cellPhotos.place(unique).map((layer, i) => [unique[i], layer]))
+        const placed = new Map(
+          cellPool()
+            .place(unique)
+            .map((layer, i) => [unique[i], layer]),
+        )
         const layers = photos.map((photo, index) => [
           placed.get(photo) ?? 0,
           placed.get(into[index]) ?? 0,
@@ -580,6 +595,26 @@ export async function startGalleryFlight(
         motion.photos = [to]
         // A landed photo stays put, so draw it sharp now; a flying one draws on its next frame.
         if (!leg) render()
+      },
+      prepareCells(photos) {
+        if (life.disposed()) return
+        const pool = cellPool()
+        const queue = photos.slice(0, MAX_CELLS).filter((photo) => !pool.holds(photo))
+        cancelAnimationFrame(preparing)
+        const next = () => {
+          preparing = 0
+          if (life.disposed()) return
+          const photo = queue.shift()
+          if (!photo) return
+          try {
+            if (!pool.holds(photo)) pool.place([photo])
+          } catch (error) {
+            life.fail(error instanceof Error ? error : new Error(String(error)))
+            return
+          }
+          if (queue.length > 0) preparing = requestAnimationFrame(next)
+        }
+        if (queue.length > 0) preparing = requestAnimationFrame(next)
       },
       clear() {
         leg?.land(false)

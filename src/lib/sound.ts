@@ -36,8 +36,41 @@ export function playOpenRun() {
   }
 }
 
+/** How long after load the audio warm-up waits, past the homepage's entrance. */
+const WARM_AFTER_MS = 2500
+
+/**
+ * Starts Chromium's audio service ahead of the first press. Its first AudioContext takes about
+ * 200 ms to create, blocking the main thread, and without this that lands on the first tap, before
+ * the press can show anything. A context made and closed while the page idles leaves the service
+ * running, so cuelume's own takes about a millisecond. Nothing plays, and the context starts
+ * suspended without a gesture, so the audio device isn't held. Other engines are left alone.
+ */
+function warmAudio(signal: AbortSignal) {
+  if (!('userAgentData' in navigator) || !('AudioContext' in window)) return
+  const warm = () => {
+    if (signal.aborted) return
+    try {
+      void new AudioContext().close().catch(() => {})
+    } catch {
+      // Audio unavailable: cuelume finds the same and stays silent.
+    }
+  }
+  const timer = setTimeout(() => {
+    if ('requestIdleCallback' in window) requestIdleCallback(warm, { timeout: 2000 })
+    else warm()
+  }, WARM_AFTER_MS)
+  signal.addEventListener('abort', () => clearTimeout(timer), { once: true })
+}
+
 /** Sets cuelume up for the site: the press theme and the bindings. */
 export function startSounds() {
   setTheme('press')
-  return bind()
+  const unbind = bind()
+  const warming = new AbortController()
+  warmAudio(warming.signal)
+  return () => {
+    warming.abort()
+    unbind()
+  }
 }

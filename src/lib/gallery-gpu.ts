@@ -2,6 +2,7 @@ import { frame, init, sampler, surface, texture } from 'vgpu'
 import type { Draw, Effect, Gpu, Surface } from 'vgpu'
 
 import { transitionTiming } from '#/lib/ambient-transition'
+import { drawable } from '#/lib/gallery-images'
 import { createRingMotion } from '#/lib/ring-motion'
 import type { RingMotion } from '#/lib/ring-motion'
 import type { TransitionConfig } from '#/lib/transition'
@@ -234,6 +235,7 @@ function uploadMips(
   image: HTMLImageElement,
   source: { x: number; y: number; width: number; height: number },
   layer = 0,
+  decoded?: ImageBitmap,
 ) {
   let previous: { canvas: HTMLCanvasElement; width: number; height: number } | null = null
   for (let mipLevel = 0; mipLevel < texture.mipLevelCount; mipLevel += 1) {
@@ -242,8 +244,20 @@ function uploadMips(
     const { canvas, context } = scratchCanvas(mipLevel % 2, width, height)
     if (previous)
       context.drawImage(previous.canvas, 0, 0, previous.width, previous.height, 0, 0, width, height)
-    else
-      context.drawImage(image, source.x, source.y, source.width, source.height, 0, 0, width, height)
+    else {
+      const { source: drawn, scale } = drawable(image, decoded)
+      context.drawImage(
+        drawn,
+        source.x * scale,
+        source.y * scale,
+        source.width * scale,
+        source.height * scale,
+        0,
+        0,
+        width,
+        height,
+      )
+    }
     gpu.gpu.queue.copyExternalImageToTexture(
       { source: canvas },
       { texture, mipLevel, origin: [0, 0, layer] },
@@ -330,7 +344,14 @@ export function photoLayerPool(gpu: Gpu, { size, count, label }: PoolOptions) {
   return {
     layers,
     size,
-    place(images: readonly HTMLImageElement[]) {
+    /**
+     * Each photo's layer, uploading those it doesn't hold, from `decoded`'s bitmap where it has
+     * one (drawable).
+     */
+    place(
+      images: readonly HTMLImageElement[],
+      decoded?: (image: HTMLImageElement) => ImageBitmap | undefined,
+    ) {
       if (images.length > count) throw new Error(`A photo pool holds at most ${count} photos`)
       const wanted = new Set(images)
       const placed = images.map((image) => {
@@ -345,7 +366,8 @@ export function photoLayerPool(gpu: Gpu, { size, count, label }: PoolOptions) {
             order = order.filter((old) => old !== evicted)
           }
           const { naturalWidth: width, naturalHeight: height } = image
-          uploadMips(gpu, layers.gpu, image, { x: 0, y: 0, width, height }, layer)
+          const bitmap = decoded?.(image)
+          uploadMips(gpu, layers.gpu, image, { x: 0, y: 0, width, height }, layer, bitmap)
           held.set(image, layer)
         }
         return layer
@@ -353,6 +375,8 @@ export function photoLayerPool(gpu: Gpu, { size, count, label }: PoolOptions) {
       order = [...order.filter((old) => !wanted.has(old)), ...images]
       return placed
     },
+    /** Whether `image` has a layer already, so placing it uploads nothing. */
+    holds: (image: HTMLImageElement) => held.has(image),
     destroy: () => layers.destroy(),
   }
 }
