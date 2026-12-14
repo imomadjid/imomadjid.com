@@ -70,8 +70,13 @@ export function useGlassPanes(scrollerRef: RefObject<HTMLElement | null>, option
         last = anchor ?? null
         const panes: GlassPane[] = []
         for (const [index, rect] of rects.entries()) {
-          // A card lifted out to open full screen hides its glass (`data-lifted`) until it lands.
-          if (!inViewport(rect) || !elements[index].checkVisibility({ visibilityProperty: true }))
+          // A card lifted out to open full screen hides its glass (`data-lifted`) until it lands,
+          // but goes to the light as it relights, unlit at first under the card flying home.
+          const relighting = lightOf(elements[index]) < 1
+          if (
+            !inViewport(rect) ||
+            (!relighting && !elements[index].checkVisibility({ visibilityProperty: true }))
+          )
             continue
           panes.push({
             x: rect.x + leadX,
