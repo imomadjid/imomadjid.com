@@ -14,6 +14,38 @@ struct SurfaceParams {
   // The plain wall painted under that layer: the surface, raised through the sunrise and sunset
   // glow (`glowBackdrop` in src/lib/sunlit-backdrop.ts).
   backdrop: vec3f,
+  // Glass panes standing off the wall (src/components/use-glass-panes.ts), in the wall's units: x runs
+  // from -aspect to 0, y down the frame, both in frame heights. `pixel` is one output pixel.
+  aspect: f32,
+  pixel: f32,
+  // The sun, as the light pass places it, and the beam's aim, for the shadows' softness.
+  source: vec3f,
+  aimX: f32,
+  aimY: f32,
+  softness: f32,
+  progressiveSoftness: f32,
+  // The glass: the share of light it lets through, the share of its look that is its own front
+  // (the rest is the wall seen through it), how far its frost spreads what's behind (wall units),
+  // how much light scattered inside it softens its front, the sunlit rim's strength, and how far
+  // the light it lets through spreads per unit of depth. See `glass` in ambient-settings.ts.
+  transmission: f32,
+  surfaceShare: f32,
+  frost: f32,
+  scatter: f32,
+  rim: f32,
+  shadowSpread: f32,
+  paneCount: f32,
+  // The panes fade out to the left between these wall x's, as the row's mask fades the cards.
+  paneFade: vec2f,
+  // Each pane's rect (centre x, y, half width, half height) and profile (corner radius, depth).
+  paneRect0: vec4f,
+  paneProfile0: vec4f,
+  paneRect1: vec4f,
+  paneProfile1: vec4f,
+  paneRect2: vec4f,
+  paneProfile2: vec4f,
+  paneRect3: vec4f,
+  paneProfile3: vec4f,
 }
 @group(0) @binding(0) var<uniform> params: SurfaceParams;
 @group(0) @binding(1) var lighting: texture_2d<f32>;
@@ -40,6 +72,92 @@ fn encodeHardLight(wall: vec3f, backdrop: vec3f) -> vec3f {
   return select(light, shade, wall <= backdrop);
 }
 
+fn roundRect(p: vec2f, half: vec2f, radius: f32) -> f32 {
+  let q = abs(p) - half + vec2f(radius);
+  return length(max(q, vec2f(0.0))) + min(max(q.x, q.y), 0.0) - radius;
+}
+// Wall point to the lighting texture's UV.
+fn wallUv(p: vec2f) -> vec2f {
+  return vec2f(p.x / params.aspect + 1.0, (p.y - params.viewTop) / params.viewSpan);
+}
+fn visibilityAt(p: vec2f) -> f32 {
+  return textureSampleLevel(lighting, linearSampler, wallUv(p), 0.0).r;
+}
+// The wall's visibility averaged over a disk of this radius (wall units): a golden-angle spiral.
+fn blurredVisibility(p: vec2f, radius: f32) -> f32 {
+  var sum = 0.0;
+  for (var i = 0u; i < 16u; i += 1u) {
+    let fi = f32(i);
+    let theta = fi * 2.399963;
+    sum += visibilityAt(p + vec2f(cos(theta), sin(theta)) * radius * sqrt((fi + 0.5) / 16.0));
+  }
+  return sum / 16.0;
+}
+
+struct Paned {
+  visibility: f32,
+  rim: f32,
+}
+
+// What a glass pane does to the light here. On the wall: its shadow, the light it lets through
+// dimmed by its transmission and spread by its frost. On the pane: its own front lit from where the
+// light reaches it (shifted toward the light by its depth), over the wall behind seen through it.
+fn glassPanes(uv: vec2f, visibility: f32) -> Paned {
+  if (params.paneCount < 0.5) { return Paned(visibility, 0.0); }
+  let p = vec2f((uv.x - 1.0) * params.aspect, params.viewTop + uv.y * params.viewSpan);
+  let shown = smoothstep(params.paneFade.x, params.paneFade.y, p.x);
+  let toSource = params.source - vec3f(p, 0.0);
+  let slope = toSource.xy / toSource.z;
+  let aim = vec2f((params.aimX - 1.0) * params.aspect, params.aimY);
+  let defocus = smoothstep(0.12, 0.9, length(p - aim));
+  let sourceRadius = params.softness * 0.14 * (1.0 + params.progressiveSoftness * defocus);
+  let rects = array<vec4f, 4>(params.paneRect0, params.paneRect1, params.paneRect2, params.paneRect3);
+  let profiles = array<vec4f, 4>(params.paneProfile0, params.paneProfile1, params.paneProfile2, params.paneProfile3);
+  var wall = visibility;
+  for (var i = 0u; i < 4u; i += 1u) {
+    let rect = rects[i];
+    let profile = profiles[i];
+    if (f32(i) >= params.paneCount) { break; }
+    let depth = profile.y;
+    // Shadow: the ray from here toward the sun crosses the pane's plane at p + slope * depth.
+    let crossing = p + slope * depth - rect.xy;
+    let penumbra = sourceRadius * depth / length(toSource) + params.shadowSpread * depth;
+    let cover = (1.0 - smoothstep(-penumbra, penumbra, roundRect(crossing, rect.zw, profile.x))) * shown;
+    if (cover > 0.0) {
+      let through = params.transmission * blurredVisibility(p, params.shadowSpread * depth);
+      wall = mix(wall, through, cover);
+    }
+  }
+  var result = Paned(wall, 0.0);
+  for (var i = 0u; i < 4u; i += 1u) {
+    let rect = rects[i];
+    let profile = profiles[i];
+    if (f32(i) >= params.paneCount) { break; }
+    let depth = profile.y;
+    let inside = roundRect(p - rect.xy, rect.zw, profile.x);
+    if (inside >= params.pixel) { continue; }
+    let coverage = (1.0 - smoothstep(-params.pixel, params.pixel, inside)) * shown;
+    // The pane's front: lit as the wall would be where this point's ray to the sun lands.
+    let front = visibilityAt(p - slope * depth);
+    // Light scattered inside the frosted pane softens its own pattern a little.
+    let softened = mix(front, blurredVisibility(p - slope * depth, params.scatter), 0.5);
+    let behind = blurredVisibility(p, params.frost);
+    let pane = mix(behind, softened, params.surfaceShare);
+    // The rim facing the sun catches it: a thin band inside the edge, on the lit side.
+    let e = 0.5 * params.pixel;
+    let local = p - rect.xy;
+    let gradient = normalize(vec2f(
+      roundRect(local + vec2f(e, 0.0), rect.zw, profile.x) - roundRect(local - vec2f(e, 0.0), rect.zw, profile.x),
+      roundRect(local + vec2f(0.0, e), rect.zw, profile.x) - roundRect(local - vec2f(0.0, e), rect.zw, profile.x))
+      + vec2f(1e-6));
+    let facing = max(dot(gradient, normalize(slope)), 0.0);
+    let band = 1.0 - smoothstep(0.0, 2.5 * params.pixel, -inside);
+    result.rim = params.rim * band * facing * front * coverage;
+    result.visibility = mix(wall, pane, coverage);
+  }
+  return result;
+}
+
 @fragment
 fn fs_main(@location(0) uv: vec2f, @builtin(position) position: vec4f) -> @location(0) vec4f {
   let n = params.night;
@@ -48,7 +166,8 @@ fn fs_main(@location(0) uv: vec2f, @builtin(position) position: vec4f) -> @locat
   // The warm pass peaks early in the change, while the surface is still bright enough to carry it.
   let glowWindow = smoothstep(0.0, 0.3, n) * (1.0 - smoothstep(0.3, 0.85, n));
   let lightingSample = textureSampleLevel(lighting, linearSampler, uv, 0.0).rg;
-  let light = lightingSample.r;
+  let paned = glassPanes(uv, lightingSample.r);
+  let light = paned.visibility;
   let directEnergy = lightingSample.g * params.intensity * mix(0.72, 0.62, n);
   // Exposure-normalize direct + diffuse fill to preserve the site's surface token.
   // Where the emitter contributes little, fill dominates and shadows disappear.
@@ -75,7 +194,8 @@ fn fs_main(@location(0) uv: vec2f, @builtin(position) position: vec4f) -> @locat
   // Shade keeps the cooler skylight fill, so lit and shaded areas differ in hue as well as level.
   let shade = directShare * (1.0 - light);
   let skyFill = mix(vec3f(1.0), vec3f(0.89, 0.94, 1.0), clamp(params.warmth * (1.0 - n) * shade * 3.0, 0.0, 1.0));
-  let color = graded * illumination * skyFill + moonlight;
+  let rimLight = vec3f(1.0, 0.985, 0.95) * paned.rim * lightingSample.g * params.intensity * mix(1.0, 0.25, n);
+  let color = graded * illumination * skyFill + moonlight + rimLight;
   let wall = clamp(linearToSrgb(color), vec3f(0.0), vec3f(1.0));
   if (params.overlay < 0.5) {
     return vec4f(wall, 1.0);

@@ -9,7 +9,7 @@ import { FeaturedPhoto } from '#/components/gallery-photo-tile'
 import type { OpenPhoto } from '#/components/gallery-photo-tile'
 import { SeeMoreTile } from '#/components/gallery-see-more'
 import { useOverlayColumns } from '#/components/use-overlay-columns'
-import { LandingDialRoot, useLandingDials } from '#/dev/landing-dials'
+import { useLandingDials } from '#/dev/landing-dials'
 import { tunedNumber, useTuningQuery } from '#/dev/scene-tuning'
 import { useOverlayScrollsPage } from '#/lib/dialog-layer'
 import { figuresClass } from '#/lib/figures'
@@ -118,8 +118,6 @@ function Gallery({
 
   return (
     <>
-      {/* Outside the See more dialog's tree, so the panel isn't part of the overlay. */}
-      {import.meta.env.DEV_TOOLS && <LandingDialRoot />}
       <Dialog.Root
         open={overlay.open}
         onOpenChange={overlay.onOpenChange}

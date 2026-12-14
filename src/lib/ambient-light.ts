@@ -10,7 +10,7 @@ import { lightFrame, lightOverscan } from './light-frame'
 import { glowBackdrop } from './sunlit-backdrop'
 import { anchorShadow, canopies, sunSource } from './sunlit-geometry'
 import { createGust } from './sunlit-gust'
-import { sceneLight, wallColor, wandPose } from './sunlit-scene'
+import { glassPanes, sceneLight, wallColor, wandPose } from './sunlit-scene'
 import { watchTilt } from './tilt-sensor'
 
 const FOLIAGE_SIZE = 1024
@@ -18,6 +18,9 @@ const FOLIAGE_MIPS = 5
 const MAX_LIGHT_PIXELS = 960 * 540
 // Distance in CSS pixels between the text column and the blind rail's shadow.
 const RAIL_MARGIN = 56
+// The material shader's glass pane slots (paneRect0 to paneRect3).
+const MAX_PANES = 4
+const NO_PANE = [0, 0, 0, 0]
 
 export type AmbientRenderer = {
   update: (settings: AmbientSettings) => void
@@ -238,7 +241,53 @@ export async function startAmbient(
       phoneTiltY: tilt[1],
       phoneTiltZ: tilt[2],
     })
+    // The glass panes in view, read as this frame draws, in the wall's units (the shader's `wall`:
+    // x from -aspect to 0, y down the frame, in frame heights).
+    const paneParams = () => {
+      const { panes, fade } = glassPanes.get()?.read() ?? { panes: [], fade: null }
+      const aspect = view.width / view.height
+      const wallX = (x: number) => ((x - view.left) / view.width - 1) * aspect
+      const wallY = (y: number) => (y - view.top) / view.height
+      const unit = (px: number) => px / view.height
+      const shown = panes.slice(0, MAX_PANES)
+      const slots: Record<string, number[]> = {}
+      for (let index = 0; index < MAX_PANES; index += 1) {
+        const pane = shown[index]
+        slots[`paneRect${index}`] = pane
+          ? [
+              wallX(pane.x + pane.width / 2),
+              wallY(pane.y + pane.height / 2),
+              unit(pane.width / 2),
+              unit(pane.height / 2),
+            ]
+          : NO_PANE
+        slots[`paneProfile${index}`] = pane
+          ? [unit(pane.radius), unit(settings.glass.depth), 0, 0]
+          : NO_PANE
+      }
+      const { glass } = settings
+      return {
+        aspect,
+        pixel: view.viewSpan / output.size[1],
+        source: sunSource(lightAngle(), night, tilt, aspect),
+        aimX,
+        aimY,
+        softness: settings.light.softness,
+        progressiveSoftness: settings.light.progressiveSoftness,
+        transmission: glass.transmission,
+        surfaceShare: glass.surfaceShare,
+        frost: unit(glass.frost),
+        scatter: unit(glass.scatter),
+        rim: glass.rim,
+        shadowSpread: glass.shadowSpread,
+        paneCount: shown.length,
+        // Without a fade, both ends lie far to the left of the wall, so every pane shows whole.
+        paneFade: fade ? [wallX(fade[0]), wallX(fade[1])] : [-1000, -999],
+        ...slots,
+      }
+    }
     const materialParams = () => ({
+      ...paneParams(),
       surfaceColor: surfaceColor.map((channel) => channel / 255),
       night,
       intensity: settings.light.intensity,
@@ -502,8 +551,9 @@ export async function startAmbient(
       listeners.signal,
       tiltAllowed,
     )
-    // Redraw the wand's shadow as it swings.
+    // Redraw the wand's shadow as it swings, and the glass panes' light as they move.
     cleanups.push(wandPose.subscribe(wake))
+    cleanups.push(glassPanes.subscribe(wake))
 
     function fail(message: string) {
       if (disposed) return

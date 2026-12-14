@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 
 import { IconButton } from '#/components/ui/icon-button'
+import { useGlassPanes } from '#/components/use-glass-panes'
 import { wallColor } from '#/lib/sunlit-scene'
 import { swiftui, toMotion } from '#/lib/transition'
 import { tw } from '#/lib/tw'
@@ -26,6 +27,10 @@ const dragSlop = 4
 // about half a second's worth.
 const deceleration = 0.998
 const projection = deceleration / (1 - deceleration) / 1000
+// From lg the row's mask fades the cards out over this span from its left edge (10rem to 12rem,
+// below), and the light on them fades with them.
+const fadeFrom = 10
+const fadeTo = 12
 
 /** Each card's snap position: how far the row scrolls to put it at the column's left edge. */
 function snapPoints(scroller: HTMLElement) {
@@ -150,6 +155,14 @@ export function DoohickeyCarousel({
   const [edges, setEdges] = useState({ start: true, end: false })
   // True from a mouse drag's release until the click it ends in.
   const draggedRef = useRef(false)
+  // A mouse drags the row; touch and pens scroll it natively.
+  const drag = useRef<{
+    id: number
+    startX: number
+    startScroll: number
+    moved: boolean
+    samples: { t: number; x: number }[]
+  } | null>(null)
 
   const updateEdges = useCallback(() => {
     const scroller = scrollerRef.current
@@ -200,6 +213,18 @@ export function DoohickeyCarousel({
     },
     [position, reduceMotion, stop, updateEdges],
   )
+
+  // The cards stand off the wall in the Sunlit light. A glide or a drag moves the row from the
+  // main thread, so it's in step with the light already.
+  const cardsFade = useCallback((): [number, number] | null => {
+    const scroller = scrollerRef.current
+    if (!scroller || !window.matchMedia('(min-width: 64rem)').matches) return null
+    const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
+    const left = scroller.getBoundingClientRect().left
+    return [left + fadeFrom * rem, left + fadeTo * rem]
+  }, [])
+  const driven = useCallback(() => glideRef.current !== null || drag.current?.moved === true, [])
+  useGlassPanes(scrollerRef, { fade: cardsFade, driven })
 
   // The wall's colour for the walls under the blurs, through theme changes and the glow.
   useEffect(() => {
@@ -263,15 +288,6 @@ export function DoohickeyCarousel({
     play('navigate', { emphasis: 'subtle', direction: direction > 0 ? 'forward' : 'back' })
     glideTo(target)
   }
-
-  // A mouse drags the row; touch and pens scroll it natively.
-  const drag = useRef<{
-    id: number
-    startX: number
-    startScroll: number
-    moved: boolean
-    samples: { t: number; x: number }[]
-  } | null>(null)
 
   const onPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
     if (event.pointerType !== 'mouse' || event.button !== 0) return
@@ -359,6 +375,7 @@ export function DoohickeyCarousel({
             // Positioned, so it paints over the walls under the blurs at every width.
             'relative snap-x snap-mandatory scroll-px-(--gutter) overflow-x-auto overscroll-x-contain',
             '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+            // fadeFrom and fadeTo, above.
             'lg:[mask-image:linear-gradient(to_right,transparent_10rem,black_12rem)]',
             'outline-none focus-visible:ring-1 focus-visible:ring-focus-ring focus-visible:ring-inset',
             'data-dragging:cursor-grabbing data-dragging:select-none pointer-fine:cursor-grab',
@@ -372,7 +389,10 @@ export function DoohickeyCarousel({
                 {/* Dark glass adds light (fitted to iOS), so a card this large reads grey
                     over the dark page; black under the fill takes it down to about #2a2a2a,
                     keeping the rim light. Tuned by eye. */}
-                <div className="aspect-square rounded-2xl glass-surface shadow-glass dark:bg-black/60" />
+                <div
+                  data-glass-pane
+                  className="aspect-square rounded-2xl glass-surface shadow-glass dark:bg-black/60"
+                />
                 <p className="mt-3 text-sm font-medium text-neutral-900 transition-colors duration-300 motion-reduce:transition-none dark:text-neutral-100">
                   {item.name}
                 </p>

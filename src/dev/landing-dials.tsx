@@ -1,13 +1,10 @@
-import { DialRoot, useDialKit } from 'dialkit'
+import { useDialKit } from 'dialkit'
 import type { DialConfig, TransitionConfig } from 'dialkit'
 
 import { springOf } from '#/lib/flight-springs'
 import { galleryTuning } from '#/lib/gallery-settings'
 import type { GalleryTuning } from '#/lib/gallery-settings'
-import { useTheme } from '#/lib/theme'
 import { spring } from '#/lib/transition'
-
-import dialkitCss from 'dialkit/styles.css?url'
 
 type Landing = GalleryTuning['landing']
 
@@ -55,14 +52,4 @@ export function useLandingDials(): Landing {
     motion: asSpring(springOn),
     press: landing.press,
   }
-}
-
-/** DialKit's panel and its styles. dev.imomadjid.com is a production build, so it asks for it. */
-export function LandingDialRoot() {
-  return (
-    <>
-      <link rel="stylesheet" href={dialkitCss} precedence="default" />
-      <DialRoot theme={useTheme()} defaultOpen={false} productionEnabled />
-    </>
-  )
 }
