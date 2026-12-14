@@ -265,7 +265,12 @@ function Home() {
       <AmbientLight settings={ambientSettings} />
       {/* Outside the Gallery's dialogs, so its panels aren't part of an overlay. */}
       {import.meta.env.DEV_TOOLS && <DevDialRoot />}
-      <TableOfContents sections={sections} openId={openId ?? null} enter={!openedOnLoad} />
+      <TableOfContents
+        sections={sections}
+        openId={openId ?? null}
+        doohickeySection="doohickeys"
+        enter={!openedOnLoad}
+      />
       {/* Stamps the visitor on their first action, wherever on the page they are. */}
       <PostmarkStamp />
       {/* No z-index here: a stacking context would hold the wand under the light layer. */}
