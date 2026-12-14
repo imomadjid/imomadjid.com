@@ -35,6 +35,11 @@ export const doohickeyTuning = {
    */
   relight: 0.3,
   /**
+   * Taking off, the flying card fades in over this many seconds as the card's light and shadow
+   * go, the mirror of `relight`; quicker, as the flying card leaves the card as it grows.
+   */
+  takeoff: 0.15,
+  /**
    * The page behind, as the Gallery recedes it (galleryTuning.recede), so the two read as one
    * system: shrinking on Apple's Home Screen spring, growing back on our quicker one.
    */
