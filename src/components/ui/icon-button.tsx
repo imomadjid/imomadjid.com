@@ -49,7 +49,7 @@ export function IconButton({
     <ButtonPrimitive
       {...props}
       className={cn(
-        'group relative isolate inline-flex cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-1 focus-visible:ring-focus-ring disabled:pointer-events-none disabled:opacity-50',
+        'group relative isolate inline-flex cursor-pointer items-center justify-center rounded-full transition-[color,opacity] outline-none focus-visible:ring-1 focus-visible:ring-focus-ring data-disabled:pointer-events-none data-disabled:opacity-50',
         sizeClasses[size],
         glass
           ? 'text-neutral-800 duration-180 hover:text-neutral-950 dark:text-neutral-200 dark:hover:text-neutral-50'
