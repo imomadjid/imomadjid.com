@@ -6,6 +6,7 @@ import { animate, useMotionValue, useReducedMotion } from 'motion/react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 
+import { SampleButton } from '#/components/doohickey-sample'
 import { IconButton } from '#/components/ui/icon-button'
 import { DoohickeyFlight } from '#/lib/doohickey-flight'
 import { doohickeyTuning as tuning } from '#/lib/doohickey-settings'
@@ -99,8 +100,8 @@ function useSwipeHome(flight: DoohickeyFlight, enabled: boolean, close: () => vo
 }
 
 /**
- * The open doohickey's content. A step slides the next one in the way it went, out of a blur, on
- * SwiftUI's `.smooth`; with reduced motion it only fades in.
+ * What the open card holds, laid out once at its full size. A step slides the next one in the
+ * way it went, out of a blur, on SwiftUI's `.smooth`; with reduced motion it only fades in.
  */
 function DoohickeyContent({
   id,
@@ -129,19 +130,19 @@ function DoohickeyContent({
     return () => controls.stop()
   }, [id, direction, reduceMotion])
 
+  const doohickey = id ? doohickeyById(id) : undefined
+  // Empty until the real doohickeys go in, but for the first one's sample button.
   return (
-    <div ref={ref} className="mx-auto w-full max-w-[34rem] px-6 pt-24">
-      {/* Empty until the real doohickeys go in: only its name for now. */}
-      <Dialog.Title className="text-base font-medium text-neutral-900 transition-colors duration-300 motion-reduce:transition-none dark:text-neutral-100">
-        {id ? doohickeyById(id)?.name : null}
-      </Dialog.Title>
+    <div ref={ref} className="absolute inset-0 flex items-center justify-center">
+      {doohickey?.sample === 'button' && <SampleButton />}
     </div>
   )
 }
 
 /**
  * The open view's controls, which come in once it has landed and go as its close starts: the
- * swipe strip with its grabber on a touch screen, the arrows, and the close button.
+ * swipe strip with its grabber on a touch screen, and the arrows and close button under the open
+ * card.
  */
 function DoohickeyControls({
   shown,
@@ -170,36 +171,31 @@ function DoohickeyControls({
         <span className="h-1.5 w-10 rounded-full bg-neutral-300 dark:bg-neutral-700" />
       </div>
 
-      {([-1, 1] as const).map((step) => (
-        <div
-          key={step}
-          className={cn(
-            'absolute top-1/2 -translate-y-1/2',
-            step < 0 ? 'left-4 sm:left-6' : 'right-4 sm:right-6',
-          )}
+      {/* Under the open card: back, close, forward. */}
+      <div className="absolute inset-x-0 bottom-[max(2rem,env(safe-area-inset-bottom))] flex items-center justify-center gap-3">
+        <IconButton
+          aria-label="Previous doohickey"
+          size="4xl"
+          glass="static"
+          disabled={!canStep(-1)}
+          onClick={() => onStep(-1)}
         >
-          <IconButton
-            aria-label={step < 0 ? 'Previous doohickey' : 'Next doohickey'}
-            size="4xl"
-            glass="static"
-            disabled={!canStep(step)}
-            onClick={() => onStep(step)}
-          >
-            {step < 0 ? (
-              <IconChevronLeft aria-hidden="true" />
-            ) : (
-              <IconChevronRight aria-hidden="true" />
-            )}
-          </IconButton>
-        </div>
-      ))}
-
-      <div className="absolute bottom-[max(2rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2">
+          <IconChevronLeft aria-hidden="true" />
+        </IconButton>
         <Dialog.Close
           render={<IconButton aria-label="Close" size="4xl" glass="static" data-cuelume-close />}
         >
           <IconX aria-hidden="true" />
         </Dialog.Close>
+        <IconButton
+          aria-label="Next doohickey"
+          size="4xl"
+          glass="static"
+          disabled={!canStep(1)}
+          onClick={() => onStep(1)}
+        >
+          <IconChevronRight aria-hidden="true" />
+        </IconButton>
       </div>
     </div>
   )
@@ -239,13 +235,20 @@ export default function DoohickeyView({
     () => new DoohickeyFlight(progress, { landed: () => setLanded(true), closed }),
   )
   const popupRef = useRef<HTMLDivElement>(null)
-  const setPanel = useCallback((panel: HTMLDivElement | null) => flight.setPanel(panel), [flight])
-  const setFace = useCallback((face: HTMLDivElement | null) => flight.setFace(face), [flight])
+  const setRoot = useCallback(
+    (root: HTMLDivElement | null) => {
+      popupRef.current = root
+      flight.setRoot(root)
+    },
+    [flight],
+  )
 
   useEffect(() => {
     const unsubscribe = progress.on('change', flight.paint)
+    window.addEventListener('resize', flight.resize)
     return () => {
       unsubscribe()
+      window.removeEventListener('resize', flight.resize)
       flight.reset()
     }
   }, [flight, progress])
@@ -301,7 +304,7 @@ export default function DoohickeyView({
       {/* Portalled to the body at z-50, so it covers the Sunlit light and the blind wand. */}
       <Dialog.Portal>
         <Dialog.Popup
-          ref={popupRef}
+          ref={setRoot}
           initialFocus={popupRef}
           finalFocus={() => {
             const card = flight.card
@@ -313,26 +316,31 @@ export default function DoohickeyView({
           // The view flies within it; with reduced motion it fades in and out instead.
           className="fixed inset-0 z-50 outline-none motion-reduce:transition-opacity motion-reduce:duration-200 motion-reduce:data-ending-style:opacity-0 motion-reduce:data-starting-style:opacity-0"
         >
+          {/* The page's colour, covering the page behind as the card grows. */}
+          <div data-flight="backdrop" className="fixed inset-0 bg-surface-1" />
+          {/* The card's glass, growing from the card into the open card. Its box is set as it
+              grows, not scaled, so its rim stays a hairline at any size. */}
           <div
-            ref={setPanel}
-            className="absolute inset-0 origin-top-left overflow-hidden bg-surface-1 transition-colors duration-300 motion-reduce:transition-none"
-          >
+            data-flight="frame"
+            aria-hidden="true"
+            className="pointer-events-none fixed glass-surface shadow-glass dark:bg-black/60"
+          />
+          {/* What the open card holds, at its full size, cropped to the glass. */}
+          <div data-flight="content" className="fixed">
             <DoohickeyContent id={shownId} direction={direction} reduceMotion={reduceMotion} />
-            <DoohickeyControls
-              shown={landed && !closing}
-              canStep={canStep}
-              onStep={stepTo}
-              swipe={swipe}
-            />
           </div>
-
-          {/* The card's glass, fading into the view as it leaves the card and back as it lands, over
-              the view, and its rim and shadow, which stay until it has landed. Unscaled, so the
-              rim stays a hairline at any size. */}
-          <div ref={setFace} aria-hidden="true" className="pointer-events-none fixed">
-            <div className="absolute inset-0 rounded-[inherit] glass-surface dark:bg-black/60" />
-            <div className="absolute inset-0 rounded-[inherit] shadow-glass" />
+          {/* Its name under it, as the cards are captioned. */}
+          <div data-flight="caption" data-doohickey-fade className="fixed pt-3">
+            <Dialog.Title className="text-sm font-medium text-neutral-900 transition-colors duration-300 motion-reduce:transition-none dark:text-neutral-100">
+              {shownId ? doohickeyById(shownId)?.name : null}
+            </Dialog.Title>
           </div>
+          <DoohickeyControls
+            shown={landed && !closing}
+            canStep={canStep}
+            onStep={stepTo}
+            swipe={swipe}
+          />
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>

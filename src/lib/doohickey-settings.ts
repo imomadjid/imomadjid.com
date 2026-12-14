@@ -4,8 +4,17 @@ import { spring, swiftui } from '#/lib/transition'
 // The motion of a doohickey opening out of its card and back (src/components/doohickey-view.tsx).
 // Each spring says whether it is Apple's (DESIGN.md) or tuned.
 export const doohickeyTuning = {
-  /** Apple's: the app open's card, 0.24 s at a damping ratio of 1. */
-  open: spring(0.24),
+  open: {
+    /** Apple's: the app open's card, 0.24 s at a damping ratio of 1. */
+    motion: spring(0.24),
+    /**
+     * Our own: the open card, as wide as the screen less its padding (`narrow` below `wide` px
+     * across, as on a phone, else `wide`), `height` of the screen tall, its corners `radius`.
+     */
+    card: { padding: { narrow: 24, wide: 48 }, wide: 640, height: 0.5, radius: 32 },
+    /** Our own: the open card's content, but for shared elements, fades in over this last share. */
+    fade: 0.4,
+  },
   /** Apple's: the app close's card, 0.336 s at 1, slower than the open as Apple's is. */
   close: spring(0.336),
   /**
@@ -13,14 +22,6 @@ export const doohickeyTuning = {
    * system: shrinking on Apple's Home Screen spring, growing back on our quicker one.
    */
   recede: galleryTuning.recede,
-  /**
-   * Our own: how far into the open (as a share of the way) the card's glass has faded into the
-   * open view, and how far from the end of a close it fades back. Apple fades the icon over the
-   * first 0.15 s of the open; Salaja's guess, not measured.
-   */
-  face: 0.35,
-  /** Our own: how far into the open the card's rim and shadow start to fade, gone as it lands. */
-  edge: 0.75,
   /** Stepping to the next doohickey: its content comes in on SwiftUI's `.smooth`. */
   step: { motion: swiftui.smooth, shift: 24, blur: 6 },
   /** A swipe down from the top edge, on a touch screen. */
