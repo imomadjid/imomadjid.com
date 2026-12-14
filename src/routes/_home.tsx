@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { AmbientLight } from '#/components/ambient-light'
 import { BlindWand } from '#/components/blind-wand'
 import { DoohickeyCarousel } from '#/components/doohickey-carousel'
+import { DoohickeyCover } from '#/components/doohickey-cover'
 import { Logo } from '#/components/logo'
 import { ProfileAvatar } from '#/components/profile-avatar'
 import { ProjectList } from '#/components/project-list'
@@ -388,6 +389,8 @@ function Home() {
       {/* The postmark pile's foot blur, at the page's foot, which is the pile's, and outside the
           shrinking wrapper above (src/dev/postmark-pile.tsx says why). */}
       <div data-pile-foot className="pointer-events-none absolute inset-x-0 bottom-0" />
+      {/* A visit straight to a doohickey's address paints it open from the first frame. */}
+      {openedOnLoad && <DoohickeyCover id={openedOnLoad} />}
       {viewed && (
         <Suspense>
           <DoohickeyView openId={openId ?? null} openedOnLoad={openedOnLoad} />

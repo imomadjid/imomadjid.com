@@ -3,7 +3,7 @@ import type { AnimationPlaybackControls, MotionValue, ValueAnimationTransition }
 
 import { doohickeyTuning as tuning } from '#/lib/doohickey-settings'
 import type { Rect } from '#/lib/gallery-flight-geometry'
-import { fullScaleRect, recedePage, revealReceded } from '#/lib/page-recede'
+import { recedePage, revealReceded } from '#/lib/page-recede'
 import { toMotion } from '#/lib/transition'
 
 // A doohickey's open view flying out of its card and back (src/components/doohickey-view.tsx).
@@ -46,8 +46,9 @@ function middleRect(): Rect {
 }
 
 /**
- * The open card: as wide as the screen less its padding, `wide.height` of the screen tall, in
- * the middle.
+ * The open card: as wide as the screen less its padding, `wide.height` of the screen tall, at the
+ * top, as far down as its padding at the sides. On a touch screen it sits below the strip a swipe
+ * down starts in, so the grabber isn't drawn over it.
  */
 function wideRect(): Rect {
   const width = window.innerWidth
@@ -57,7 +58,7 @@ function wideRect(): Rect {
   const cardHeight = Math.round(height * share)
   return {
     x: pad,
-    y: Math.round((height - cardHeight) / 2),
+    y: matchMedia('(pointer: coarse)').matches ? Math.max(pad, tuning.swipe.edge) : pad,
     width: width - 2 * pad,
     height: cardHeight,
   }
@@ -110,6 +111,8 @@ export class DoohickeyFlight {
     const root = this.root
     if (!root) return
     const p = clamp01(this.progress.get())
+    // Read before anything is written, so the reads don't force a layout mid-frame.
+    this.followCard()
     const to = wideRect()
     const frame = mixRect(this.rect ?? middleRect(), to, p)
     const radius = mix(cardRadius, tuning.open.card.radius, p)
@@ -133,6 +136,21 @@ export class DoohickeyFlight {
       faded.style.opacity = fade
     for (const shared of root.querySelectorAll<HTMLElement>('[data-doohickey-shared]'))
       this.paintShared(shared, p)
+  }
+
+  /**
+   * Where the card and its shared elements are this frame. The page behind shrinks and grows back
+   * on a spring of its own, so a card measured once (at full size, as the close starts) was where
+   * the card would be, not where it was: the open card landed on it a little large while the page
+   * was still growing, then snapped to the card. Following the card lands it on the card exactly.
+   */
+  private followCard(card = this.card) {
+    if (!card?.isConnected) return
+    this.rect = glassOf(card).getBoundingClientRect()
+    for (const shared of card.querySelectorAll<HTMLElement>('[data-doohickey-shared]')) {
+      const name = shared.dataset.doohickeyShared
+      if (name) this.sharedFrom.set(name, shared.getBoundingClientRect())
+    }
   }
 
   /** Moves a shared element from its place in the card toward its own in the open card. */
@@ -159,7 +177,12 @@ export class DoohickeyFlight {
   /** The popup mounts once the view opens: it is posed before its first paint. */
   setRoot = (root: HTMLElement | null) => {
     this.root = root
-    if (root) this.paint()
+    if (!root) return
+    this.paint()
+    // The server's picture of the open card (DoohickeyCover) gives way to the view, in the same
+    // frame. It isn't shown again: React renders it only once, and leaves its style alone.
+    const cover = document.querySelector<HTMLElement>('[data-doohickey-cover]')
+    if (cover) cover.style.display = 'none'
   }
 
   /** The screen changed size: the open card follows, and its shared elements move with it. */
@@ -188,20 +211,12 @@ export class DoohickeyFlight {
     this.motion = animate(this.progress, target, options)
   }
 
-  /** Where the card and its shared elements are: `full` measures them as at full size. */
-  private measureCard(card: HTMLElement | null, full: boolean) {
+  /** Starts over with `card`: which shared elements it has, and where it is (followCard). */
+  private measureCard(card: HTMLElement | null) {
     this.sharedFrom.clear()
     this.sharedTo.clear()
-    if (!card) {
-      this.rect = middleRect()
-      return
-    }
-    const measure = full ? fullScaleRect : (element: Element) => element.getBoundingClientRect()
-    this.rect = measure(glassOf(card))
-    for (const shared of card.querySelectorAll<HTMLElement>('[data-doohickey-shared]')) {
-      const name = shared.dataset.doohickeyShared
-      if (name) this.sharedFrom.set(name, measure(shared))
-    }
+    this.rect = card ? null : middleRect()
+    this.followCard(card)
   }
 
   /** Opens `id` out of its card, or turns a close back round (Forward straight after Back). */
@@ -213,7 +228,7 @@ export class DoohickeyFlight {
     if (!reopening) {
       this.pushed = !atOnce
       this.keyboard = card?.matches(':focus-visible') ?? false
-      this.measureCard(card, false)
+      this.measureCard(card)
     }
     this.phase = 'open'
     this.onScreen = id
@@ -244,8 +259,8 @@ export class DoohickeyFlight {
   }
 
   /**
-   * Closing: the card comes into view at full size behind the view, and the open card flies home
-   * to it as the page grows back round it.
+   * Closing: the open card flies home to the card as the page grows back round it, following the
+   * card as it goes (followCard).
    */
   close({ reduceMotion }: { reduceMotion: boolean }) {
     if (this.phase !== 'open') return
@@ -253,8 +268,12 @@ export class DoohickeyFlight {
     const id = this.onScreen
     const card = this.card?.isConnected ? this.card : id ? cardOf(id) : null
     this.card = card
-    if (card) revealReceded(glassOf(card), 'instant')
-    this.measureCard(card, true)
+    // A close the page pushed goes Back, and the router puts the page back where it was when the
+    // card was opened, so the card is where the visitor left it; scrolling here as well made the
+    // page jump as the router's scroll landed. A visit straight to the address has nowhere to go
+    // back to: there the card is brought into view first.
+    if (card && !this.pushed) revealReceded(glassOf(card), 'instant')
+    this.measureCard(card)
     if (card) recedePage(card, false, tuning.recede)
     const velocity = this.releaseVelocity
     this.releaseVelocity = undefined
@@ -270,7 +289,7 @@ export class DoohickeyFlight {
   /** A swipe takes the view from the spring and aims it at the card's full-size place. */
   hold() {
     this.stop()
-    if (this.card?.isConnected) this.measureCard(this.card, true)
+    if (this.card?.isConnected) this.measureCard(this.card)
   }
 
   /** A swipe lets go at `velocity`, in progress a second: the close it asks for starts there. */

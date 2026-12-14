@@ -1,12 +1,16 @@
 import { galleryTuning } from '#/lib/gallery-settings'
-import { spring, swiftui } from '#/lib/transition'
+import { swiftui } from '#/lib/transition'
 
 // The motion of a doohickey opening out of its card and back (src/components/doohickey-view.tsx).
 // Each spring says whether it is Apple's (DESIGN.md) or tuned.
 export const doohickeyTuning = {
   open: {
-    /** Apple's: the app open's card, 0.24 s at a damping ratio of 1. */
-    motion: spring(0.24),
+    /**
+     * Apple's: SwiftUI's `.smooth` (its default `.spring`), 0.5 s at a damping ratio of 1, the
+     * spring a `matchedGeometryEffect` moves a shared element on. The app open's 0.24 s, tried
+     * first, read as too quick for a card that only grows into a larger card.
+     */
+    motion: swiftui.smooth,
     /**
      * Our own: the open card, as wide as the screen less its padding (`narrow` below `wide` px
      * across, as on a phone, else `wide`), `height` of the screen tall, its corners `radius`.
@@ -15,8 +19,8 @@ export const doohickeyTuning = {
     /** Our own: the open card's content, but for shared elements, fades in over this last share. */
     fade: 0.4,
   },
-  /** Apple's: the app close's card, 0.336 s at 1, slower than the open as Apple's is. */
-  close: spring(0.336),
+  /** Apple's: the same `.smooth` back, as SwiftUI moves a shared element home on the same spring. */
+  close: swiftui.smooth,
   /**
    * The page behind, as the Gallery recedes it (galleryTuning.recede), so the two read as one
    * system: shrinking on Apple's Home Screen spring, growing back on our quicker one.
