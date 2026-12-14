@@ -8,14 +8,14 @@ import { toMotion } from '#/lib/transition'
 
 // A doohickey's open view flying out of its card and back (src/components/doohickey-view.tsx).
 
-// The card's corner radius (rounded-2xl), which the open view's corners start from.
+// The card's corner radius (rounded-2xl), which the open card's corners start from.
 const cardRadius = 16
 
 const cardOf = (id: string) =>
   document.querySelector<HTMLElement>(`[data-doohickey-id="${CSS.escape(id)}"]`)
 
 /** The card's glass square, the part that flies; the link also holds its caption. */
-const glassOf = (card: HTMLElement) => card.querySelector<HTMLElement>(':scope > div') ?? card
+const glassOf = (card: HTMLElement) => card.querySelector<HTMLElement>('[data-glass-pane]') ?? card
 
 /** Hides `card`'s glass while the view is out of it (data-lifted), and shows every other's. */
 function lift(card: HTMLElement | null) {
@@ -27,6 +27,12 @@ function lift(card: HTMLElement | null) {
 
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value))
 const mix = (from: number, to: number, amount: number) => from + (to - from) * amount
+const mixRect = (from: Rect, to: Rect, amount: number): Rect => ({
+  x: mix(from.x, to.x, amount),
+  y: mix(from.y, to.y, amount),
+  width: mix(from.width, to.width, amount),
+  height: mix(from.height, to.height, amount),
+})
 
 /** Where a card nobody can find (scrolled off a row that's gone) opens from: the middle. */
 function middleRect(): Rect {
@@ -40,39 +46,20 @@ function middleRect(): Rect {
 }
 
 /**
- * The open view at `progress` of the way from the card (0) to full screen (1), as SpringBoard
- * opens an app (DESIGN.md, "Opening out of something"): the full-size view is scaled down to
- * cover the card and cropped to it, never laid out again, and its scale, crop and centre ride one
- * spring. The corners shrink from the card's to none with it, our simplification of Apple's own
- * corner spring: the screen has no corners to land on.
+ * The open card: as wide as the screen less its padding, `wide.height` of the screen tall, in
+ * the middle.
  */
-function pose(card: Rect, progress: number) {
+function wideRect(): Rect {
   const width = window.innerWidth
   const height = window.innerHeight
-  const p = clamp01(progress)
-  const cover = Math.max(card.width / width, card.height / height)
-  const scale = mix(cover, 1, p)
-  // The crop, in the view's own (unscaled) pixels, and where its middle sits on screen.
-  const cropWidth = mix(card.width / cover, width, p)
-  const cropHeight = mix(card.height / cover, height, p)
-  const middleX = mix(card.x + card.width / 2, width / 2, p)
-  const middleY = mix(card.y + card.height / 2, height / 2, p)
-  const radius = (cardRadius / cover) * (1 - p)
+  const { padding, wide, height: share } = tuning.open.card
+  const pad = width < wide ? padding.narrow : padding.wide
+  const cardHeight = Math.round(height * share)
   return {
-    transform: `translate(${middleX - (scale * width) / 2}px, ${middleY - (scale * height) / 2}px) scale(${scale})`,
-    clipPath: `inset(${(height - cropHeight) / 2}px ${(width - cropWidth) / 2}px round ${radius}px)`,
-    // The crop on screen, where the card's glass fades out over it.
-    face: {
-      left: middleX - (cropWidth * scale) / 2,
-      top: middleY - (cropHeight * scale) / 2,
-      width: cropWidth * scale,
-      height: cropHeight * scale,
-      radius: radius * scale,
-      opacity: 1 - clamp01(p / tuning.face),
-      // The card's rim and shadow stay with it until it lands: the view is the page's colour, so
-      // without them its edge would vanish against the page behind it.
-      edge: 1 - clamp01((p - tuning.edge) / (1 - tuning.edge)),
-    },
+    x: pad,
+    y: Math.round((height - cardHeight) / 2),
+    width: width - 2 * pad,
+    height: cardHeight,
   }
 }
 
@@ -81,8 +68,16 @@ type Phase = 'closed' | 'open' | 'closing'
 /**
  * The flight's own state, which the view's layout effect and gestures drive and React doesn't
  * render: whether the view is open, closing or closed, the card it flies from and to, and the
- * spring under way. `progress` runs from the card (0) to full screen (1), and `paint` poses the
- * view and the card's glass from it.
+ * spring under way. `progress` runs from the card (0) to the open card (1), and `paint` poses the
+ * open view from it.
+ *
+ * The card's glass grows from its square into the open card, wide and half the screen tall, as one
+ * box (`frame`), its edges and corners riding one spring. What the open card holds is laid out
+ * once, at the open card's size (`content`), and cropped to the glass as it grows, never laid out
+ * again (DESIGN.md, "Opening out of something"). An element both cards show (a shared element,
+ * `data-doohickey-shared`) flies from its place in the card to its place in the open card, so it
+ * reads as the same thing moving; the rest fades in over the last of the way (`fade`). The page
+ * behind is covered as the card grows (`backdrop`).
  */
 export class DoohickeyFlight {
   phase: Phase = 'closed'
@@ -97,10 +92,14 @@ export class DoohickeyFlight {
   /** A swipe's speed, in progress a second, for the close it lets go (release). */
   private releaseVelocity: number | undefined
   private everOpened = false
+  /** The card's glass on screen, where the flight starts and lands. */
   private rect: Rect | null = null
+  /** Each shared element's place in the card, by name, where it starts and lands. */
+  private sharedFrom = new Map<string, Rect>()
+  /** Each shared element's place in the open card, measured once it's laid out. */
+  private sharedTo = new Map<string, Rect>()
   private motion: AnimationPlaybackControls | null = null
-  private panel: HTMLElement | null = null
-  private face: HTMLElement | null = null
+  private root: HTMLElement | null = null
 
   constructor(
     readonly progress: MotionValue<number>,
@@ -108,39 +107,77 @@ export class DoohickeyFlight {
   ) {}
 
   paint = () => {
-    const next = pose(this.rect ?? middleRect(), this.progress.get())
-    if (this.panel) {
-      this.panel.style.transform = next.transform
-      this.panel.style.clipPath = next.clipPath
+    const root = this.root
+    if (!root) return
+    const p = clamp01(this.progress.get())
+    const to = wideRect()
+    const frame = mixRect(this.rect ?? middleRect(), to, p)
+    const radius = mix(cardRadius, tuning.open.card.radius, p)
+    const backdrop = root.querySelector<HTMLElement>('[data-flight="backdrop"]')
+    if (backdrop) backdrop.style.opacity = String(p)
+    const glass = root.querySelector<HTMLElement>('[data-flight="frame"]')
+    if (glass) place(glass, frame, radius)
+    const content = root.querySelector<HTMLElement>('[data-flight="content"]')
+    if (content) {
+      place(content, to, tuning.open.card.radius)
+      // The open card's content, cropped to the glass where it has got to.
+      content.style.clipPath = `inset(${frame.y - to.y}px ${to.x + to.width - frame.x - frame.width}px ${to.y + to.height - frame.y - frame.height}px ${frame.x - to.x}px round ${radius}px)`
     }
-    const face = this.face
-    if (!face) return
-    face.style.left = `${next.face.left}px`
-    face.style.top = `${next.face.top}px`
-    face.style.width = `${next.face.width}px`
-    face.style.height = `${next.face.height}px`
-    face.style.borderRadius = `${next.face.radius}px`
-    face.style.opacity = String(next.face.edge)
-    const fill = face.firstElementChild
-    if (fill instanceof HTMLElement) fill.style.opacity = String(next.face.opacity)
+    const caption = root.querySelector<HTMLElement>('[data-flight="caption"]')
+    if (caption) {
+      caption.style.left = `${to.x}px`
+      caption.style.top = `${to.y + to.height}px`
+    }
+    const fade = String(clamp01((p - (1 - tuning.open.fade)) / tuning.open.fade))
+    for (const faded of root.querySelectorAll<HTMLElement>('[data-doohickey-fade]'))
+      faded.style.opacity = fade
+    for (const shared of root.querySelectorAll<HTMLElement>('[data-doohickey-shared]'))
+      this.paintShared(shared, p)
   }
 
-  /** The panel and the face mount with the popup: each is posed before its first paint. */
-  setPanel = (panel: HTMLElement | null) => {
-    this.panel = panel
-    if (panel) this.paint()
+  /** Moves a shared element from its place in the card toward its own in the open card. */
+  private paintShared(element: HTMLElement, p: number) {
+    const name = element.dataset.doohickeyShared ?? ''
+    const from = this.sharedFrom.get(name)
+    if (!from) {
+      // The card doesn't show it: it comes in with the rest.
+      element.style.transform = ''
+      element.style.opacity = String(clamp01((p - (1 - tuning.open.fade)) / tuning.open.fade))
+      return
+    }
+    let to = this.sharedTo.get(name)
+    if (!to) {
+      element.style.transform = ''
+      to = element.getBoundingClientRect()
+      this.sharedTo.set(name, to)
+    }
+    element.style.opacity = ''
+    element.style.transformOrigin = '0 0'
+    element.style.transform = `translate(${(from.x - to.x) * (1 - p)}px, ${(from.y - to.y) * (1 - p)}px) scale(${mix(from.width / to.width, 1, p)}, ${mix(from.height / to.height, 1, p)})`
   }
 
-  setFace = (face: HTMLElement | null) => {
-    this.face = face
-    if (face) this.paint()
+  /** The popup mounts once the view opens: it is posed before its first paint. */
+  setRoot = (root: HTMLElement | null) => {
+    this.root = root
+    if (root) this.paint()
+  }
+
+  /** The screen changed size: the open card follows, and its shared elements move with it. */
+  resize = () => {
+    this.sharedTo.clear()
+    this.paint()
+  }
+
+  /** The open card's content changed (a step): its shared elements are measured again. */
+  remeasure() {
+    this.sharedTo.clear()
   }
 
   /** Springs the view open (1) or home (0), from `velocity` in progress a second. */
   run(target: 0 | 1, velocity?: number) {
     this.motion?.stop()
     const options: ValueAnimationTransition<number> = {
-      ...toMotion(target === 1 ? tuning.open : tuning.close),
+      ...toMotion(target === 1 ? tuning.open.motion : tuning.close),
       onComplete: () => {
         this.motion = null
         if (target === 1) this.events.landed()
@@ -149,6 +186,22 @@ export class DoohickeyFlight {
     }
     if (velocity !== undefined) options.velocity = velocity
     this.motion = animate(this.progress, target, options)
+  }
+
+  /** Where the card and its shared elements are: `full` measures them as at full size. */
+  private measureCard(card: HTMLElement | null, full: boolean) {
+    this.sharedFrom.clear()
+    this.sharedTo.clear()
+    if (!card) {
+      this.rect = middleRect()
+      return
+    }
+    const measure = full ? fullScaleRect : (element: Element) => element.getBoundingClientRect()
+    this.rect = measure(glassOf(card))
+    for (const shared of card.querySelectorAll<HTMLElement>('[data-doohickey-shared]')) {
+      const name = shared.dataset.doohickeyShared
+      if (name) this.sharedFrom.set(name, measure(shared))
+    }
   }
 
   /** Opens `id` out of its card, or turns a close back round (Forward straight after Back). */
@@ -160,7 +213,7 @@ export class DoohickeyFlight {
     if (!reopening) {
       this.pushed = !atOnce
       this.keyboard = card?.matches(':focus-visible') ?? false
-      this.rect = card ? glassOf(card).getBoundingClientRect() : middleRect()
+      this.measureCard(card, false)
     }
     this.phase = 'open'
     this.onScreen = id
@@ -187,11 +240,12 @@ export class DoohickeyFlight {
     this.card = card
     lift(card)
     card?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+    this.remeasure()
   }
 
   /**
-   * Closing: the card comes into view at full size behind the view, and the view flies to it as
-   * the page grows back round it.
+   * Closing: the card comes into view at full size behind the view, and the open card flies home
+   * to it as the page grows back round it.
    */
   close({ reduceMotion }: { reduceMotion: boolean }) {
     if (this.phase !== 'open') return
@@ -199,13 +253,9 @@ export class DoohickeyFlight {
     const id = this.onScreen
     const card = this.card?.isConnected ? this.card : id ? cardOf(id) : null
     this.card = card
-    if (card) {
-      revealReceded(glassOf(card), 'instant')
-      this.rect = fullScaleRect(glassOf(card))
-      recedePage(card, false, tuning.recede)
-    } else {
-      this.rect = middleRect()
-    }
+    if (card) revealReceded(glassOf(card), 'instant')
+    this.measureCard(card, true)
+    if (card) recedePage(card, false, tuning.recede)
     const velocity = this.releaseVelocity
     this.releaseVelocity = undefined
     if (reduceMotion) {
@@ -220,7 +270,7 @@ export class DoohickeyFlight {
   /** A swipe takes the view from the spring and aims it at the card's full-size place. */
   hold() {
     this.stop()
-    if (this.card?.isConnected) this.rect = fullScaleRect(glassOf(this.card))
+    if (this.card?.isConnected) this.measureCard(this.card, true)
   }
 
   /** A swipe lets go at `velocity`, in progress a second: the close it asks for starts there. */
@@ -247,4 +297,13 @@ export class DoohickeyFlight {
     lift(null)
     if (notify) this.events.closed()
   }
+}
+
+/** Sets a fixed element's box on screen. */
+function place(element: HTMLElement, rect: Rect, radius: number) {
+  element.style.left = `${rect.x}px`
+  element.style.top = `${rect.y}px`
+  element.style.width = `${rect.width}px`
+  element.style.height = `${rect.height}px`
+  element.style.borderRadius = `${radius}px`
 }

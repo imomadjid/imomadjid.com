@@ -6,6 +6,7 @@ import type { AnimationPlaybackControls, ValueAnimationTransition } from 'motion
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 
+import { SampleButton } from '#/components/doohickey-sample'
 import { IconButton } from '#/components/ui/icon-button'
 import { useGlassPanes } from '#/components/use-glass-panes'
 import type { Doohickey } from '#/lib/doohickeys'
@@ -395,14 +396,20 @@ export function DoohickeyCarousel({
                   className="group block rounded-2xl outline-none"
                 >
                   {/* Static glass, as the homepage's link buttons wear it (#/lib/glass). Empty
-                      for now. */}
+                      for now, but for the first card's sample button. */}
                   {/* Dark glass adds light (fitted to iOS), so a card this large reads grey
                       over the dark page; black under the fill takes it down to about #2a2a2a,
                       keeping the rim light. Tuned by eye. */}
                   <div
                     data-glass-pane
-                    className="aspect-square rounded-2xl glass-surface shadow-glass group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-focus-ring group-data-lifted:invisible dark:bg-black/60"
-                  />
+                    className="relative aspect-square rounded-2xl glass-surface shadow-glass group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-focus-ring group-data-lifted:invisible dark:bg-black/60"
+                  >
+                    {item.sample === 'button' && (
+                      <span className="absolute inset-0 flex items-center justify-center">
+                        <SampleButton inCard />
+                      </span>
+                    )}
+                  </div>
                   <p className="mt-3 text-sm font-medium text-neutral-900 transition-colors duration-300 motion-reduce:transition-none dark:text-neutral-100">
                     {item.name}
                   </p>
