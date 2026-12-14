@@ -1,26 +1,23 @@
 import type { CSSProperties } from 'react'
 
 // How the homepage's contents turn into an open doohickey's, and back (src/components/
-// table-of-contents.tsx). The Doohickeys row is the hinge. Opening, it rises to sit under the logo;
-// the rows above it go as it passes them, the nearest first; the rows below go top-down, sliding
-// into an indent; and the doohickeys come in top-down after them, from the left into that indent,
-// each hung off a faint branch from the Doohickeys row. Closing runs it back: the doohickeys go
-// bottom-up, the Doohickeys row sinks to its place, the rows above come back as it passes them,
-// and the rows below slide back out of the indent. Our own timing: a beat of 35 ms between rows,
-// 240 ms fades, the rise and fall on the contents' `.smooth`.
+// table-of-contents.tsx). The Doohickeys row is the hinge. Opening, it rises to sit under the logo,
+// and everything below it rises with it as one block, by as far: the rows below fade out as it
+// goes, top-down, and the doohickeys fade in where they were, so the row under Doohickeys becomes
+// Untitled 1, and so on. The rows above it fade where they are as it passes them, the nearest
+// first. Closing runs it back. Nothing moves sideways. Our own timing: a beat of 35 ms between
+// rows, 240 ms fades, the moves on the contents' `.smooth`, all at once.
 
 const beat = 35
-/** Where the rows' second phase starts: the doohickeys coming in, or the rows below coming back. */
-const after = 120
-/** How far a row slides into or out of the indent, in px. */
-const shift = 12
+/** When the doohickeys start fading in, or the rows below them back. */
+const after = 80
 /** A row's height: a link's 32 px (min-h-8). */
 export const rowHeight = 32
 /** How far the doohickeys sit in from the Doohickeys row, room for their branches. */
 export const indent = 20
 
-/** A row's place and state: where it sits, whether it shows, and how long it waits to change. */
-type RowMotion = { x: number; y: number; shown: boolean; delay: number }
+/** A row's place and state: where it sits, whether it shows, and when its move and fade start. */
+type RowMotion = { y: number; shown: boolean; move: number; fade: number }
 
 /**
  * A row of the homepage's own (`index` among the rows under the logo), given which of them is the
@@ -28,35 +25,56 @@ type RowMotion = { x: number; y: number; shown: boolean; delay: number }
  */
 export function sectionRow(index: number, hinge: number, open: boolean): RowMotion {
   const home = index * rowHeight
-  if (index === hinge)
+  const rise = Math.max(0, hinge) * rowHeight
+  if (index === hinge) return { y: open ? 0 : home, shown: true, move: 0, fade: 0 }
+  if (hinge >= 0 && index < hinge) {
+    // Above the hinge: it fades where it is as the hinge passes, and back as it passes again.
     return open
-      ? { x: 0, y: 0, shown: true, delay: 0 }
-      : { x: 0, y: home, shown: true, delay: beat }
-  const above = hinge >= 0 && index < hinge
-  if (open) {
-    return above
-      ? { x: 0, y: home - shift, shown: false, delay: (hinge - 1 - index) * beat }
-      : { x: shift, y: home, shown: false, delay: (index - hinge - 1) * beat }
+      ? { y: home, shown: false, move: 0, fade: (hinge - 1 - index) * beat }
+      : { y: home, shown: true, move: 0, fade: beat + index * beat }
   }
-  return above
-    ? { x: 0, y: home, shown: true, delay: beat + index * beat }
-    : { x: 0, y: home, shown: true, delay: after + (index - hinge - 1) * beat }
+  // Below it: it rises with the hinge, fading out top-down, and comes back fading in.
+  const below = index - hinge - 1
+  return open
+    ? { y: home - rise, shown: false, move: 0, fade: below * beat }
+    : { y: home, shown: true, move: 0, fade: after + below * beat }
 }
 
-/** A doohickey's row (`index` of `count`), under the hinge. */
-export function doohickeyRow(index: number, count: number, open: boolean): RowMotion {
+/**
+ * A doohickey's row (`index` of `count`), under the hinge: it rises with the hinge from where the
+ * rows below it were, fading in after them, and goes back down with it, fading out bottom-up.
+ */
+export function doohickeyRow(
+  index: number,
+  count: number,
+  hinge: number,
+  open: boolean,
+): RowMotion {
   const y = (index + 1) * rowHeight
   return open
-    ? { x: 0, y, shown: true, delay: after + index * beat }
-    : { x: -shift, y, shown: false, delay: (count - 1 - index) * beat }
+    ? { y, shown: true, move: 0, fade: after + index * beat }
+    : {
+        y: y + Math.max(0, hinge) * rowHeight,
+        shown: false,
+        move: 0,
+        fade: (count - 1 - index) * beat,
+      }
 }
 
-/** A row's style for its motion: placed by `translate`, faded and blurred while it doesn't show. */
-export function rowMotionStyle({ x, y, shown, delay }: RowMotion): CSSProperties {
+/** The doohickeys' branch line, which comes and goes with the first of them. */
+export function branchLine(count: number, hinge: number, open: boolean): RowMotion {
+  return { ...doohickeyRow(0, count, hinge, open), fade: open ? after : (count - 1) * beat }
+}
+
+/**
+ * A row's style for its motion: placed by `translate`, faded and blurred while it doesn't show,
+ * its move and its fade each on their own delay (in the order of the rows' transition-property).
+ */
+export function rowMotionStyle({ y, shown, move, fade }: RowMotion): CSSProperties {
   return {
-    translate: `${x}px ${y}px`,
+    translate: `0 ${y}px`,
     opacity: shown ? 1 : 0,
     filter: shown ? 'blur(0px)' : 'blur(3px)',
-    transitionDelay: `${delay}ms`,
+    transitionDelay: `${move}ms, ${fade}ms, ${fade}ms`,
   }
 }
