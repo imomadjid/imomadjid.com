@@ -332,7 +332,7 @@ export default function DoohickeyView({
       <div
         data-flight="frame"
         aria-hidden="true"
-        className="pointer-events-none fixed glass-surface shadow-glass dark:bg-black/60"
+        className="pointer-events-none fixed glass-surface glass-card"
       />
       {/* What the open card holds, at its full size, cropped to the glass. */}
       <div data-flight="content" className="fixed">

@@ -335,12 +335,11 @@ export function DoohickeyCarousel({
                 >
                   {/* Static glass, as the homepage's link buttons wear it (#/lib/glass). Empty
                       for now, but for the first card's sample button. */}
-                  {/* Dark glass adds light (fitted to iOS), so a card this large reads grey
-                      over the dark page; black under the fill takes it down to about #2a2a2a,
-                      keeping the rim light. Tuned by eye. */}
+                  {/* glass-card: in dark, iOS's black-tinted glass, so a card this large
+                      doesn't read as a grey panel (tools/glass-doohickey). */}
                   <div
                     data-glass-pane
-                    className="relative aspect-square rounded-2xl glass-surface shadow-glass group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-focus-ring group-data-lifted:invisible dark:bg-black/60"
+                    className="relative aspect-square rounded-2xl glass-surface glass-card group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-focus-ring group-data-lifted:invisible"
                   >
                     {item.sample === 'button' && (
                       <span className="absolute inset-0 flex items-center justify-center">
