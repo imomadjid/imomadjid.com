@@ -26,6 +26,26 @@ export const defaultAmbientSettings = {
   wand: {
     depth: 0.09,
   },
+  // Glass panes standing off the wall (the Doohickeys cards, src/components/use-glass-panes.ts):
+  // the light falls on their fronts shifted toward the sun by their depth, they cast a soft
+  // shadow, and the rim facing the sun catches it. Lengths are CSS px. Tuned in a simulation
+  // and by eye; the dev tools' "Glass light" panel tunes them live.
+  glass: {
+    // How far the panes stand off the wall.
+    depth: 28,
+    // The share of the light they let through, onto the wall behind (their shadow).
+    transmission: 0.55,
+    // The share of a pane's look that is its own lit front; the rest is the wall seen through it.
+    surfaceShare: 0.62,
+    // How far the frost spreads the wall seen through a pane.
+    frost: 20,
+    // How far light scattered inside a pane softens the pattern on its front.
+    scatter: 3,
+    // The sunlit rim's strength.
+    rim: 0.6,
+    // How far the light a pane lets through spreads, per px of depth.
+    shadowSpread: 0.6,
+  },
   foliage: {
     movement: 0.7,
     speed: 1,

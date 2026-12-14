@@ -21,8 +21,37 @@ type SurfaceParams = {
   backdrop: number[]
 }
 
+const noPane = [0, 0, 0, 0]
+
+/** The glass pane fields (src/components/use-glass-panes.ts), with no panes in view. */
+const noGlass = {
+  aspect: 1,
+  pixel: 0.001,
+  source: [2.6, -2.66, 5],
+  aimX: 1.08,
+  aimY: 0.45,
+  softness: 0.65,
+  progressiveSoftness: 3,
+  transmission: 0.55,
+  surfaceShare: 0.62,
+  frost: 0.02,
+  scatter: 0.003,
+  rim: 0.6,
+  shadowSpread: 0.6,
+  paneCount: 0,
+  paneFade: [-1000, -999],
+  paneRect0: noPane,
+  paneProfile0: noPane,
+  paneRect1: noPane,
+  paneProfile1: noPane,
+  paneRect2: noPane,
+  paneProfile2: noPane,
+  paneRect3: noPane,
+  paneProfile3: noPane,
+}
+
 /** Renders the material shader into one pixel from a one-pixel lighting texture. */
-async function surfaceShader(params: SurfaceParams) {
+async function surfaceShader(params: SurfaceParams, glass: Partial<typeof noGlass> = {}) {
   const gpu = await init()
   const lighting = gpu.gpu.createTexture({
     size: [1, 1],
@@ -31,7 +60,7 @@ async function surfaceShader(params: SurfaceParams) {
   })
   const shader = effect(gpu, surfaceSource, {
     set: {
-      params,
+      params: { ...noGlass, ...glass, ...params },
       lighting,
       linearSampler: sampler(gpu, { minFilter: 'linear', magFilter: 'linear' }),
     },
@@ -50,7 +79,7 @@ async function surfaceShader(params: SurfaceParams) {
       )
     },
     render: async () => {
-      shader.set({ params })
+      shader.set({ params: { ...noGlass, ...glass, ...params } })
       frame(gpu, (current) => {
         current.pass({ target: output }, (pass) => pass.draw(shader))
       })
@@ -208,4 +237,53 @@ void test('content under the overlay keeps its contrast through the sunrise and 
   } finally {
     gpu.dispose()
   }
+})
+
+void test('a glass pane shades the wall behind it and keeps its own front lit', async () => {
+  const params: SurfaceParams = {
+    surfaceColor: [250 / 255, 250 / 255, 250 / 255],
+    night: 0,
+    intensity: 0.7,
+    warmth: 0.55,
+    direction: 0,
+    entranceDawn: 0,
+    entranceDusk: 0,
+    overlay: 0,
+    viewTop: 0,
+    viewSpan: 1,
+    backdrop: [0, 0, 0],
+  }
+  // The one pixel is the wall's middle, (-0.5, 0.5) with an aspect of 1. The sun lies off to its
+  // right at the depth it lies away, so a ray from it rises one unit across for each unit out.
+  const here = [-0.5, 0.5]
+  const depth = 0.05
+  const glass = { source: [here[0] + 5, here[1], 5], paneCount: 1 }
+  const render = async (rect: number[]) => {
+    const shader = await surfaceShader(params, {
+      ...glass,
+      paneRect0: rect,
+      paneProfile0: [0.005, depth, 0, 0],
+    })
+    try {
+      shader.light(255, 255)
+      return await shader.render()
+    } finally {
+      shader.gpu.dispose()
+    }
+  }
+  const [bare] = await render(noPane)
+  const plain = await surfaceShader(params)
+  plain.light(255, 255)
+  const [wall] = await plain.render()
+  plain.gpu.dispose()
+  assert.ok(Math.abs(bare - wall) < 0.001, `a pane of no size changes nothing: ${bare} vs ${wall}`)
+  // A pane out toward the sun, where the ray from here crosses its plane: here is in its shadow.
+  const [shaded] = await render([here[0] + depth, here[1], 0.02, 0.02])
+  assert.ok(shaded < wall - 0.05, `the shadow darkens the lit wall: ${shaded} vs ${wall}`)
+  // A pane over here, in even light: its front is lit as the wall is.
+  const [front] = await render([here[0], here[1], 0.02, 0.02])
+  assert.ok(
+    Math.abs(front - wall) < 0.002,
+    `the pane's front is lit as the wall: ${front} vs ${wall}`,
+  )
 })

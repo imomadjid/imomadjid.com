@@ -15,6 +15,8 @@ import { TableOfContents } from '#/components/table-of-contents'
 import type { PageSection } from '#/components/table-of-contents'
 import { LinkButton } from '#/components/ui/link-button'
 import { WordReveal } from '#/components/word-reveal'
+import { DevDialRoot } from '#/dev/dial-root'
+import { useGlassLightDials } from '#/dev/glass-light-dials'
 import { defaultAmbientSettings } from '#/lib/ambient-settings'
 import { recedeClass } from '#/lib/page-recede'
 import { PostmarkStamp } from '#/lib/postmark-client'
@@ -236,13 +238,21 @@ function Section({
   )
 }
 
+// The dev tools tune the Sunlit glass live in DialKit; production keeps the defaults.
+const useAmbientSettings = import.meta.env.DEV_TOOLS
+  ? useGlassLightDials
+  : () => defaultAmbientSettings
+
 function Home() {
+  const ambientSettings = useAmbientSettings()
   // While Imo's phone is in its Sleep Focus (src/lib/sleep-focus.ts); /dev/sleep plays it alone.
   const isSleeping = useSleepFocus()
 
   return (
     <main className="relative isolate flex min-h-svh justify-center overflow-x-clip px-6 pb-16">
-      <AmbientLight settings={defaultAmbientSettings} />
+      <AmbientLight settings={ambientSettings} />
+      {/* Outside the Gallery's dialogs, so its panels aren't part of an overlay. */}
+      {import.meta.env.DEV_TOOLS && <DevDialRoot />}
       <TableOfContents sections={sections} />
       {/* Stamps the visitor on their first action, wherever on the page they are. */}
       <PostmarkStamp />
@@ -256,7 +266,7 @@ function Home() {
           {/* The wand hangs from above the page to the bottom of this row, where a toggle sat. */}
           <div className="relative mb-10 flex animate-enter items-center justify-between gap-6">
             <ProfileAvatar isSleeping={isSleeping} />
-            <BlindWand settings={defaultAmbientSettings} />
+            <BlindWand settings={ambientSettings} />
           </div>
 
           <div className="space-y-8 text-base leading-[1.8] text-neutral-600 transition-colors duration-300 motion-reduce:transition-none dark:text-neutral-400">

@@ -176,3 +176,24 @@ The fits come from buttons. Over a large area, dark glass's added light reads as
 rather than glass, so a card puts black under the fill in dark (`dark:bg-black/60` on the
 Doohickeys cards, about `#2a2a2a` on the `#171717` page, tuned by eye) and keeps the rim light.
 Light glass needs nothing.
+
+### Glass in the light
+
+Glass that stands on the page (the Doohickeys cards) stands off the Sunlit wall, so the light falls
+on it as on an object in the room, not as on print. The CSS still draws the glass; the light's
+material shader adds how the room's light meets it, from the cards' rects
+(`src/components/use-glass-panes.ts`):
+
+- Its front is lit from where its ray to the sun lands on the wall, so the pattern on it is shifted
+  toward the sun by its depth (28 px off the wall): where a slat crosses its edge, it breaks. That
+  break is what reads as floating; 14 px read as frosted more than lifted, and was set aside.
+- Its front stays crisp, as a frosted window shows sharp shadows on its own face, softened a
+  little by light scattered inside it, over the wall behind it seen through its frost, blurred.
+  It doesn't dim: glass that let the light through only dimmed would read as smoked.
+- The rim facing the sun catches it, a thin band only where light falls on it.
+- It casts a faint, soft shadow away from the sun: the light it lets through, dimmed and spread.
+  It shows only where the sun falls, and follows the leaves.
+
+Large live glass isn't used for this: live glass bends only the photos and flat colour it's told
+are behind it, can't see the light, and takes a canvas per element. Values are in `glass` in
+`src/lib/ambient-settings.ts`, tuned in a simulation of the real shader and by eye.
