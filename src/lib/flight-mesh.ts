@@ -1,4 +1,4 @@
-import { integrate, snap, springOf, springResponse } from '#/lib/flight-springs'
+import { SUBSTEP, snap, springOf, springResponse } from '#/lib/flight-springs'
 import type { Spring, SpringState } from '#/lib/flight-springs'
 import type { Quad } from '#/lib/gallery-flight-geometry'
 import type { TransitionConfig } from '#/lib/transition'
@@ -198,12 +198,38 @@ export function headings(leg: DelayedLeg): number[] {
 export function stepDelayed(state: SpringState, leg: DelayedLeg, dt: number) {
   const start = leg.elapsed
   leg.elapsed += dt
+  const { targets, held, delays, ramps, springs, tolerances } = leg
+  const { values, velocities } = state
   let settled = true
-  for (const [index, target] of leg.targets.entries()) {
-    const heading = (seconds: number) => headingAt(leg, index, start + seconds)
-    integrate(state, index, heading, leg.springs[index], dt)
-    const arrived = leg.elapsed >= leg.delays[index] + leg.ramps[index]
-    if (!arrived || !snap(state, index, target, leg.tolerances[index])) settled = false
+  // integrate and headingAt inlined, in the same order of operations so the result is identical:
+  // a flight steps thousands of values a frame, and a closure per value kept the first frames of
+  // a page's first flight, before the JIT has optimised them, several times slower.
+  for (let index = 0; index < targets.length; index += 1) {
+    const target = targets[index]
+    const from = held[index]
+    const delay = delays[index]
+    const ramp = ramps[index]
+    const { omega, zeta } = springs[index]
+    let value = values[index]
+    let velocity = velocities[index]
+    for (let done = 0; done < dt; done += SUBSTEP) {
+      const h = Math.min(SUBSTEP, dt - done)
+      const along = start + (done + h) - delay
+      let heading = target
+      if (along < ramp) {
+        if (along <= 0) heading = from
+        else {
+          const t = along / ramp
+          heading = from + (target - from) * t * t * (3 - 2 * t)
+        }
+      }
+      velocity += (-omega * omega * (value - heading) - 2 * zeta * omega * velocity) * h
+      value += velocity * h
+    }
+    values[index] = value
+    velocities[index] = velocity
+    const arrived = leg.elapsed >= delay + ramp
+    if (!arrived || !snap(state, index, target, tolerances[index])) settled = false
   }
   return settled
 }

@@ -61,7 +61,7 @@ export function springStep({ omega, zeta }: Spring, t: number) {
 export type SpringState = { values: number[]; velocities: number[] }
 
 // Short enough for the stiffest spring a flight uses to integrate stably and smoothly.
-const SUBSTEP = 1 / 240
+export const SUBSTEP = 1 / 240
 
 /**
  * Moves each value toward its target on its own spring for `dt` seconds, keeping its speed, so a
@@ -88,7 +88,7 @@ export function stepSprings(
  * Moves value `index` of `state` toward its target on `spring` for `dt` seconds, the target
  * given at each moment as a function of the seconds since this call, so it can move.
  */
-export function integrate(
+function integrate(
   state: SpringState,
   index: number,
   target: (seconds: number) => number,

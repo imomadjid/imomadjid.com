@@ -3,6 +3,8 @@
 
 const decoded = new Map<string, Promise<HTMLImageElement>>()
 const ready = new Map<string, HTMLImageElement>()
+// The same photos by their absolute address, as an <img>'s `src` and `currentSrc` give it.
+const readyAt = new Map<string, HTMLImageElement>()
 
 /** The photo at `url`, decoded; loads once per page. */
 export function decodedImage(url: string): Promise<HTMLImageElement> {
@@ -10,8 +12,10 @@ export function decodedImage(url: string): Promise<HTMLImageElement> {
   if (!image) {
     const element = new Image()
     element.src = url
-    image = Promise.all([element.decode(), keepBitmap(url)]).then(() => {
+    // Kept by the absolute address the element reports, which drawable looks it up by.
+    image = Promise.all([element.decode(), keepBitmap(element.src)]).then(() => {
       ready.set(url, element)
+      readyAt.set(element.src, element)
       return element
     })
     // A failed load can be tried again.
@@ -106,7 +110,7 @@ export function drawable(image: HTMLImageElement, decoded?: ImageBitmap): Drawab
   if (image.naturalWidth === 0) return { source: image, scale: 1 }
   const bitmap = decoded ?? bitmapOf(image)
   if (bitmap) return { source: bitmap, scale: bitmap.width / image.naturalWidth }
-  const plain = ready.get(image.currentSrc || image.src)
+  const plain = readyAt.get(image.currentSrc || image.src)
   if (plain && plain.naturalWidth > 0)
     return { source: plain, scale: plain.naturalWidth / image.naturalWidth }
   return { source: image, scale: 1 }
