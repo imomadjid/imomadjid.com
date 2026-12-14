@@ -42,7 +42,8 @@ struct SurfaceParams {
   // The panes fade out to the left between these wall x's, as the row's mask fades the cards.
   paneFade: vec2f,
   // Each pane's rect (centre x, y, half width, half height) and profile (corner radius, depth,
-  // the width of its rounded edge, and how much of its light and shadow shows, 0 to 1).
+  // the width of its rounded edge, and how lit it is, 0 to 1: its shadow and, where content is lit,
+  // its face's light, which shows the plain surface unlit).
   paneRect0: vec4f,
   paneProfile0: vec4f,
   paneRect1: vec4f,
@@ -101,6 +102,9 @@ struct Paned {
   visibility: f32,
   // Added light: the sun's glint off a pane's rounded edge.
   glint: f32,
+  // How much of this point is a pane not lit yet (its profile's light below 1), which shows the
+  // plain surface: a card landing from full screen, unlit above the light, relights so.
+  unlit: f32,
 }
 
 // What glass panes do to the light here, checked against a ray-traced reference (a copy of the light
@@ -116,7 +120,7 @@ struct Paned {
 // light and glints where it mirrors the sun to the viewer, the far side falls into shade.
 // The panes share one depth (`glass.depth`), so the light they let through spreads alike.
 fn glassPanes(uv: vec2f, visibility: f32) -> Paned {
-  if (params.paneCount < 0.5) { return Paned(visibility, 0.0); }
+  if (params.paneCount < 0.5) { return Paned(visibility, 0.0, 0.0); }
   let p = vec2f((uv.x - 1.0) * params.aspect, params.viewTop + uv.y * params.viewSpan);
   let shown = smoothstep(params.paneFade.x, params.paneFade.y, p.x);
   let toSource = params.source - vec3f(p, 0.0);
@@ -135,7 +139,7 @@ fn glassPanes(uv: vec2f, visibility: f32) -> Paned {
   for (var i = 0u; i < 4u; i += 1u) {
     if (f32(i) >= params.paneCount) { break; }
     let distance = roundedBox(p - rects[i].xy, rects[i].zw, profiles[i].x);
-    let c = (1.0 - smoothstep(-params.pixel, params.pixel, distance)) * shown * profiles[i].w;
+    let c = (1.0 - smoothstep(-params.pixel, params.pixel, distance)) * shown;
     if (c > coverage) { coverage = c; on = i32(i); inside = distance; }
   }
   // The wall, unless a pane covers this point whole: what reaches it past the panes and through them.
@@ -160,7 +164,7 @@ fn glassPanes(uv: vec2f, visibility: f32) -> Paned {
       wall += params.transmission * blurredVisibility(p, spread, 16u) * held;
     }
   }
-  if (on < 0) { return Paned(wall, 0.0); }
+  if (on < 0) { return Paned(wall, 0.0, 0.0); }
   let rect = rects[on];
   let profile = profiles[on];
   let local = p - rect.xy;
@@ -216,7 +220,7 @@ fn glassPanes(uv: vec2f, visibility: f32) -> Paned {
     glint = select(0.0, mirror, inside < 0.0);
   }
   let pane = mix(behind, softened * turned, params.surfaceShare);
-  return Paned(mix(wall, pane, coverage), params.glint * glint * front * coverage);
+  return Paned(mix(wall, pane, coverage), params.glint * glint * front * coverage, coverage * (1.0 - profile.w));
 }
 
 @fragment
@@ -268,5 +272,7 @@ fn fs_main(@location(0) uv: vec2f, @builtin(position) position: vec4f) -> @locat
   }
   // Each overlay level spans two wall levels; dither the 8-bit output so gradients don't band.
   let dither = (ditherNoise(position.xy) - 0.5) / 255.0;
-  return vec4f(encodeHardLight(wall, params.backdrop) + dither, 1.0);
+  // A pane not lit yet shows the plain surface: the backdrop, which encodes as no change.
+  let shown = mix(wall, params.backdrop, paned.unlit);
+  return vec4f(encodeHardLight(shown, params.backdrop) + dither, 1.0);
 }

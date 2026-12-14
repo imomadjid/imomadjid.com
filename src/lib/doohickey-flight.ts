@@ -405,14 +405,17 @@ export class DoohickeyFlight {
   }
 
   /**
-   * Landed: the card shows again under the flying card, which sits above the Sunlit light and so is
-   * unlit, and the card's light and shadow come in as the flying card fades out over it, rather than
-   * switching on at once (the Gallery's photos land so, `expand.relight`).
+   * Landed: the flying card sits above the Sunlit light, so it is unlit, and the card under it is
+   * lit. The card takes its place at once (they are the same glass, so nothing shows the swap but
+   * the light) and relights from unlit, its face from the plain surface and its shadow from none,
+   * as the Gallery's photos do (`expand.relight`). Crossfaded instead, the two translucent fills
+   * stacked into one brighter one for a moment, a flash in dark mode, where glass is a white fill,
+   * or, faded against each other, covered less than one and dimmed it. The card's pane goes to the
+   * light unlit two frames ahead, under the flying card, so the light has drawn it by the swap.
    */
   private relight() {
     const root = this.root
     const glass = this.card?.isConnected ? glassOf(this.card) : null
-    lift(null)
     if (!root || !glass) {
       this.finishClose()
       return
@@ -423,21 +426,26 @@ export class DoohickeyFlight {
     }
     const shine = (light: number) => {
       glass.dataset.glassLight = String(light)
-      root.style.opacity = String(1 - light)
       wake()
     }
     shine(0)
-    this.motion = animate(0, 1, {
-      duration: tuning.relight,
-      ease: 'easeOut',
-      onUpdate: shine,
-      onComplete: () => {
-        this.motion = null
-        delete glass.dataset.glassLight
-        wake()
-        this.finishClose()
-      },
-    })
+    const swap = () => {
+      if (this.phase !== 'closing') return
+      root.style.opacity = '0'
+      lift(null)
+      this.motion = animate(0, 1, {
+        duration: tuning.relight,
+        ease: 'easeOut',
+        onUpdate: shine,
+        onComplete: () => {
+          this.motion = null
+          delete glass.dataset.glassLight
+          wake()
+          this.finishClose()
+        },
+      })
+    }
+    requestAnimationFrame(() => requestAnimationFrame(swap))
   }
 
   /** Undoes a relight cut short (a reopen during it): the view shows whole, every card lit. */

@@ -52,7 +52,11 @@ export type GlassPane = {
   width: number
   height: number
   radius: number
-  /** How much of the pane's light and shadow shows, 0 to 1 (1 if left out): it relights so. */
+  /**
+   * How lit the pane is, 0 to 1 (1 if left out): its shadow shows so much, and its face shows the
+   * plain surface where it is unlit. A card landing from full screen, unlit above the light,
+   * relights so.
+   */
   strength?: number
 }
 
