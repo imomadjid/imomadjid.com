@@ -1,4 +1,5 @@
 import { IconArrowLeft, IconArrowRight } from '@tabler/icons-react'
+import { Link } from '@tanstack/react-router'
 import { play } from 'cuelume'
 import { animate, useMotionValue, useReducedMotion } from 'motion/react'
 import type { AnimationPlaybackControls, ValueAnimationTransition } from 'motion/react'
@@ -7,15 +8,11 @@ import type { PointerEvent as ReactPointerEvent } from 'react'
 
 import { IconButton } from '#/components/ui/icon-button'
 import { useGlassPanes } from '#/components/use-glass-panes'
+import type { Doohickey } from '#/lib/doohickeys'
 import { wallColor } from '#/lib/sunlit-scene'
 import { swiftui, toMotion } from '#/lib/transition'
 import { tw } from '#/lib/tw'
 import { cn } from '#/lib/utils'
-
-export type Doohickey = {
-  id: string
-  name: string
-}
 
 // Arrows and a released drag glide to their card on SwiftUI's `.smooth` (DESIGN.md): a move that
 // lands in place doesn't bounce, and a drag's speed carries into it.
@@ -31,6 +28,14 @@ const projection = deceleration / (1 - deceleration) / 1000
 // below), and the light on them fades with them.
 const fadeFrom = 10
 const fadeTo = 12
+
+/** Where the light on the cards fades with them, in client px, or null below lg. */
+function cardsFade(scroller: HTMLElement): [number, number] | null {
+  if (!window.matchMedia('(min-width: 64rem)').matches) return null
+  const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
+  const left = scroller.getBoundingClientRect().left
+  return [left + fadeFrom * rem, left + fadeTo * rem]
+}
 
 /** Each card's snap position: how far the row scrolls to put it at the column's left edge. */
 function snapPoints(scroller: HTMLElement) {
@@ -214,15 +219,7 @@ export function DoohickeyCarousel({
     [position, reduceMotion, stop, updateEdges],
   )
 
-  // The cards stand off the wall in the Sunlit light. A glide or a drag moves the row from the
-  // main thread, so it's in step with the light already.
-  const cardsFade = useCallback((): [number, number] | null => {
-    const scroller = scrollerRef.current
-    if (!scroller || !window.matchMedia('(min-width: 64rem)').matches) return null
-    const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
-    const left = scroller.getBoundingClientRect().left
-    return [left + fadeFrom * rem, left + fadeTo * rem]
-  }, [])
+  // A glide or a drag moves the row from the main thread, in step with the light already.
   const driven = useCallback(() => glideRef.current !== null || drag.current?.moved === true, [])
   useGlassPanes(scrollerRef, { fade: cardsFade, driven })
 
@@ -384,18 +381,32 @@ export function DoohickeyCarousel({
           <ul className="flex w-max gap-4 px-(--gutter) py-4">
             {items.map((item) => (
               <li key={item.id} data-snap className="w-[min(22rem,calc(100vw-6rem))] snap-start">
-                {/* Static glass, as the homepage's link buttons wear it (#/lib/glass). Empty for
-                    now. */}
-                {/* Dark glass adds light (fitted to iOS), so a card this large reads grey
-                    over the dark page; black under the fill takes it down to about #2a2a2a,
-                    keeping the rim light. Tuned by eye. */}
-                <div
-                  data-glass-pane
-                  className="aspect-square rounded-2xl glass-surface shadow-glass dark:bg-black/60"
-                />
-                <p className="mt-3 text-sm font-medium text-neutral-900 transition-colors duration-300 motion-reduce:transition-none dark:text-neutral-100">
-                  {item.name}
-                </p>
+                {/* Opens the doohickey full screen at its own address, over the page
+                    (src/components/doohickey-view.tsx), which flies it out of the card's glass
+                    and hides the card's glass (data-lifted) until it lands back. Not draggable, so a
+                    mouse drag scrolls the row rather than dragging the link. */}
+                <Link
+                  to="/doohickeys/$id"
+                  params={{ id: item.id }}
+                  resetScroll={false}
+                  draggable={false}
+                  data-doohickey-id={item.id}
+                  data-cuelume-open
+                  className="group block rounded-2xl outline-none"
+                >
+                  {/* Static glass, as the homepage's link buttons wear it (#/lib/glass). Empty
+                      for now. */}
+                  {/* Dark glass adds light (fitted to iOS), so a card this large reads grey
+                      over the dark page; black under the fill takes it down to about #2a2a2a,
+                      keeping the rim light. Tuned by eye. */}
+                  <div
+                    data-glass-pane
+                    className="aspect-square rounded-2xl glass-surface shadow-glass group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-focus-ring group-data-lifted:invisible dark:bg-black/60"
+                  />
+                  <p className="mt-3 text-sm font-medium text-neutral-900 transition-colors duration-300 motion-reduce:transition-none dark:text-neutral-100">
+                    {item.name}
+                  </p>
+                </Link>
               </li>
             ))}
           </ul>

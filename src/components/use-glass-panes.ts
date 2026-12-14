@@ -9,7 +9,7 @@ const MAX_PANES = 4
 
 type Options = {
   /** The client x's between which the panes fade out to the left, or null where they don't. */
-  fade?: () => [number, number] | null
+  fade?: (scroller: HTMLElement) => [number, number] | null
   /** Whether the page itself is moving the panes this frame (a glide or a drag), not a scroll. */
   driven?: () => boolean
 }
@@ -61,7 +61,9 @@ export function useGlassPanes(scrollerRef: RefObject<HTMLElement | null>, option
         last = anchor ?? null
         const panes: GlassPane[] = []
         for (const [index, rect] of rects.entries()) {
-          if (!inViewport(rect)) continue
+          // A card lifted out to open full screen hides its glass (`data-lifted`) until it lands.
+          if (!inViewport(rect) || !elements[index].checkVisibility({ visibilityProperty: true }))
+            continue
           panes.push({
             x: rect.x + leadX,
             y: rect.y + leadY,
@@ -71,7 +73,7 @@ export function useGlassPanes(scrollerRef: RefObject<HTMLElement | null>, option
           })
           if (panes.length === MAX_PANES) break
         }
-        return { panes, fade: fade?.() ?? null }
+        return { panes, fade: fade?.(scroller) ?? null }
       },
     }
 
