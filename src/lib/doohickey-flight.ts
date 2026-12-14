@@ -4,6 +4,7 @@ import type { AnimationPlaybackControls, MotionValue, ValueAnimationTransition }
 import { doohickeyTuning as tuning } from '#/lib/doohickey-settings'
 import type { Rect } from '#/lib/gallery-flight-geometry'
 import { fullScaleRect, recedePage } from '#/lib/page-recede'
+import { glassPanes } from '#/lib/sunlit-scene'
 import { toMotion } from '#/lib/transition'
 
 // A doohickey's open view flying out of its card and back (src/components/doohickey-view.tsx).
@@ -74,12 +75,30 @@ function holdPage(held: boolean) {
 
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value))
 const mix = (from: number, to: number, amount: number) => from + (to - from) * amount
-const mixRect = (from: Rect, to: Rect, amount: number): Rect => ({
-  x: mix(from.x, to.x, amount),
-  y: mix(from.y, to.y, amount),
-  width: mix(from.width, to.width, amount),
-  height: mix(from.height, to.height, amount),
-})
+/**
+ * The box between the card (0) and the open card (1): its height grows by ratio, as a zoom does, and its shape, the width to the height, turns from the card's to the open
+ * card's on the square of the way. Mixed by difference, the width, which changes six times as much
+ * as the height, was still far from the card when the height had all but landed, so the box came in
+ * wide over the next card and squeezed into the square in the last of its way. Shaped so, it is
+ * the card's shape well before it lands, and only scales in.
+ */
+function mixRect(from: Rect, to: Rect, amount: number): Rect {
+  if (from.height <= 0 || to.height <= 0) return from
+  const height = from.height * (to.height / from.height) ** amount
+  const fromAspect = from.width / from.height
+  const toAspect = to.width / to.height
+  const width = height * fromAspect * (toAspect / fromAspect) ** (amount * amount)
+  // Each edge moves with its side's growth, so none overshoots: with the middle moving straight,
+  // the sides closing in ahead of it carried an edge past the card and back.
+  const along = (start: number, end: number, size: number) =>
+    Math.abs(end - start) < 0.5 ? amount : (size - start) / (end - start)
+  return {
+    x: mix(from.x, to.x, along(from.width, to.width, width)),
+    y: mix(from.y, to.y, along(from.height, to.height, height)),
+    width,
+    height,
+  }
+}
 
 /** Where a card nobody can find (scrolled off a row that's gone) opens from: the middle. */
 function middleRect(): Rect {
@@ -253,7 +272,7 @@ export class DoohickeyFlight {
       onComplete: () => {
         this.motion = null
         if (target === 1) this.events.landed()
-        else this.finishClose()
+        else this.relight()
       },
     }
     if (velocity !== undefined) options.velocity = velocity
@@ -280,6 +299,7 @@ export class DoohickeyFlight {
       this.measureCard(card)
     }
     this.phase = 'open'
+    this.unlight()
     this.onScreen = id
     holdPage(true)
     this.card = card
@@ -381,6 +401,50 @@ export class DoohickeyFlight {
     document.documentElement.removeAttribute('data-doohickey-layer')
     this.onScreen = null
     lift(null)
+    this.unlight()
+  }
+
+  /**
+   * Landed: the card shows again under the flying card, which sits above the Sunlit light and so is
+   * unlit, and the card's light and shadow come in as the flying card fades out over it, rather than
+   * switching on at once (the Gallery's photos land so, `expand.relight`).
+   */
+  private relight() {
+    const root = this.root
+    const glass = this.card?.isConnected ? glassOf(this.card) : null
+    lift(null)
+    if (!root || !glass) {
+      this.finishClose()
+      return
+    }
+    const wake = () => {
+      const panes = glassPanes.get()
+      if (panes) glassPanes.set(panes)
+    }
+    const shine = (light: number) => {
+      glass.dataset.glassLight = String(light)
+      root.style.opacity = String(1 - light)
+      wake()
+    }
+    shine(0)
+    this.motion = animate(0, 1, {
+      duration: tuning.relight,
+      ease: 'easeOut',
+      onUpdate: shine,
+      onComplete: () => {
+        this.motion = null
+        delete glass.dataset.glassLight
+        wake()
+        this.finishClose()
+      },
+    })
+  }
+
+  /** Undoes a relight cut short (a reopen during it): the view shows whole, every card lit. */
+  private unlight() {
+    this.root?.style.removeProperty('opacity')
+    for (const lit of document.querySelectorAll<HTMLElement>('[data-glass-light]'))
+      delete lit.dataset.glassLight
   }
 
   private finishClose() {

@@ -101,21 +101,14 @@ const link = tw(
 )
 
 // The motion of the contents' own changes: the list's height and the back arrow on SwiftUI's
-// `.smooth`; the hover's roll from the logo to "Home" on its `.bouncy`, as Scritto's bouncy preset
-// rolls the Gallery's readout. Sampled into CSS `linear()` easings (cssSpring).
+// `.smooth`, sampled into a CSS `linear()` easing (cssSpring).
 const settle = cssSpring(swiftui.smooth)
-const roll = cssSpring(swiftui.bouncy)
 const motionStyle: CSSProperties & Record<`--${string}`, string> = {
   '--settle-duration': `${settle.duration}s`,
   '--settle-ease': settle.easing,
-  '--roll-duration': `${roll.duration}s`,
-  '--roll-ease': roll.easing,
 }
 const settles = tw(
   '[transition-duration:var(--settle-duration)] [transition-timing-function:var(--settle-ease)] motion-reduce:transition-none',
-)
-const rolls = tw(
-  'transition-[translate,opacity,filter] [transition-duration:var(--roll-duration)] [transition-timing-function:var(--roll-ease)] motion-reduce:transition-none',
 )
 
 // The rows under the first, each placed by its own `translate` (src/lib/toc-swap.ts): the move on
@@ -129,22 +122,6 @@ const branches = tw(
   'pointer-events-none absolute top-0 left-0 overflow-visible fill-none stroke-neutral-300 dark:stroke-neutral-700',
 )
 
-const homeLetters = ['H', 'o', 'm', 'e']
-
-// The logo and its label roll away on the row's hover or keyboard focus, in back mode.
-const rollsAway = tw(
-  'group-hover:-translate-y-2 group-hover:opacity-0 group-hover:blur-[2px] group-has-focus-visible:-translate-y-2 group-has-focus-visible:opacity-0 group-has-focus-visible:blur-[2px]',
-)
-// The mark rolls away by its parts (the logo's three shapes, `data-part`), one after another, left
-// to right, as "Home" rolls in by its letters: each lifts and fades on the roll's spring, 30 ms
-// after the one before. The lift is in the logo's own units (40 of its 68 tall, about the 8 px the
-// letters travel at its 14 px), and the mark as a whole blurs as they go.
-const partsRollAway = tw(
-  '*:transition-[translate,opacity] *:[transition-delay:calc(var(--part,0)*30ms)] *:[transition-duration:var(--roll-duration)] *:[transition-timing-function:var(--roll-ease)] group-hover:blur-[2px] group-hover:*:-translate-y-[40px] group-hover:*:opacity-0 group-has-focus-visible:blur-[2px] group-has-focus-visible:*:-translate-y-[40px] group-has-focus-visible:*:opacity-0 motion-reduce:*:transition-none',
-)
-const rollsIn = tw(
-  'translate-y-2 opacity-0 blur-[2px] group-hover:translate-y-0 group-hover:opacity-100 group-hover:blur-none group-has-focus-visible:translate-y-0 group-has-focus-visible:opacity-100 group-has-focus-visible:blur-none',
-)
 // The row's control lies over the whole row, so the arrow and the mark are all one target.
 const control = tw(
   'absolute inset-0 cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4',
@@ -153,10 +130,8 @@ const control = tw(
 /**
  * The contents' first row, which stays as the rest swap: the page's own (About, shown as the
  * logo), or, while a doohickey is open, the way back home, the logo led by an arrow that grows in
- * beside it. Hovered or focused there, the logo rolls up and away and "Home" rolls up in after it
- * a letter at a time, as Scritto rolls text (Scritto rolls only text and numbers, so this is ours).
- * The row stays put while its control swaps under it, a link to the section or a button home, so
- * the arrow can grow in.
+ * beside it. The row stays put while its control swaps under it, a link to the section or a button
+ * home, so the arrow can grow in.
  */
 function FirstRow({
   section,
@@ -176,9 +151,8 @@ function FirstRow({
         'relative data-current:font-semibold data-current:text-neutral-950 dark:data-current:text-neutral-50',
       )}
     >
-      {/* The arrow's stroke matches the logo's at rest: 9.34 of the logo's 68 units at 14 px is
-          1.92 px, which is 3.3 of the arrow's 24 units at 14 px. As "Home" rolls in on hover or
-          keyboard focus, it eases back to Tabler's own 2 (1.17 px), a text's weight. */}
+      {/* The arrow's stroke matches the logo's: 9.34 of the logo's 68 units at 14 px is 1.92 px,
+          which is 3.3 of the arrow's 24 units at 14 px. */}
       <span
         aria-hidden="true"
         className={cn(
@@ -187,46 +161,16 @@ function FirstRow({
           back ? 'w-5 scale-100 opacity-100' : 'w-0 scale-50 opacity-0',
         )}
       >
-        <IconArrowLeft
-          size={14}
-          strokeWidth={2}
-          className={cn(
-            'shrink-0 [stroke-width:3.3] group-hover:[stroke-width:2] group-has-focus-visible:[stroke-width:2]',
-            rolls,
-            'transition-[stroke-width]',
-          )}
+        <IconArrowLeft size={14} strokeWidth={3.3} className="shrink-0" />
+      </span>
+      {Mark ? (
+        <Mark
+          aria-hidden="true"
+          className="h-3.5 w-auto [stroke-width:9.34] transition-[stroke-width] group-data-current:[stroke-width:12]"
         />
-      </span>
-      <span aria-hidden="true" className="grid items-center justify-items-start">
-        {Mark ? (
-          <Mark
-            className={cn(
-              // Drawn past its box, so its shapes aren't cut off as they roll up out of it.
-              'col-start-1 row-start-1 h-3.5 w-auto overflow-visible [stroke-width:9.34] group-data-current:[stroke-width:12]',
-              rolls,
-              'transition-[filter,stroke-width]',
-              back && partsRollAway,
-            )}
-          />
-        ) : (
-          <span className={cn('col-start-1 row-start-1', rolls, back && rollsAway)}>
-            {section.label}
-          </span>
-        )}
-        {back && (
-          <span className="col-start-1 row-start-1 flex">
-            {homeLetters.map((letter, index) => (
-              <span
-                key={letter}
-                style={{ transitionDelay: `${index * 30}ms` }}
-                className={cn('inline-block', rolls, rollsIn)}
-              >
-                {letter}
-              </span>
-            ))}
-          </span>
-        )}
-      </span>
+      ) : (
+        <span aria-hidden="true">{section.label}</span>
+      )}
       {back ? (
         <button
           type="button"

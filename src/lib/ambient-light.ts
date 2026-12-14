@@ -266,7 +266,7 @@ export async function startAmbient(
             ]
           : NO_PANE
         slots[`paneProfile${index}`] = pane
-          ? [unit(pane.radius), unit(glass.depth), unit(glass.bevel), 0]
+          ? [unit(pane.radius), unit(glass.depth), unit(glass.bevel), pane.strength ?? 1]
           : NO_PANE
       }
       return {

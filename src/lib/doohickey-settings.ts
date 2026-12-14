@@ -31,6 +31,11 @@ export const doohickeyTuning = {
   /** Apple's: the same `.smooth` back, as SwiftUI moves a shared element home on the same spring. */
   close: swiftui.smooth,
   /**
+   * Landing, the flying card (above the Sunlit light, so unlit) fades out over this many seconds
+   * over its card as the card's light and shadow come in, rather than switching on at once.
+   */
+  relight: 0.3,
+  /**
    * The page behind, as the Gallery recedes it (galleryTuning.recede), so the two read as one
    * system: shrinking on Apple's Home Screen spring, growing back on our quicker one.
    */

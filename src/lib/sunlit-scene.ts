@@ -52,6 +52,8 @@ export type GlassPane = {
   width: number
   height: number
   radius: number
+  /** How much of the pane's light and shadow shows, 0 to 1 (1 if left out): it relights so. */
+  strength?: number
 }
 
 /**
