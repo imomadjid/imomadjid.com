@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { ComponentType, SVGProps } from 'react'
 
+import { homeTocRow, rowStyle } from '#/lib/toc-swap'
+
 /**
  * A section of the page: `id` is its element's id, `label` its name in the contents. A `mark`
  * shows in place of the label, which screen readers still announce.
@@ -92,8 +94,9 @@ export function TableOfContents({ sections }: { sections: readonly PageSection[]
     >
       {/* Last, once the page's own words are in (src/routes/_home.tsx counts its slots). */}
       <ol className="animate-enter text-sm [--enter-index:10]">
-        {sections.map(({ id, label, mark: Mark }) => (
-          <li key={id}>
+        {sections.map(({ id, label, mark: Mark }, index) => (
+          // Out, row by row, while a doohickey is open: its own contents take this place.
+          <li key={id} className={homeTocRow} style={rowStyle(index)}>
             <a
               href={`#${id}`}
               aria-current={active === id ? 'true' : undefined}
