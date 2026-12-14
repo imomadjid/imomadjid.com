@@ -7,7 +7,7 @@ import type { ComponentType, CSSProperties, SVGProps } from 'react'
 import { closeDoohickey } from '#/lib/doohickey-close'
 import { doohickeys } from '#/lib/doohickeys'
 import { cssSpring } from '#/lib/flight-springs'
-import { rowStyle, tocRow } from '#/lib/toc-swap'
+import { doohickeyRow, indent, rowHeight, rowMotionStyle, sectionRow } from '#/lib/toc-swap'
 import { swiftui } from '#/lib/transition'
 import { tw } from '#/lib/tw'
 import { cn } from '#/lib/utils'
@@ -92,10 +92,6 @@ const link = tw(
   'group inline-flex min-h-8 items-center text-neutral-400 transition-[color,font-weight] duration-300 hover:text-neutral-950 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 aria-[current=page]:font-semibold aria-[current=page]:text-neutral-950 aria-[current=true]:font-semibold aria-[current=true]:text-neutral-950 motion-reduce:transition-none dark:text-neutral-600 dark:hover:text-neutral-50 dark:aria-[current=page]:text-neutral-50 dark:aria-[current=true]:text-neutral-50',
 )
 
-// A row is a link's 32 px (min-h-8): the rows below the first take that much each, so the list's
-// height follows their count, and the contents, centred, move to stay centred as it changes.
-const rowHeight = 32
-
 // The motion of the contents' own changes: the list's height and the back arrow on SwiftUI's
 // `.smooth`; the hover's roll from the logo to "Home" on its `.bouncy`, as Scritto's bouncy preset
 // rolls the Gallery's readout. Sampled into CSS `linear()` easings (cssSpring).
@@ -113,6 +109,20 @@ const settles = tw(
 const rolls = tw(
   'transition-[translate,opacity,filter] [transition-duration:var(--roll-duration)] [transition-timing-function:var(--roll-ease)] motion-reduce:transition-none',
 )
+
+// The rows under the first, each placed by its own `translate` (src/lib/toc-swap.ts): the move on
+// the contents' `.smooth`, the fade and blur over 240 ms.
+const row = tw(
+  'absolute top-0 left-0 w-max [transition-property:translate,opacity,filter] [transition-duration:var(--settle-duration),240ms,240ms] [transition-timing-function:var(--settle-ease),ease-out,ease-out] motion-reduce:transition-none',
+)
+// A doohickey's faint branch off the Doohickeys row, from its line down to the doohickey's name:
+// an elbow, curving into the row from above, and, for all but the last, the line carrying on to
+// the next. The line hangs just inside the D.
+const branch = tw(
+  'pointer-events-none absolute left-[5px] border-neutral-300 dark:border-neutral-700',
+)
+const elbow = tw(`${branch} -top-1.5 h-[22px] w-2.5 rounded-bl-md border-b border-l`)
+const carries = tw(`${branch} top-4 h-4 border-l`)
 
 const homeLetters = ['H', 'o', 'm', 'e']
 
@@ -237,9 +247,10 @@ function FirstRow({
  * so they work before hydration; `aria-current` marks the section being read.
  *
  * While a doohickey is open (`openId`, from the address) they are its contents: the first row
- * stays, turning into the way home, and the rest swap for the doohickeys row by row through a
- * staggered blur (src/lib/toc-swap.ts), the list's height following their count, so the
- * contents, centred, settle to their new middle. Picking a doohickey replaces the address, as a
+ * stays, turning into the way home, the Doohickeys row (`doohickeySection`) rises under it as the
+ * other rows go, and the doohickeys come in hung off it on faint branches (src/lib/toc-swap.ts
+ * sets out the choreography), the list's height following the rows, so the contents, centred,
+ * settle to their new middle. Picking a doohickey replaces the address, as a
  * step does. They rise above the open view (z-45 over its z-40) while it is there, from the
  * address on the server or the `data-doohickey-layer` the flight sets until the view has gone,
  * and are unlit by the Sunlit light meanwhile; the wall is covered then.
@@ -247,10 +258,13 @@ function FirstRow({
 export function TableOfContents({
   sections,
   openId = null,
+  doohickeySection,
   enter = true,
 }: {
   sections: readonly PageSection[]
   openId?: string | null
+  /** The section the doohickeys belong to, which their contents hang from. */
+  doohickeySection?: string
   /** False for a visit straight to a doohickey: its contents show at once, with its open card. */
   enter?: boolean
 }) {
@@ -261,7 +275,9 @@ export function TableOfContents({
   const [first, ...rest] = sections
   const open = openId !== null
   const openIndex = doohickeys.findIndex((item) => item.id === openId)
-  const rows = open ? doohickeys.length : rest.length
+  // The row the doohickeys hang from (src/lib/toc-swap.ts).
+  const hinge = rest.findIndex((section) => section.id === doohickeySection)
+  const rows = open ? doohickeys.length + 1 : rest.length
 
   return (
     <nav
@@ -279,22 +295,37 @@ export function TableOfContents({
           className={cn('relative transition-[height]', settles)}
           style={{ height: rows * rowHeight }}
         >
-          <ol inert={open} className="absolute top-0 left-0 w-max">
-            {rest.map(({ id, label }, index) => (
-              <li key={id} className={open ? tocRow.hidden : tocRow.shown} style={rowStyle(index)}>
+          {rest.map(({ id, label }, index) => {
+            // The Doohickeys row stays, as the open doohickey's heading, not a link.
+            const heading = open && index === hinge
+            const shown = !open || heading
+            return (
+              <div
+                key={id}
+                inert={!shown || heading}
+                aria-hidden={heading || undefined}
+                className={row}
+                style={rowMotionStyle(sectionRow(index, hinge, open))}
+              >
                 <a
                   href={`#${id}`}
-                  aria-current={active === id ? 'true' : undefined}
+                  aria-current={!open && active === id ? 'true' : undefined}
                   className={link}
                 >
                   {label}
                 </a>
-              </li>
-            ))}
-          </ol>
-          <ol inert={!open} className="absolute top-0 left-0 w-max">
+              </div>
+            )
+          })}
+          <ol aria-label="Doohickeys" inert={!open}>
             {doohickeys.map(({ id, name }, index) => (
-              <li key={id} className={open ? tocRow.shown : tocRow.hidden} style={rowStyle(index)}>
+              <li
+                key={id}
+                className={row}
+                style={rowMotionStyle(doohickeyRow(index, doohickeys.length, open))}
+              >
+                <span aria-hidden="true" className={elbow} />
+                {index < doohickeys.length - 1 && <span aria-hidden="true" className={carries} />}
                 <Link
                   to="/doohickeys/$id"
                   params={{ id }}
@@ -308,6 +339,7 @@ export function TableOfContents({
                     })
                   }}
                   className={link}
+                  style={{ paddingLeft: indent }}
                 >
                   {name}
                 </Link>
