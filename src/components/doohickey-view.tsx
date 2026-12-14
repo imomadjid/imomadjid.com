@@ -5,6 +5,7 @@ import { animate, useMotionValue, useReducedMotion } from 'motion/react'
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 
+import { DoohickeyText } from '#/components/doohickey-cover'
 import { SampleButton } from '#/components/doohickey-sample'
 import { IconButton } from '#/components/ui/icon-button'
 import { setDoohickeyCloser } from '#/lib/doohickey-close'
@@ -328,14 +329,13 @@ export default function DoohickeyView({
       <div data-flight="content" className="fixed">
         <DoohickeyContent id={shownId} direction={direction} reduceMotion={reduceMotion} />
       </div>
-      {/* Its name under it, as the cards are captioned. */}
-      <div data-flight="caption" data-doohickey-fade className="fixed pt-3">
-        <h2
-          id="doohickey-title"
-          className="text-sm font-medium text-neutral-900 transition-colors duration-300 motion-reduce:transition-none dark:text-neutral-100"
-        >
-          {doohickey?.name}
-        </h2>
+      {/* Its name and text under it, in the homepage's column; scrolls if the screen is short. */}
+      <div
+        data-flight="caption"
+        data-doohickey-fade
+        className="fixed inset-x-0 bottom-0 overflow-y-auto overscroll-contain"
+      >
+        <DoohickeyText name={doohickey?.name} titleId="doohickey-title" />
       </div>
       <DoohickeyControls shown={landed && !closing} onBack={requestClose} swipe={swipe} />
     </section>
