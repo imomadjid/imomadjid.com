@@ -243,7 +243,8 @@ export class DoohickeyFlight {
     // Read before anything is written, so the reads don't force a layout mid-frame.
     this.followCard()
     const to = wideRect()
-    const frame = mixRect(this.rect ?? middleRect(), to, p)
+    const card = this.rect ?? middleRect()
+    const frame = mixRect(card, to, p)
     layered(root, p < 1)
     const backdrop = root.querySelector<HTMLElement>('[data-flight="backdrop"]')
     if (backdrop) backdrop.style.opacity = String(p)
@@ -270,8 +271,14 @@ export class DoohickeyFlight {
       text.style.opacity = leaving ? fade : ''
       text.style.filter = leaving ? `blur(${(1 - Number(fade)) * 8}px)` : ''
     }
+    // How far the glass has grown, which its shared elements go by, so they ride on it: moved
+    // straight by the spring, the title ran ahead of the glass, which grows by ratio.
+    const grown =
+      Math.abs(to.height - card.height) < 0.5
+        ? p
+        : (frame.height - card.height) / (to.height - card.height)
     for (const shared of root.querySelectorAll<HTMLElement>('[data-doohickey-shared]'))
-      this.paintShared(shared, p)
+      this.paintShared(shared, p, { card, to, frame, grown })
   }
 
   /**
@@ -289,8 +296,16 @@ export class DoohickeyFlight {
     }
   }
 
-  /** Moves a shared element from its place in the card toward its own in the open card. */
-  private paintShared(element: HTMLElement, p: number) {
+  /**
+   * Moves a shared element from its place in the card toward its own in the open card, held where
+   * it is on the glass: its offset from the glass's corner and its size go from the card's to the
+   * open card's as the glass grows.
+   */
+  private paintShared(
+    element: HTMLElement,
+    p: number,
+    { card, to: open, frame, grown }: { card: Rect; to: Rect; frame: Rect; grown: number },
+  ) {
     const name = element.dataset.doohickeyShared ?? ''
     const from = this.sharedFrom.get(name)
     if (!from) {
@@ -310,7 +325,9 @@ export class DoohickeyFlight {
     // card's picture of it has no hover look, and would switch to it in the first frame.
     element.style.pointerEvents = p < 1 ? 'none' : ''
     element.style.transformOrigin = '0 0'
-    element.style.transform = `translate(${(from.x - to.x) * (1 - p)}px, ${(from.y - to.y) * (1 - p)}px) scale(${mix(from.width / to.width, 1, p)}, ${mix(from.height / to.height, 1, p)})`
+    const x = frame.x + mix(from.x - card.x, to.x - open.x, grown)
+    const y = frame.y + mix(from.y - card.y, to.y - open.y, grown)
+    element.style.transform = `translate(${x - to.x}px, ${y - to.y}px) scale(${mix(from.width / to.width, 1, grown)}, ${mix(from.height / to.height, 1, grown)})`
   }
 
   /** The popup mounts once the view opens: it is posed before its first paint. */

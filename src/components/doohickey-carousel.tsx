@@ -364,9 +364,9 @@ export function DoohickeyCarousel({
         <ProgressiveBlur toward="left" className={leftEdge} />
         <ProgressiveBlur toward="right" className={rightEdge} />
       </div>
-      {/* Ghost buttons sit 9px in from their icons; pulling the row back puts the first arrow on
-          the column's edge. */}
-      <div className="mt-4 -ml-[9px] flex gap-1">
+      {/* Ghost buttons sit 9px in from their icons; pulling the row out puts the last arrow on
+          the column's right edge. */}
+      <div className="mt-4 -mr-[9px] flex justify-end gap-1">
         <IconButton
           aria-label="Previous"
           focusableWhenDisabled

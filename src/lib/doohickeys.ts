@@ -5,6 +5,8 @@ export type Doohickey = {
   /** Its address: /doohickeys/<id>. */
   id: string
   name: string
+  /** When it was made, as year and month (1 to 12). */
+  made: { year: number; month: number }
   /** A placeholder its card and open card both show, to try a shared element on. */
   sample?: 'button'
 }
@@ -12,11 +14,20 @@ export type Doohickey = {
 // Placeholders until the real doohickeys go in.
 export const doohickeys: readonly Doohickey[] = [
   // The first holds a sample button, to try the shared element with.
-  { id: 'untitled-1', name: 'Untitled 1', sample: 'button' },
-  { id: 'untitled-2', name: 'Untitled 2' },
-  { id: 'untitled-3', name: 'Untitled 3' },
-  { id: 'untitled-4', name: 'Untitled 4' },
+  { id: 'untitled-1', name: 'Untitled 1', made: { year: 2026, month: 12 }, sample: 'button' },
+  { id: 'untitled-2', name: 'Untitled 2', made: { year: 2026, month: 12 } },
+  { id: 'untitled-3', name: 'Untitled 3', made: { year: 2026, month: 12 } },
+  { id: 'untitled-4', name: 'Untitled 4', made: { year: 2026, month: 12 } },
 ]
+
+/** When a doohickey was made, as the Gallery's camera label is set: `DEC 2026`. */
+export function madeLabel({ year, month }: Doohickey['made']): string {
+  const name = new Date(Date.UTC(year, month - 1)).toLocaleString('en', {
+    month: 'short',
+    timeZone: 'UTC',
+  })
+  return `${name} ${year}`.toUpperCase()
+}
 
 export function doohickeyById(id: string): Doohickey | undefined {
   return doohickeys.find((item) => item.id === id)
