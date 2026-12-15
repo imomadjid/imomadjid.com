@@ -1,5 +1,6 @@
 import { createFileRoute, notFound } from '@tanstack/react-router'
 
+import { loadDoohickeyView } from '#/components/doohickey-view-loader'
 import { doohickeyById } from '#/lib/doohickeys'
 
 // A doohickey open full screen over the homepage. The homepage's layout (src/routes/_home.tsx)
@@ -10,7 +11,7 @@ export const Route = createFileRoute('/_home/doohickeys/$id')({
   loader: async ({ params }) => {
     const doohickey = doohickeyById(params.id)
     if (!doohickey) throw notFound()
-    await import('#/components/doohickey-view')
+    await loadDoohickeyView()
     return { name: doohickey.name }
   },
   head: ({ loaderData }) => ({

@@ -20,13 +20,13 @@ export const doohickeys: readonly Doohickey[] = [
   { id: 'untitled-4', name: 'Untitled 4', made: { year: 2026, month: 12 } },
 ]
 
+// Made once: `toLocaleString` with options builds a formatter on every call, on every render.
+let monthName: Intl.DateTimeFormat | undefined
+
 /** When a doohickey was made, as the Gallery's camera label is set: `DEC 2026`. */
 export function madeLabel({ year, month }: Doohickey['made']): string {
-  const name = new Date(Date.UTC(year, month - 1)).toLocaleString('en', {
-    month: 'short',
-    timeZone: 'UTC',
-  })
-  return `${name} ${year}`.toUpperCase()
+  monthName ??= new Intl.DateTimeFormat('en', { month: 'short', timeZone: 'UTC' })
+  return `${monthName.format(Date.UTC(year, month - 1))} ${year}`.toUpperCase()
 }
 
 export function doohickeyById(id: string): Doohickey | undefined {
