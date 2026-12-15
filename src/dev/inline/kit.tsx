@@ -20,6 +20,8 @@ export type InlineConcept = {
   needs?: string
   /** Credits for fonts, sets or references it borrows from, with licences. */
   credits?: string
+  /** What round 2 changed, in a line or two, answering Imo's round-1 note. */
+  changed?: string
   /** Renders a sentence or paragraph of the About copy with the element in it. */
   Demo: ComponentType
 }
@@ -27,10 +29,10 @@ export type InlineConcept = {
 /** The About section's copy as it stands, for concepts to quote or rewrite. */
 export const aboutCopy = {
   intro:
-    'Hey, I’m Imo. I’m a software engineer based in Jakarta, but in the fast-paced, messy world of tech we’re in, I like to think my love for design, engineering, and product makes me worthy of being called a design engineer.',
+    'Hey, I’m Imo. I’m a software engineer based in Jakarta, but in the fast-paced, messy world of tech we’re in, my love for design, engineering, and product is why I’d call myself a design engineer.',
   work: 'I’m a software engineer at DocDraft, building experiences that help Americans through high-stress, anxious legal situations. Before that, I was a UX engineer at Meeting.ai, where I designed and built apps across web and mobile that use AI before, during, and after meetings.',
   academy:
-    'I was lucky enough to get selected for the Apple Developer Academy, where I learned to build native experiences for the Apple ecosystem alongside world-class developers and mentors, in an environment even Steve Jobs would love.',
+    'I was selected for the Apple Developer Academy, where I learned to build native experiences for the Apple ecosystem alongside world-class developers and mentors. It was what Steve Jobs would call “insanely great”: unlike anything else I’ve known in Indonesia, and a little like being at Apple Park.',
   taste:
     'I want you to guess my taste in design and engineering from just playing around with this site. I’m the type of guy who cares less about what I’m building and more how to make it leave a lasting impression, something that inspires people and genuinely makes them say “wow.”',
 } as const

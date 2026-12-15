@@ -3,6 +3,7 @@ import { useCallback, useMemo, useState, useSyncExternalStore } from 'react'
 import { cn } from '#/lib/utils'
 
 import type { InlineConcept } from './inline/kit'
+import { round1Of } from './inline/round1'
 
 // Every concept module the design team wrote, in file order.
 const modules = import.meta.glob<{ concepts: InlineConcept[] }>('./inline/concepts/*.tsx', {
@@ -17,7 +18,8 @@ type Verdict = 'love' | 'maybe' | 'nope'
 type Review = { verdict?: Verdict; note?: string }
 
 // Verdicts and notes stay in this browser, so a review survives reloads and deploys.
-const storageKey = 'inline-lab:reviews'
+// Round 2 starts unrated; round 1's answers are in `./inline/round1`.
+const storageKey = 'inline-lab:reviews:r2'
 const listeners = new Set<() => void>()
 let cache: Record<string, Review> | undefined
 const readReviews = (): Record<string, Review> => {
@@ -59,6 +61,7 @@ function ConceptCard({ concept, review }: { concept: InlineConcept; review: Revi
   // Remounting the demo replays its entrance.
   const [take, setTake] = useState(0)
   const { Demo } = concept
+  const before = round1Of(concept.id)
   return (
     <article
       id={concept.id}
@@ -73,6 +76,11 @@ function ConceptCard({ concept, review }: { concept: InlineConcept; review: Revi
             {concept.name}
           </h2>
           <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">{concept.note}</p>
+          {concept.changed && (
+            <p className="mt-1 text-sm text-emerald-700 dark:text-emerald-300">
+              Round 2: {concept.changed}
+            </p>
+          )}
           {concept.needs && (
             <p className="mt-1 text-sm text-amber-700 dark:text-amber-300">
               Needs confirming: {concept.needs}
@@ -107,7 +115,13 @@ function ConceptCard({ concept, review }: { concept: InlineConcept; review: Revi
         <Demo key={take} />
       </div>
 
-      <footer className="mt-6 flex flex-wrap items-end justify-between gap-3">
+      {before && (
+        <p className="mt-6 max-w-[34rem] text-xs text-neutral-500">
+          Round 1: {before.verdict}
+          {before.note && ` — ${before.note}`}
+        </p>
+      )}
+      <footer className="mt-3 flex flex-wrap items-end justify-between gap-3">
         <input
           type="text"
           aria-label={`Note on ${concept.name}`}
