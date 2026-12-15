@@ -1,6 +1,5 @@
 import { IconArrowLeft, IconArrowRight } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
-import { play } from 'cuelume'
 import { animate, useMotionValue, useReducedMotion } from 'motion/react'
 import type { AnimationPlaybackControls, ValueAnimationTransition } from 'motion/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -286,7 +285,6 @@ export function DoohickeyCarousel({
         ? points.find((point) => point > from + 1)
         : [...points].reverse().find((point) => point < from - 1)
     if (target === undefined) return
-    play('navigate', { emphasis: 'subtle', direction: direction > 0 ? 'forward' : 'back' })
     glideTo(target)
   }
 
