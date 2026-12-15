@@ -1,4 +1,4 @@
-import { createFileRoute, Outlet, useMatch } from '@tanstack/react-router'
+import { createFileRoute, Outlet, useMatch, useRouter } from '@tanstack/react-router'
 import { lazy, Suspense, useState } from 'react'
 import type { ReactNode } from 'react'
 
@@ -6,6 +6,7 @@ import { AmbientLight } from '#/components/ambient-light'
 import { BlindWand } from '#/components/blind-wand'
 import { DoohickeyCarousel } from '#/components/doohickey-carousel'
 import { DoohickeyCover } from '#/components/doohickey-cover'
+import { loadDoohickeyView, loadedDoohickeyView } from '#/components/doohickey-view-loader'
 import { Logo } from '#/components/logo'
 import { ProfileAvatar } from '#/components/profile-avatar'
 import { ProjectList } from '#/components/project-list'
@@ -204,7 +205,7 @@ const projects = [
 
 // The open doohickey, full screen over the page. Lazy: its route's loader loads it, which a hover
 // or focus on a card preloads.
-const DoohickeyView = lazy(() => import('#/components/doohickey-view'))
+const LazyDoohickeyView = lazy(loadDoohickeyView)
 
 // Lazy, so the first load carries neither its code nor its photos.
 const GallerySection = lazy(() => import('#/components/gallery'))
@@ -253,19 +254,59 @@ const useAmbientSettings = import.meta.env.DEV_TOOLS
   ? useGlassLightDials
   : () => defaultAmbientSettings
 
-function Home() {
-  const ambientSettings = useAmbientSettings()
-  // The doohickey open at /doohickeys/<id>, if any.
-  const openId = useMatch({
-    from: '/_home/doohickeys/$id',
-    shouldThrow: false,
-    select: (match) => match.params.id,
-  })
-  // Mounted from the first open on, so its close can play out after the URL is back at /.
+const doohickeyRoute = '/_home/doohickeys/$id'
+
+/**
+ * The doohickey open at /doohickeys/<id>, if any. Only what follows it reads it: read in `Home`,
+ * every open, step and close rendered the whole page again, the Gallery and the postmark pile
+ * included (about 8 ms a step, 35 at a 4x slower CPU).
+ */
+const useOpenId = () =>
+  useMatch({ from: doohickeyRoute, shouldThrow: false, select: (match) => match.params.id }) ?? null
+
+/** The homepage's contents, which turn into the doohickeys' while one is open. */
+function Contents({ openedOnLoad }: { openedOnLoad: string | null }) {
+  return (
+    <TableOfContents
+      sections={sections}
+      openId={useOpenId()}
+      doohickeySection="doohickeys"
+      enter={!openedOnLoad}
+    />
+  )
+}
+
+/** The open doohickey's view, mounted from the first open on, so a close can play out at /. */
+function OpenDoohickey({ openedOnLoad }: { openedOnLoad: string | null }) {
+  const openId = useOpenId()
   const [viewed, setViewed] = useState(false)
   if (openId && !viewed) setViewed(true)
-  // A visit straight to a doohickey's address opens it already full screen.
-  const [openedOnLoad] = useState(() => openId ?? null)
+  if (!viewed) return null
+  return (
+    <Suspense>
+      <LoadedDoohickeyView openId={openId} openedOnLoad={openedOnLoad} />
+    </Suspense>
+  )
+}
+
+/**
+ * The view as it is once its code has loaded, else through `lazy`. Through `lazy` it suspended on
+ * its first render even loaded, and React holds a boundary's reveal for 300 ms after its fallback,
+ * so the first open of a visit waited a third of a second before the card moved.
+ */
+function LoadedDoohickeyView(props: { openId: string | null; openedOnLoad: string | null }) {
+  const [View] = useState(() => loadedDoohickeyView() ?? LazyDoohickeyView)
+  return <View {...props} />
+}
+
+function Home() {
+  const ambientSettings = useAmbientSettings()
+  // A visit straight to a doohickey's address opens it already full screen. Read once, not
+  // followed (useOpenId says why).
+  const router = useRouter()
+  const [openedOnLoad] = useState(
+    () => router.state.matches.find((match) => match.routeId === doohickeyRoute)?.params.id ?? null,
+  )
   // While Imo's phone is in its Sleep Focus (src/lib/sleep-focus.ts); /dev/sleep plays it alone.
   const isSleeping = useSleepFocus()
 
@@ -274,12 +315,7 @@ function Home() {
       <AmbientLight settings={ambientSettings} />
       {/* Outside the Gallery's dialogs, so its panels aren't part of an overlay. */}
       {import.meta.env.DEV_TOOLS && <DevDialRoot />}
-      <TableOfContents
-        sections={sections}
-        openId={openId ?? null}
-        doohickeySection="doohickeys"
-        enter={!openedOnLoad}
-      />
+      <Contents openedOnLoad={openedOnLoad} />
       {/* Stamps the visitor on their first action, wherever on the page they are. */}
       <PostmarkStamp />
       {/* No z-index here: a stacking context would hold the wand under the light layer. */}
@@ -410,11 +446,7 @@ function Home() {
       <div data-pile-foot className="pointer-events-none absolute inset-x-0 bottom-0" />
       {/* A visit straight to a doohickey's address paints it open from the first frame. */}
       {openedOnLoad && <DoohickeyCover id={openedOnLoad} />}
-      {viewed && (
-        <Suspense>
-          <DoohickeyView openId={openId ?? null} openedOnLoad={openedOnLoad} />
-        </Suspense>
-      )}
+      <OpenDoohickey openedOnLoad={openedOnLoad} />
       <Outlet />
     </main>
   )

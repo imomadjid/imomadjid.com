@@ -103,26 +103,63 @@ function centrePageOn(card: HTMLElement) {
 }
 
 /**
- * While a doohickey is open: the homepage behind goes inert (its column, where the cards, the
- * wand and the links are; not its contents, which stay in reach above the view), its scroll is
- * locked, and the document carries `data-doohickey-layer` until the view has gone, which keeps
- * the contents raised above it (src/components/table-of-contents.tsx). The scrollbar's width,
- * where there is one, pads the page as it goes, so nothing shifts.
+ * While a doohickey is open: the homepage's scroll is locked, and the document carries
+ * `data-doohickey-layer` until the view has gone, which keeps the contents raised above it
+ * (src/components/table-of-contents.tsx). The scrollbar's width, where there is one, pads the page
+ * as it goes, so nothing shifts.
  */
 function holdPage(held: boolean) {
   const root = document.documentElement
-  const column = document.querySelector('[data-sunlit-anchor]')
   if (held) {
-    column?.setAttribute('inert', '')
     const scrollbar = window.innerWidth - root.clientWidth
     root.style.overflow = 'hidden'
     if (scrollbar > 0) root.style.paddingRight = `${scrollbar}px`
     root.setAttribute('data-doohickey-layer', '')
   } else {
-    column?.removeAttribute('inert')
     root.style.removeProperty('overflow')
     root.style.removeProperty('padding-right')
   }
+}
+
+/** Runs `task` at an idle moment (Safari has no idle callback); returns what cancels it. */
+function whenIdle(task: () => void) {
+  if ('requestIdleCallback' in globalThis) {
+    const id = requestIdleCallback(task, { timeout: 1000 })
+    return () => cancelIdleCallback(id)
+  }
+  const id = window.setTimeout(task, 100)
+  return () => window.clearTimeout(id)
+}
+
+let inerting: (() => void) | null = null
+
+/** A close before the column went inert leaves it as it is, rather than restyling it in flight. */
+function cancelInert() {
+  inerting?.()
+  inerting = null
+}
+
+/**
+ * The homepage's column (the cards, the wand, the links; not its contents, which stay in reach
+ * above the view) is inert behind an open view. Turning it inert or back restyles all of it, some
+ * 2,000 elements: 4 to 7 ms, or 30 at a 4x slower CPU, which fell on the first frames of an open
+ * and of a close. So the column goes inert once the view has landed and comes back once it has
+ * gone, each at an idle moment, restyled there rather than in the next frame; `then` runs after.
+ * Neither flight leaves the page in reach meanwhile: the view covers it, and focus is in it.
+ */
+function inertPage(inert: boolean, then?: () => void) {
+  cancelInert()
+  const column = document.querySelector('[data-sunlit-anchor]')
+  if (!column || column.hasAttribute('inert') === inert) {
+    then?.()
+    return
+  }
+  inerting = whenIdle(() => {
+    inerting = null
+    column.toggleAttribute('inert', inert)
+    void getComputedStyle(column).visibility
+    then?.()
+  })
 }
 
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value))
@@ -163,6 +200,9 @@ function middleRect(): Rect {
   }
 }
 
+// Made once: the open card is placed every frame.
+let coarsePointer: MediaQueryList | undefined
+
 /**
  * The open card: as wide as the homepage's column and centred as it is, `height` of the screen
  * tall, at the top. On a touch screen it sits below the strip a swipe
@@ -177,7 +217,9 @@ function wideRect(): Rect {
   const cardWidth = Math.min(column, width - 2 * side)
   return {
     x: (width - cardWidth) / 2,
-    y: matchMedia('(pointer: coarse)').matches ? Math.max(pad, tuning.swipe.edge) : pad,
+    y: (coarsePointer ??= matchMedia('(pointer: coarse)')).matches
+      ? Math.max(pad, tuning.swipe.edge)
+      : pad,
     width: cardWidth,
     height: Math.round(height * share),
   }
@@ -362,6 +404,7 @@ export class DoohickeyFlight {
         if (target === 1) {
           this.textFollows = false
           this.paint()
+          inertPage(true)
           this.events.landed()
         } else this.relight()
       },
@@ -390,6 +433,8 @@ export class DoohickeyFlight {
       this.measureCard(card)
     }
     this.phase = 'open'
+    // Opened again before the last close let the column go: it stays inert.
+    cancelInert()
     // Turned round mid-close, the text comes back with the card rather than all at once.
     this.textFollows = reopening
     this.endTakeoff()
@@ -405,6 +450,7 @@ export class DoohickeyFlight {
       // A reduced-motion close fading out, turned round.
       this.root?.style.removeProperty('opacity')
       this.progress.jump(1)
+      inertPage(true)
       // Painted here: a view that mounts open is opened in a layout effect, before the effect that
       // paints on every change has subscribed, so the jump alone left it as its first paint drew it,
       // closed in the middle of the screen. (StrictMode's remount in development painted it again.)
@@ -426,7 +472,12 @@ export class DoohickeyFlight {
     this.onScreen = id
     this.card = card
     lift(card)
-    if (card) restRowOn(card)
+    // At an idle moment: read in the step, its layout forced the step's whole layout early (8 ms
+    // at a 4x slower CPU), for a row hidden behind the view, which a close rests again anyway.
+    if (card)
+      whenIdle(() => {
+        if (this.phase === 'open' && this.card === card) restRowOn(card)
+      })
     this.remeasure()
   }
 
@@ -442,8 +493,10 @@ export class DoohickeyFlight {
   close({ reduceMotion }: { reduceMotion: boolean }) {
     if (this.phase !== 'open') return
     this.phase = 'closing'
-    // The page is back in reach as the card flies home to it.
+    // The page scrolls again as the card flies home to it; it comes back in reach once the view
+    // has gone (inertPage).
     holdPage(false)
+    cancelInert()
     const id = this.onScreen
     const card = this.card?.isConnected ? this.card : id ? cardOf(id) : null
     this.card = card
@@ -505,6 +558,8 @@ export class DoohickeyFlight {
     this.phase = 'closed'
     this.everOpened = false
     holdPage(false)
+    cancelInert()
+    document.querySelector('[data-sunlit-anchor]')?.removeAttribute('inert')
     document.documentElement.removeAttribute('data-doohickey-layer')
     this.onScreen = null
     lift(null)
@@ -645,9 +700,14 @@ export class DoohickeyFlight {
     this.onScreen = null
     lift(null)
     document.documentElement.removeAttribute('data-doohickey-layer')
-    // Focus goes back to the card, as keyboard focus only if a key opened it.
-    if (this.card?.isConnected)
-      this.card.focus({ preventScroll: true, focusVisible: this.keyboard })
+    const { card, keyboard } = this
+    // Focus goes back to the card, as keyboard focus only if a key opened it, once the column is
+    // out of inert, which wouldn't take it; unless focus has gone elsewhere since.
+    inertPage(false, () => {
+      const unfocused = !document.activeElement || document.activeElement === document.body
+      if (card?.isConnected && unfocused)
+        card.focus({ preventScroll: true, focusVisible: keyboard })
+    })
     this.events.closed()
   }
 }

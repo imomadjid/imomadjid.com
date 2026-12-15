@@ -29,9 +29,13 @@ const projection = deceleration / (1 - deceleration) / 1000
 const fadeFrom = 10
 const fadeTo = 12
 
+// Made once: the Sunlit renderer asks for the fade every frame.
+let large: MediaQueryList | undefined
+
 /** Where the light on the cards fades with them, in client px, or null below lg. */
 function cardsFade(scroller: HTMLElement): [number, number] | null {
-  if (!window.matchMedia('(min-width: 64rem)').matches) return null
+  large ??= window.matchMedia('(min-width: 64rem)')
+  if (!large.matches) return null
   const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
   const left = scroller.getBoundingClientRect().left
   return [left + fadeFrom * rem, left + fadeTo * rem]
