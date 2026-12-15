@@ -3,14 +3,19 @@ import { useEffect, useRef, useState } from 'react'
 
 import { cn } from '#/lib/utils'
 
-import { Lead } from '../kit'
+import { aboutCopy, Lead } from '../kit'
+import { ambientAttr, useAmbient } from './ambient'
 import { LAND_AT, Rolling, mono, useCalm, useDepartureMono } from './shared'
 
-// Jakarta's coordinates as a cartographer's footnote, raised off the line: they decode as the
-// paragraph lands, and a click copies them.
+import './live-a.css'
+
+// Jakarta's coordinates as a surveyor's tag after the city: a teal chip in Departure Mono with a
+// beacon that keeps pinging. They decode digit by digit as the paragraph lands; a click copies
+// them, the chip saying so in the same box.
 
 const SHOWN = '6.21°S 106.85°E'
 const COPIED = '-6.2088, 106.8456'
+const SAID = 'Copied'
 const OSM = 'https://www.openstreetmap.org/?mlat=-6.2088&mlon=106.8456#map=12/-6.2088/106.8456'
 const digit = () => String(Math.floor(Math.random() * 10))
 
@@ -48,29 +53,44 @@ export function CoordinatesDemo() {
   useDepartureMono()
   const calm = useCalm()
   const shown = useDecode(SHOWN, LAND_AT, calm)
+  const root = useRef<HTMLButtonElement>(null)
+  const running = useAmbient(root)
   const [copied, setCopied] = useState(false)
   const reset = useRef(0)
   const press = useRef(0)
-  useEffect(() => () => window.clearTimeout(reset.current), [])
+  useEffect(
+    () => () => {
+      window.clearTimeout(reset.current)
+      window.clearTimeout(press.current)
+    },
+    [],
+  )
 
+  // Pressing again while it says so only keeps it saying so a little longer.
   const copy = () => {
     void navigator.clipboard?.writeText(COPIED).catch(() => {})
     play('select')
     setCopied(true)
     window.clearTimeout(reset.current)
-    reset.current = window.setTimeout(() => setCopied(false), 1800)
+    reset.current = window.setTimeout(() => setCopied(false), 1600)
   }
   const openMap = () => window.open(OSM, '_blank', 'noopener')
+  const [before, after] = aboutCopy.intro.split('Jakarta')
+  // While the digits are still cycling they are set plainly; Scritto takes over once they rest.
+  const settled = shown === SHOWN
 
   return (
     <Lead>
-      Hey, I’m Imo. I’m a software engineer based in Jakarta{' '}
+      {before}Jakarta{' '}
       <button
+        ref={root}
         type="button"
-        title="Copy Jakarta’s coordinates (Alt-click to open the map)"
+        title="Copy Jakarta’s coordinates (Alt-click opens the map)"
         aria-label={`Jakarta, ${SHOWN}. Copy the coordinates`}
+        data-ambient={ambientAttr(running)}
+        data-copied={copied || undefined}
         className={cn(
-          'group relative cursor-pointer rounded-sm align-super text-[11px] leading-none tracking-[0.02em] whitespace-nowrap text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring dark:text-neutral-500',
+          'livea-coords inline-flex cursor-copy items-center gap-[0.5em] rounded-full py-[0.36em] pr-[0.72em] pl-[0.6em] align-[0.1em] text-[0.7em] leading-none tracking-[0.02em] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring',
           mono,
         )}
         onClick={(event) => {
@@ -85,25 +105,18 @@ export function CoordinatesDemo() {
         onPointerUp={() => window.clearTimeout(press.current)}
         onPointerCancel={() => window.clearTimeout(press.current)}
       >
-        <span
-          aria-hidden="true"
-          className="underline decoration-transparent decoration-dotted underline-offset-2 transition-colors group-hover:decoration-neutral-300 dark:group-hover:decoration-neutral-600"
-        >
-          {shown}
-        </span>
-        <span
-          aria-hidden="true"
-          className={cn(
-            // Laid over what follows rather than beside it, so it never moves the line.
-            'pointer-events-none absolute top-1/2 left-full ml-1 -translate-y-1/2 rounded-full bg-surface-1 py-px pr-1 pl-1 leading-[1.3] text-neutral-400 opacity-0 shadow-[0_0_0_1px_rgb(0_0_0/0.06)] transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 dark:text-neutral-500 dark:shadow-[0_0_0_1px_rgb(255_255_255/0.08)]',
-            copied && 'text-emerald-600 opacity-100 dark:text-emerald-400',
+        <span aria-hidden="true" className="livea-beacon" />
+        {/* The coordinates' own width holds the box, whatever it says. */}
+        <span aria-hidden="true" className="inline-grid [&>*]:[grid-area:1/1]">
+          <span className="invisible">{SHOWN}</span>
+          {settled ? (
+            <Rolling value={copied ? SAID : SHOWN} trend={copied ? 1 : -1} duration={360} />
+          ) : (
+            <span>{shown}</span>
           )}
-        >
-          <Rolling value={copied ? 'Copied' : 'Copy'} values={['Copied', 'Copy']} duration={320} />
         </span>
       </button>
-      , but in the fast-paced, messy world of tech we’re in, I like to think my love for design,
-      engineering, and product makes me worthy of being called a design engineer.
+      {after}
     </Lead>
   )
 }

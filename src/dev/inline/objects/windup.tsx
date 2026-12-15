@@ -1,84 +1,87 @@
 import { play } from 'cuelume'
 import { motion, useReducedMotion } from 'motion/react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import type { KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 
 import { wakeSound } from '#/lib/sound'
 import { swiftui, toMotion } from '#/lib/transition'
-import { cn } from '#/lib/utils'
 
-import { Para, useGoogleFonts } from '../kit'
-import { useAfter, useCanHover } from './shared'
+import { Para } from '../kit'
+import { useBeat, useLive } from './ambient'
+import { useAfter } from './shared'
 
-// "wow" with a tin toy's wind-up key in its last letter. Wind the key (drag it round, or hold it)
-// and let go: the letters come alive, bouncing and hopping, as the key unwinds.
+// "wow" with a tin toy's brass key in its last letter. Winding the key (drag it round, hold it,
+// or just click it) swells the "o": the more it is wound, the bigger the wow. Let go and the
+// letters hop while the key runs down and the "o" shrinks back. Nothing around it moves: the
+// letters grow and shift by transform inside the room the word already has.
 
 const maxTurns = 4
-const letters = ['w', 'o', 'w']
-const restSettings = "'BNCE' 0, 'INFM' 0"
+/** How much larger the "o" gets, fully wound. */
+const swell = 0.85
+/** The "o"'s scale for a winding, in degrees: quick at first, so even one turn shows. */
+const grown = (wound: number) => 1 + swell * Math.pow(wound / (maxTurns * 360), 0.6)
 
 function WindUpWow() {
-  useGoogleFonts(
-    'Shantell Sans:ital,wght,BNCE,INFM,SPAC@0,300..800,-100..100,0..100,0..100;1,300..800,-100..100,0..100,0..100',
-  )
   const reduce = useReducedMotion()
-  const canHover = useCanHover()
   const out = useAfter(1000)
+  const word = useRef<HTMLSpanElement>(null)
+  const live = useLive(word)
   const bow = useRef<HTMLSpanElement>(null)
   const hub = useRef<HTMLButtonElement>(null)
   const glyphs = useRef<(HTMLSpanElement | null)[]>([])
+  const tail = useRef<HTMLSpanElement>(null)
+  const baseline = useRef<HTMLSpanElement>(null)
   // The key's turn in degrees; the turns stored are what's been wound and not yet run down.
   const angle = useRef(0)
   const wound = useRef(0)
   const held = useRef<{ last: number; pointer: number | null; at: number | null } | null>(null)
   const frame = useRef(0)
-  const [hinted, setHinted] = useState(false)
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  // Whether a hand or the toy itself has it now, and whether it makes a sound (by itself, never).
+  const busy = useRef(false)
+  const quiet = useRef(false)
 
+  const tick = () => {
+    if (!quiet.current) play('tap', { emphasis: 'subtle' })
+  }
   const paintKey = () => {
     if (bow.current) bow.current.style.transform = `rotateX(${angle.current}deg)`
   }
-  const paintLetters = (energy: number, time: number, bounce: number) => {
-    glyphs.current.forEach((glyph, index) => {
-      if (!glyph) return
-      const phase = time * 4.2 - index * 0.08 * 4.2
-      const hop = Math.max(0, Math.sin(phase * Math.PI)) * 0.18 * energy
-      glyph.style.transform = `translateY(${-hop}em)`
-      glyph.style.fontVariationSettings = `'BNCE' ${(Math.sin(time * 9 + index) * bounce).toFixed(1)}, 'INFM' ${(100 * energy).toFixed(0)}`
-    })
+  /** Draws the word: the "o" at `scale` from its foot, what follows moved along, each letter hopped. */
+  const paintWord = (scale: number, hop: (index: number) => number) => {
+    const [first, middle, last] = glyphs.current
+    if (!first || !middle || !last) return
+    // The "o" grows from where it meets the baseline, on the side of the first "w".
+    const foot = (baseline.current?.offsetTop ?? middle.offsetHeight * 0.7) - middle.offsetTop
+    middle.style.transformOrigin = `0 ${foot}px`
+    first.style.transform = `translateY(${-hop(0)}em)`
+    middle.style.transform = `translateY(${-hop(1)}em) scale(${scale.toFixed(3)})`
+    last.style.transform = `translateY(${-hop(2)}em)`
+    if (tail.current)
+      tail.current.style.transform = `translateX(${(middle.offsetWidth * (scale - 1)).toFixed(2)}px)`
   }
+  const still = () => 0
   const rest = () => {
-    for (const glyph of glyphs.current) {
-      if (!glyph) continue
-      glyph.style.transform = ''
-      glyph.style.fontVariationSettings = restSettings
-    }
+    for (const glyph of glyphs.current) if (glyph) glyph.style.transform = ''
+    if (tail.current) tail.current.style.transform = ''
+    busy.current = false
   }
-  useEffect(() => () => cancelAnimationFrame(frame.current), [])
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(frame.current)
+      clearTimeout(timer.current)
+    },
+    [],
+  )
 
   /** Adds `degrees` of winding, ticking each quarter turn, up to four turns. */
   const wind = (degrees: number) => {
     const before = wound.current
     wound.current = Math.max(0, Math.min(maxTurns * 360, wound.current + degrees))
     angle.current += wound.current - before
-    if (Math.floor(wound.current / 90) !== Math.floor(before / 90))
-      play('tap', { emphasis: 'subtle' })
+    if (Math.floor(wound.current / 90) !== Math.floor(before / 90)) tick()
     paintKey()
-  }
-
-  const startHold = (pointer: number | null, x: number, y: number) => {
-    cancelAnimationFrame(frame.current)
-    rest()
-    wakeSound()
-    held.current = { last: pointerAngle(x, y), pointer, at: null }
-    // Held still, it winds itself at a turn a second.
-    const tick = (now: number) => {
-      const state = held.current
-      if (!state) return
-      if (state.at !== null) wind(((now - state.at) / 1000) * 360)
-      state.at = now
-      frame.current = requestAnimationFrame(tick)
-    }
-    frame.current = requestAnimationFrame(tick)
+    paintWord(grown(wound.current), still)
   }
 
   const pointerAngle = (x: number, y: number) => {
@@ -89,58 +92,104 @@ function WindUpWow() {
     )
   }
 
-  const release = () => {
-    if (!held.current) return
-    held.current = null
+  /** A hand takes the key: whatever was running stops where it is, and winding goes on from there. */
+  const startHold = (pointer: number | null, x: number, y: number) => {
+    cancelAnimationFrame(frame.current)
+    clearTimeout(timer.current)
+    busy.current = true
+    quiet.current = false
+    wakeSound()
+    held.current = { last: pointerAngle(x, y), pointer, at: null }
+    // Held still, it winds itself at a turn a second.
+    const step = (now: number) => {
+      const state = held.current
+      if (!state) return
+      if (state.at !== null) wind(((now - state.at) / 1000) * 360)
+      state.at = now
+      frame.current = requestAnimationFrame(step)
+    }
+    frame.current = requestAnimationFrame(step)
+  }
+
+  /** Lets the key go: the letters live for 1.5 s a turn while it unwinds, slowing as it runs down. */
+  const run = () => {
     cancelAnimationFrame(frame.current)
     const turns = wound.current / 360
-    if (turns < 0.1) return
+    if (turns < 0.05) return rest()
     if (reduce) {
-      for (const glyph of glyphs.current)
-        if (glyph) glyph.style.fontVariationSettings = "'BNCE' 60, 'INFM' 0"
-      setTimeout(rest, 1000)
+      // No hopping: the "o" holds its size a moment, then the word is as it was.
+      paintWord(grown(wound.current), still)
       wound.current = 0
+      timer.current = setTimeout(rest, 900)
       return
     }
-    // Let go: the letters live for 1.5 s a turn while the key unwinds, slowing as it runs down.
-    const duration = turns * 1.5
+    const duration = Math.max(0.9, turns * 1.5)
     const startAngle = angle.current
     const startWound = wound.current
     let start: number | null = null
-    const run = (now: number) => {
+    const step = (now: number) => {
       start ??= now
-      const t = Math.min(1, (now - start) / 1000 / duration)
+      const time = (now - start) / 1000
+      const t = Math.min(1, time / duration)
       const unwound = 1 - (1 - t) * (1 - t)
       angle.current = startAngle - startWound * unwound
       wound.current = startWound * (1 - unwound)
       paintKey()
       const energy = 1 - t
-      paintLetters(energy, (now - start) / 1000, 80 * energy)
+      // The "o" shrinks back with the spring, quivering a little while there's go in it.
+      const scale = grown(wound.current) * (1 + Math.sin(time * 16) * 0.035 * energy)
+      paintWord(scale, (index) => {
+        const phase = time * 4.2 - index * 0.34
+        return Math.max(0, Math.sin(phase * Math.PI)) * 0.17 * energy
+      })
       if (t < 1) {
-        frame.current = requestAnimationFrame(run)
+        frame.current = requestAnimationFrame(step)
         return
       }
       wound.current = 0
       lastHop()
     }
-    frame.current = requestAnimationFrame(run)
+    frame.current = requestAnimationFrame(step)
   }
 
   /** A last little hop as the spring runs out, and a final tap. */
   const lastHop = () => {
     let start: number | null = null
-    play('tap', { emphasis: 'subtle' })
+    tick()
     const hop = (now: number) => {
       start ??= now
       const t = Math.min(1, (now - start) / 320)
-      glyphs.current.forEach((glyph) => {
-        if (glyph) glyph.style.transform = `translateY(${-Math.sin(t * Math.PI) * 0.08}em)`
-      })
+      paintWord(1, () => Math.sin(t * Math.PI) * 0.08)
       if (t < 1) frame.current = requestAnimationFrame(hop)
       else rest()
     }
     frame.current = requestAnimationFrame(hop)
   }
+
+  const release = () => {
+    if (!held.current) return
+    held.current = null
+    // A click alone is a small wind: three quarters of a turn at least.
+    if (wound.current < 270) wind(270 - wound.current)
+    run()
+  }
+
+  // Every so often the key gives itself half a turn and lets go, silently: a small wow to show
+  // what it does.
+  useBeat(live, 9000, () => {
+    if (busy.current) return
+    busy.current = true
+    quiet.current = true
+    let start: number | null = null
+    const step = (now: number) => {
+      start ??= now
+      const t = Math.min(1, (now - start) / 700)
+      wind(200 * t - wound.current)
+      if (t < 1) frame.current = requestAnimationFrame(step)
+      else run()
+    }
+    frame.current = requestAnimationFrame(step)
+  })
 
   const onPointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
     event.currentTarget.setPointerCapture(event.pointerId)
@@ -168,69 +217,64 @@ function WindUpWow() {
     release()
   }
 
+  const glyph = (index: number) => (element: HTMLSpanElement | null) => {
+    glyphs.current[index] = element
+  }
+  const letter = 'inline-block will-change-transform'
   return (
-    <span
-      className="relative mr-[0.55em] inline-block"
-      onPointerEnter={(event) => event.pointerType === 'mouse' && canHover && setHinted(true)}
-      onPointerLeave={() => setHinted(false)}
-    >
-      <span
-        className="relative z-10 font-medium text-neutral-900 dark:text-neutral-100"
-        style={{ fontFamily: "'Shantell Sans', var(--font-sans)", fontSizeAdjust: '0.52' }}
-      >
-        {letters.map((letter, index) => (
-          <span
-            key={index}
-            ref={(element) => {
-              glyphs.current[index] = element
-            }}
-            className="inline-block will-change-transform"
-            style={{ fontVariationSettings: restSettings }}
-          >
-            {letter}
-          </span>
-        ))}
-      </span>
-      {/* The key: a stem out of the last letter and a clay bow that turns about it. */}
-      <motion.span
-        aria-hidden="true"
-        className="absolute top-[58%] left-[calc(100%-0.12em)] z-0 block"
-        initial={reduce ? false : { x: '-0.3em', rotate: 12, opacity: 0 }}
-        animate={
-          out || reduce ? { x: 0, rotate: 0, opacity: 1 } : { x: '-0.3em', rotate: 12, opacity: 0 }
-        }
-        transition={toMotion(swiftui.snappy)}
-      >
-        <span className="objects-clay absolute top-[-1px] left-0 block h-[2px] w-[0.26em] rounded-full [--clay:#a8a29e] dark:[--clay:#78716c]" />
-        <span className="absolute top-[-0.45em] left-[0.18em] block h-[0.9em] w-[0.34em] [perspective:40px]">
-          <span ref={bow} className="absolute inset-0 block [transform-style:preserve-3d]">
-            <span className="objects-key-lobe absolute inset-x-0 top-0 block h-[46%] rounded-[50%]" />
-            <span className="objects-key-lobe absolute inset-x-0 bottom-0 block h-[46%] rounded-[50%]" />
-            <span className="objects-clay absolute top-1/2 left-1/2 block size-[0.16em] -translate-1/2 rounded-full [--clay:#a8a29e] dark:[--clay:#78716c]" />
-          </span>
+    <span ref={word} className="group relative inline-block whitespace-nowrap">
+      <span className="font-semibold text-neutral-900 dark:text-neutral-100">
+        <span ref={glyph(0)} className={letter}>
+          w
         </span>
-      </motion.span>
-      <button
-        ref={hub}
-        type="button"
-        aria-label="Wind up the wow: hold Space, then let go"
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={release}
-        onPointerCancel={release}
-        onKeyDown={onKeyDown}
-        onKeyUp={onKeyUp}
-        onBlur={release}
-        className="absolute top-[58%] left-[calc(100%+0.1em)] z-20 block h-[1.1em] w-[0.7em] -translate-y-1/2 cursor-grab touch-none rounded-md outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring active:cursor-grabbing"
-      />
-      <span
-        aria-hidden="true"
-        className={cn(
-          'pointer-events-none absolute -top-[0.9em] left-[calc(100%+0.35em)] font-hand text-[0.95em] whitespace-nowrap text-neutral-400 transition-[opacity,translate] duration-300 dark:text-neutral-500',
-          hinted ? 'translate-y-0 opacity-100' : 'translate-y-1 opacity-0',
-        )}
-      >
-        wind me
+        <span ref={glyph(1)} className={letter}>
+          o
+        </span>
+        {/* Marks the baseline, for the "o" to grow from. */}
+        <span ref={baseline} aria-hidden="true" className="inline-block size-0" />
+      </span>
+      {/* What follows the "o" moves along as it grows: the last letter, its key and the stop. */}
+      <span ref={tail} className="relative inline-block will-change-transform">
+        <span className="relative mr-[0.58em] inline-block font-semibold text-neutral-900 dark:text-neutral-100">
+          <span ref={glyph(2)} className={letter}>
+            w
+          </span>
+          {/* The key: a stem out of the last letter and a brass bow that turns about it. */}
+          <motion.span
+            aria-hidden="true"
+            className="absolute top-[58%] left-[calc(100%-0.12em)] z-0 block"
+            initial={{ x: '-0.3em', rotate: 12, opacity: 0 }}
+            animate={
+              out || reduce
+                ? { x: 0, rotate: 0, opacity: 1 }
+                : { x: '-0.3em', rotate: 12, opacity: 0 }
+            }
+            transition={reduce ? { duration: 0 } : toMotion(swiftui.snappy)}
+          >
+            <span className="objects-key-stem absolute top-[-1.25px] left-0 block h-[2.5px] w-[0.3em] rounded-full" />
+            <span className="absolute top-[-0.5em] left-[0.2em] block h-[1em] w-[0.42em] origin-left transition-transform duration-300 ease-out [perspective:40px] group-hover:scale-[1.18] group-hover:rotate-[8deg]">
+              <span ref={bow} className="absolute inset-0 block [transform-style:preserve-3d]">
+                <span className="objects-key-lobe absolute inset-x-0 top-0 block h-[46%] rounded-[50%]" />
+                <span className="objects-key-lobe absolute inset-x-0 bottom-0 block h-[46%] rounded-[50%]" />
+                <span className="objects-key-stem absolute top-1/2 left-1/2 block size-[0.18em] -translate-1/2 rounded-full" />
+              </span>
+            </span>
+          </motion.span>
+          <button
+            ref={hub}
+            type="button"
+            aria-label="Wind up the wow: hold or drag to wind, let go to play"
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={release}
+            onPointerCancel={release}
+            onKeyDown={onKeyDown}
+            onKeyUp={onKeyUp}
+            onBlur={release}
+            className="absolute top-[58%] left-[calc(100%+0.02em)] z-20 block h-[1.2em] w-[0.8em] -translate-y-1/2 cursor-grab touch-none rounded-md outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring active:cursor-grabbing"
+          />
+        </span>
+        .”
       </span>
     </span>
   )
@@ -243,7 +287,6 @@ function WindUpDemo() {
       site. I’m the type of guy who cares less about what I’m building and more <em>how</em> to make
       it leave a lasting impression, something that inspires people and genuinely makes them say “
       <WindUpWow />
-      .”
     </Para>
   )
 }

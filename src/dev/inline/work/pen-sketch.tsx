@@ -5,13 +5,17 @@ import { cssSpring } from '#/lib/flight-springs'
 import { swiftui } from '#/lib/transition'
 import { cn } from '#/lib/utils'
 
-import { Para } from '../kit'
-import { Pill, ink, seeded, useCalm } from './shared'
+import { AcademyPara, WorkPara } from './copy'
+import { useLive } from './live'
+import { appleMark, docdraftMark } from './logo-paths'
+import { Pill, PillLogo, seeded, useCalm, useCanHover } from './shared'
 import type { CompanyKey } from './shared'
 
-// Each pill arrives first as a quick pen wireframe of itself, outline, logo circle and a scribble
-// for the label, then the real glass pill comes into focus underneath as the sketch erases: from
-// sketch to shipped. Dwell on a pill and the sketch ghosts back over it, like tracing paper.
+// Each pill arrives first as a quick ballpoint sketch of itself: its outline in two passes, a
+// loose trace of the company's logo, a scribble for the name. Then the real glass pill comes into
+// focus underneath as the logo and the scribble erase: from sketch to shipped. The pen's outline
+// stays on, breathing a little, and resting the pointer on a pill turns its logo back into the
+// sketch of it.
 
 type Point = [number, number]
 
@@ -58,7 +62,108 @@ function stadium(w: number, h: number, t: number, grow = 0): Point {
   return [h / 2 + r * Math.cos(a), cy + r * Math.sin(a)]
 }
 
-function sketch(w: number, h: number, seed: number) {
+// Meeting.ai's mark is an image (a round blue face under headphones), so its strokes are drawn
+// by hand here, in the logo's 16 x 16 box: the face, the band over it, and the two ear cups.
+const meetingStrokes: Point[][] = [
+  [
+    [3.4, 9.6],
+    [3.9, 6.6],
+    [6.1, 4.6],
+    [8.6, 4.3],
+    [11.2, 5.4],
+    [12.7, 7.9],
+    [12.6, 10.8],
+    [11, 13.1],
+    [8.3, 14],
+    [5.5, 13.3],
+    [3.7, 11.4],
+    [3.5, 9.2],
+  ],
+  [
+    [2.2, 8.8],
+    [2.5, 5.4],
+    [4.6, 2.6],
+    [8, 1.6],
+    [11.4, 2.6],
+    [13.5, 5.4],
+    [13.8, 8.8],
+  ],
+  [
+    [2.4, 8.4],
+    [1.5, 9.6],
+    [1.7, 11.6],
+    [2.9, 12.2],
+    [3.3, 10.2],
+    [2.6, 8.5],
+  ],
+  [
+    [13.6, 8.4],
+    [14.5, 9.6],
+    [14.3, 11.6],
+    [13.1, 12.2],
+    [12.7, 10.2],
+    [13.4, 8.5],
+  ],
+]
+
+const traced = new Map<string, Point[][]>()
+/**
+ * A logo's outlines as points in a 16 x 16 box: each of `mark`'s paths walked along its length,
+ * going a little past where it started as a pen closing a loop does.
+ */
+function trace(key: string, mark: string[]) {
+  const known = traced.get(key)
+  if (known) return known
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  svg.setAttribute('width', '0')
+  svg.setAttribute('height', '0')
+  svg.style.position = 'absolute'
+  document.body.append(svg)
+  const walked = mark.map((d) => {
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+    path.setAttribute('d', d)
+    svg.append(path)
+    const length = path.getTotalLength()
+    return { path, length }
+  })
+  const longest = Math.max(...walked.map((each) => each.length))
+  const strokes = walked.map(({ path, length }) => {
+    const count = Math.max(9, Math.round((length / longest) * 30))
+    const points: Point[] = []
+    for (let i = 0; i <= count + 1; i++) {
+      const at = path.getPointAtLength((((i / count) * length) % length) + 0.001)
+      points.push([at.x, at.y])
+    }
+    return points
+  })
+  svg.remove()
+  const all = strokes.flat()
+  const left = Math.min(...all.map((p) => p[0]))
+  const top = Math.min(...all.map((p) => p[1]))
+  const width = Math.max(...all.map((p) => p[0])) - left
+  const height = Math.max(...all.map((p) => p[1])) - top
+  const scale = 14.6 / Math.max(width, height)
+  const boxed = strokes.map((stroke) =>
+    stroke.map(([x, y]): Point => [
+      8 + (x - left - width / 2) * scale,
+      8 + (y - top - height / 2) * scale,
+    ]),
+  )
+  traced.set(key, boxed)
+  return boxed
+}
+
+const logoStrokes = (company: CompanyKey) =>
+  company === 'docdraft'
+    ? trace(company, docdraftMark)
+    : company === 'apple'
+      ? trace(company, appleMark)
+      : meetingStrokes
+
+// Where LinkButton sets the logo: 10px in, 16px square, centred on the pill's height.
+const LOGO_LEFT = 10
+
+function sketch(company: CompanyKey, w: number, h: number, seed: number) {
   const random = seeded(seed)
   const jitter = (amount: number) => (random() - 0.5) * 2 * amount
   const pass = (from: number, to: number, grow: number) => {
@@ -73,15 +178,19 @@ function sketch(w: number, h: number, seed: number) {
     }
     return smooth(points)
   }
-  // The logo: a circle gone round a little more than once.
-  const circle: Point[] = []
-  const cx = 18 + jitter(0.6)
-  const cy = h / 2 + jitter(0.5)
-  for (let i = 0; i <= 22; i++) {
-    const a = -Math.PI * 0.8 + (i / 22) * Math.PI * 2.3
-    const r = 6.6 + jitter(0.5) + i * 0.04
-    circle.push([cx + r * Math.cos(a), cy + r * Math.sin(a)])
-  }
+  // The logo, loosely: its real outlines with a hand's wander in them.
+  const top = (h - 16) / 2
+  const logo = logoStrokes(company).map((stroke) => {
+    let driftX = 0
+    let driftY = 0
+    return smooth(
+      stroke.map(([x, y]): Point => {
+        driftX = (driftX + jitter(0.22)) * 0.8
+        driftY = (driftY + jitter(0.22)) * 0.8
+        return [LOGO_LEFT + x + driftX + jitter(0.12), top + y + driftY + jitter(0.12)]
+      }),
+    )
+  })
   // The label: a zig-zag scribble along the line.
   const zig: Point[] = []
   const start = 32
@@ -92,28 +201,42 @@ function sketch(w: number, h: number, seed: number) {
     zig.push([x, h / 2 + (i % 2 ? 3.4 : -3.4) + jitter(0.8)])
   }
   return {
-    outline: [pass(0.03, 0.97, 0), pass(0.58, 1.22, 0.9)],
-    logo: smooth(circle),
+    outline: [pass(0.03, 0.985, 0.8), pass(0.58, 1.2, 1.7)],
+    logo,
     label: smooth(zig),
   }
 }
 
 const reveal = cssSpring(swiftui.smooth)
 
-// Each piece's slot in a pill's 650 ms: outline (two passes), logo, label, then the swap.
-const slots = [
-  { at: 0, for: 180 },
-  { at: 170, for: 100 },
-  { at: 260, for: 100 },
-  { at: 360, for: 140 },
+// A pill's sketch, in ms from its start: the outline's two passes, then the logo's strokes
+// shared out over LOGO_FOR, the label's scribble, and the swap to the real pill.
+const OUTLINE = [
+  { at: 0, for: 260 },
+  { at: 230, for: 150 },
 ]
-const SWAP = 500
+const LOGO_AT = 380
+const LOGO_FOR = 420
+const LABEL = { at: 800, for: 160 }
+const SWAP = 1040
+const breathe = '0.45 0 0.55 1;0.45 0 0.55 1'
 
-function SketchPill({ company, at, seed }: { company: CompanyKey; at: number; seed: number }) {
+export function SketchPill({
+  company,
+  at,
+  seed,
+}: {
+  company: CompanyKey
+  at: number
+  seed: number
+}) {
   const calm = useCalm()
+  const canHover = useCanHover()
   const pill = useRef<HTMLAnchorElement>(null)
+  const drawing = useRef<SVGSVGElement>(null)
+  const live = useLive(pill)
   const [size, setSize] = useState<{ w: number; h: number } | null>(null)
-  const [ghost, setGhost] = useState(false)
+  const [peek, setPeek] = useState(false)
   const dwell = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   useLayoutEffect(() => {
@@ -126,9 +249,23 @@ function SketchPill({ company, at, seed }: { company: CompanyKey; at: number; se
     return () => observer.disconnect()
   }, [])
   useEffect(() => () => clearTimeout(dwell.current), [])
+  // The outline breathes only while it can be seen.
+  useEffect(() => {
+    const svg = drawing.current
+    if (!svg) return
+    if (live) svg.unpauseAnimations()
+    else svg.pauseAnimations()
+  }, [live, size])
 
-  const paths = useMemo(() => (size ? sketch(size.w, size.h, seed) : null), [size, seed])
-  const pieces = paths ? [...paths.outline, paths.logo, paths.label] : []
+  const paths = useMemo(
+    () => (size ? sketch(company, size.w, size.h, seed) : null),
+    [company, size, seed],
+  )
+  // The same outline from another hand, for the pen's line to drift to and back.
+  const other = useMemo(
+    () => (size ? sketch(company, size.w, size.h, seed + 101).outline : null),
+    [company, size, seed],
+  )
 
   const pillStyle: CSSProperties = calm
     ? {}
@@ -137,57 +274,99 @@ function SketchPill({ company, at, seed }: { company: CompanyKey; at: number; se
         animationDuration: `${reveal.duration}s`,
         animationTimingFunction: reveal.easing,
       }
+  const logoShare = paths ? LOGO_FOR / paths.logo.length : 0
 
   return (
     <span
-      className="relative inline-block"
+      className="work-sketch-host relative inline-block"
+      data-peek={peek || undefined}
       onPointerEnter={(event) => {
-        if (event.pointerType !== 'mouse') return
+        if (!canHover || event.pointerType !== 'mouse') return
         clearTimeout(dwell.current)
-        dwell.current = setTimeout(() => setGhost(true), 600)
+        dwell.current = setTimeout(() => setPeek(true), 120)
       }}
       onPointerLeave={() => {
         clearTimeout(dwell.current)
-        setGhost(false)
+        setPeek(false)
       }}
+      onFocus={(event) => {
+        if (event.target.matches(':focus-visible')) setPeek(true)
+      }}
+      onBlur={() => setPeek(false)}
     >
       <span
         className={cn('inline-block', calm ? 'work-fade-in' : 'work-shipped')}
         style={pillStyle}
       >
-        <Pill ref={pill} company={company} />
+        <Pill
+          ref={pill}
+          company={company}
+          logo={<PillLogo company={company} className="work-sketch-real mr-1.5" />}
+        />
       </span>
-      {size && paths && (
+      {size && paths && other && (
         <svg
+          ref={drawing}
           aria-hidden="true"
-          className={cn('pointer-events-none absolute top-0 left-0 overflow-visible', ink)}
+          className="work-pen-ink pointer-events-none absolute top-0 left-0 overflow-visible"
           width={size.w}
           height={size.h}
           fill="none"
           stroke="currentColor"
-          strokeWidth={1.25}
+          strokeWidth={1.2}
           strokeLinecap="round"
           strokeLinejoin="round"
         >
+          {/* The outline: drawn on, and it stays. */}
+          {paths.outline.map((d, index) => (
+            <path
+              key={d}
+              d={d}
+              pathLength={1}
+              className={calm ? undefined : 'work-pen work-sketch-stay'}
+              style={
+                calm
+                  ? undefined
+                  : {
+                      animationDelay: `${at + OUTLINE[index].at}ms`,
+                      animationDuration: `${OUTLINE[index].for}ms`,
+                    }
+              }
+            >
+              {!calm && (
+                <animate
+                  attributeName="d"
+                  dur={`${5.5 + index * 1.3}s`}
+                  repeatCount="indefinite"
+                  values={`${d};${other[index]};${d}`}
+                  keyTimes="0;0.5;1"
+                  calcMode="spline"
+                  keySplines={breathe}
+                />
+              )}
+            </path>
+          ))}
+          {/* The logo and the name's scribble: drawn on, then erased as the real pill arrives. */}
           {!calm &&
-            pieces.map((d, index) => (
-              <path
-                key={d}
-                d={d}
-                pathLength={1}
-                className="work-pen work-sketch"
-                style={{
-                  animationDelay: `${at + slots[index].at}ms, ${at + SWAP + index * 25}ms`,
-                  animationDuration: `${slots[index].for}ms, 200ms`,
-                }}
-              />
-            ))}
-          {/* Tracing paper: the sketch again, faint and a pixel off, while the pointer dwells. */}
-          <g
-            className={cn('transition-opacity duration-200', ghost ? 'opacity-35' : 'opacity-0')}
-            transform="translate(1 1)"
-          >
-            {pieces.map((d) => (
+            [...paths.logo, paths.label].map((d, index) => {
+              const label = index === paths.logo.length
+              const from = label ? LABEL.at : LOGO_AT + index * logoShare
+              return (
+                <path
+                  key={d}
+                  d={d}
+                  pathLength={1}
+                  className="work-pen work-sketch"
+                  style={{
+                    animationDelay: `${at + from}ms, ${at + SWAP + index * 30}ms`,
+                    animationDuration: `${label ? LABEL.for : logoShare}ms, 220ms`,
+                  }}
+                />
+              )
+            })}
+          {/* Resting the pointer on the pill: its logo, back as the pen drew it. */}
+          <g className="work-sketch-peek">
+            {paths.logo.map((d) => (
               <path key={d} d={d} />
             ))}
           </g>
@@ -198,21 +377,15 @@ function SketchPill({ company, at, seed }: { company: CompanyKey; at: number; se
 }
 
 export function PenSketchPill() {
+  const starts = { docdraft: 400, meetingAi: 1100, apple: 1800 }
+  const seeds = { docdraft: 3, meetingAi: 11, apple: 23 }
+  const pill = (company: CompanyKey) => (
+    <SketchPill company={company} at={starts[company]} seed={seeds[company]} />
+  )
   return (
     <div className="space-y-8">
-      <Para>
-        I’m a software engineer at <SketchPill company="docdraft" at={400} seed={3} />, building
-        experiences that help Americans through high-stress, anxious legal situations. Before that,
-        I was a UX engineer at <SketchPill company="meetingAi" at={900} seed={11} />, where I
-        designed and built apps across web and mobile that use AI before, during, and after
-        meetings.
-      </Para>
-      <Para>
-        I was lucky enough to get selected for the{' '}
-        <SketchPill company="apple" at={1400} seed={23} />, where I learned to build native
-        experiences for the Apple ecosystem alongside world-class developers and mentors, in an
-        environment even Steve Jobs would love.
-      </Para>
+      <WorkPara pill={pill} />
+      <AcademyPara pill={pill} />
     </div>
   )
 }

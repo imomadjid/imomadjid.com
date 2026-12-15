@@ -1,109 +1,136 @@
-import { useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { Para } from '../kit'
-import { GrowCard, Pill, companies, mono, useHoverCard, useMono } from './shared'
+import { labAsset } from '../kit'
+import { AcademyPara, WorkPara } from './copy'
+import { useLive } from './live'
+import { GrowCard, Pill, companies, mono, useCalm, useHoverCard, useMono } from './shared'
 import type { CompanyKey } from './shared'
 
-// Hovering a pill grows a little browser window out of it: an address bar, a screenshot slot,
-// one line lifted from the copy and the role.
+// Each pill carries a tiny browser window of the company's site, its page scrolling slowly by.
+// Hovering the pill grows that window into a real one: an address bar over the page.
 
-const previews = {
-  docdraft: {
-    address: 'docdraft.ai',
-    line: 'Help through anxious legal situations',
-    role: 'Software engineer',
-    tag: 'Now',
-  },
-  meetingAi: {
-    address: 'meeting.ai',
-    line: 'AI before, during and after meetings',
-    role: 'UX engineer',
-    tag: 'Before',
-  },
-  apple: {
-    address: 'developer.apple.com/academies',
-    line: 'Native apps for the Apple ecosystem',
-    role: 'Selected',
-    tag: 'Academy',
-  },
-} satisfies Record<CompanyKey, { address: string; line: string; role: string; tag: string }>
+const sites = {
+  docdraft: { address: 'docdraft.ai', shot: labAsset('work/docdraft.webp') },
+  meetingAi: { address: 'meeting.ai', shot: labAsset('work/meeting-ai.webp') },
+  apple: { address: 'developer.apple.com/academies', shot: labAsset('work/academy.webp') },
+} satisfies Record<CompanyKey, { address: string; shot: string }>
 
-const CARD = { w: 256, h: 252 }
+const CARD = { w: 260, h: 187 }
+// How far the window must have grown before the little one it grew out of is taken away.
+const TAKEN = 0.3
+
+const lights = ['#ff5f57', '#febc2e', '#28c840']
+
+/** The window on the pill: three lights over the page, about as tall as the pill's text. */
+function MiniWindow({
+  company,
+  ref,
+}: {
+  company: CompanyKey
+  ref: (el: HTMLSpanElement | null) => void
+}) {
+  return (
+    <span ref={ref} aria-hidden="true" className="work-mini">
+      <span className="work-mini-bar">
+        {lights.map((light) => (
+          <span key={light} style={{ background: light }} />
+        ))}
+      </span>
+      <span
+        className="work-mini-page work-pan"
+        style={{ backgroundImage: `url(${sites[company].shot})` }}
+      />
+    </span>
+  )
+}
 
 function Window({ company }: { company: CompanyKey }) {
-  const preview = previews[company]
+  const site = sites[company]
   return (
-    <div className="flex size-full flex-col p-2 pt-0">
-      {/* Title bar: three neutral dots and the address, which is the link. */}
+    <div className="flex size-full flex-col p-1.5 pt-0">
+      {/* Title bar: the three lights and the address, which is the link. */}
       <div className="relative flex h-[26px] shrink-0 items-center">
-        <span aria-hidden="true" className="flex gap-[5px] pl-1">
-          {[0, 1, 2].map((dot) => (
-            <span key={dot} className="size-1.5 rounded-full bg-neutral-300 dark:bg-neutral-600" />
+        <span aria-hidden="true" className="flex gap-[5px] pl-1.5">
+          {lights.map((light) => (
+            <span key={light} className="size-[7px] rounded-full" style={{ background: light }} />
           ))}
         </span>
         <a
           href={companies[company].href}
-          className={`${mono} absolute left-1/2 max-w-[170px] -translate-x-1/2 truncate rounded-full bg-neutral-500/8 px-2 py-[3px] text-[11px] leading-none text-neutral-500 transition-colors outline-none hover:bg-neutral-500/14 hover:text-neutral-800 focus-visible:outline-1 focus-visible:outline-focus-ring dark:bg-white/6 dark:text-neutral-400 dark:hover:text-neutral-100`}
+          className={`${mono} absolute left-1/2 max-w-[168px] -translate-x-1/2 truncate rounded-full bg-neutral-500/10 px-2 py-[3px] text-[11px] leading-none text-neutral-600 transition-colors outline-none hover:bg-neutral-500/16 hover:text-neutral-900 focus-visible:outline-1 focus-visible:outline-focus-ring dark:bg-white/8 dark:text-neutral-300 dark:hover:text-neutral-50`}
         >
-          {preview.address}
+          {site.address}
         </a>
       </div>
-      {/* The screenshot slot, a placeholder until real shots exist. */}
-      <div className="relative aspect-[8/5] w-full shrink-0 overflow-hidden rounded-[8px] bg-neutral-100 ring-[0.5px] ring-black/8 dark:bg-neutral-800/80 dark:ring-white/8">
-        <div aria-hidden="true" className="absolute inset-x-4 top-4 space-y-2">
-          <span className="block h-2 w-1/3 rounded-full bg-neutral-200 dark:bg-neutral-700" />
-          <span className="block h-1.5 w-4/5 rounded-full bg-neutral-200/80 dark:bg-neutral-700/80" />
-          <span className="block h-1.5 w-3/5 rounded-full bg-neutral-200/80 dark:bg-neutral-700/80" />
-        </div>
-        <span
-          className={`${mono} absolute right-2.5 bottom-2 text-[9px] tracking-wide text-neutral-400 uppercase dark:text-neutral-500`}
-        >
-          [screenshot]
-        </span>
-      </div>
-      <p className="mt-2.5 px-1 text-[13px] leading-[1.35] text-neutral-600 dark:text-neutral-300">
-        {preview.line}
-      </p>
-      <div className="mt-2 flex items-center gap-1.5 px-1">
-        <span className="rounded-full bg-neutral-500/10 px-2 py-0.5 text-[11px] leading-4 font-medium text-neutral-700 dark:bg-white/8 dark:text-neutral-200">
-          {preview.role}
-        </span>
-        <span
-          className={`${mono} text-[10px] tracking-wide text-neutral-400 uppercase dark:text-neutral-500`}
-        >
-          {preview.tag}
-        </span>
-      </div>
+      {/* The page, scrolling slowly by (a stand-in capture until Imo picks his own shots). The
+          address above names it. */}
+      <div
+        aria-hidden="true"
+        className="work-page work-pan min-h-0 w-full flex-1 rounded-[10px] ring-[0.5px] ring-black/10 dark:ring-white/10"
+        style={{ backgroundImage: `url(${site.shot})` }}
+      />
     </div>
   )
 }
 
+type Minis = Partial<Record<CompanyKey, HTMLElement>>
+
 export function BrowserPreview() {
   useMono()
+  const calm = useCalm()
   const frame = useRef<HTMLDivElement>(null)
+  const live = useLive(frame)
   const hover = useHoverCard<CompanyKey>()
+  const [minis, setMinis] = useState<Minis>({})
+  const minisRef = useRef<Minis>({})
+  const grownRef = useRef(0)
+  const openKey = hover.open ? hover.key : null
+
+  // One ref callback a pill for good: a new one each render would unset and set it again.
+  const miniRefs = useMemo(() => {
+    const refOf = (company: CompanyKey) => (el: HTMLSpanElement | null) => {
+      if (minisRef.current[company] === (el ?? undefined)) return
+      minisRef.current = { ...minisRef.current, [company]: el ?? undefined }
+      setMinis(minisRef.current)
+    }
+    return { docdraft: refOf('docdraft'), meetingAi: refOf('meetingAi'), apple: refOf('apple') }
+  }, [])
+
+  // The little window is the big one: it leaves its pill once the big one has grown over it, and
+  // is back in place as the big one shrinks home.
+  const take = useCallback((key: CompanyKey | null, grown: number) => {
+    for (const [company, el] of Object.entries(minisRef.current))
+      el?.toggleAttribute('data-taken', company === key && grown > TAKEN)
+  }, [])
+  const keyRef = useRef<CompanyKey | null>(null)
+  useEffect(() => {
+    keyRef.current = hover.key
+    // Without motion the window only fades, so the little one goes and comes with it.
+    take(hover.key, calm ? (openKey ? 1 : 0) : grownRef.current)
+  }, [hover.key, openKey, calm, take])
+
+  const pill = (company: CompanyKey) => (
+    <Pill company={company} className="pr-[42px]" {...hover.anchor(company)}>
+      <MiniWindow company={company} ref={miniRefs[company]} />
+    </Pill>
+  )
+
   return (
-    <div ref={frame} className="relative space-y-8">
-      <Para>
-        I’m a software engineer at <Pill company="docdraft" {...hover.anchor('docdraft')} />,
-        building experiences that help Americans through high-stress, anxious legal situations.
-        Before that, I was a UX engineer at{' '}
-        <Pill company="meetingAi" {...hover.anchor('meetingAi')} />, where I designed and built apps
-        across web and mobile that use AI before, during, and after meetings.
-      </Para>
-      <Para>
-        I was lucky enough to get selected for the{' '}
-        <Pill company="apple" {...hover.anchor('apple')} />, where I learned to build native
-        experiences for the Apple ecosystem alongside world-class developers and mentors, in an
-        environment even Steve Jobs would love.
-      </Para>
+    <div ref={frame} data-live={live} className="relative space-y-8">
+      <WorkPara pill={pill} />
+      <AcademyPara pill={pill} />
       <GrowCard
         frame={frame}
-        anchor={hover.anchorEl}
+        anchor={(hover.key && minis[hover.key]) || null}
         open={hover.open}
         size={CARD}
+        radius={14}
         contentKey={hover.key ?? undefined}
         cardProps={hover.card}
+        onProgress={(grown) => {
+          grownRef.current = grown
+          if (!calm) take(keyRef.current, grown)
+        }}
       >
         {hover.key && <Window company={hover.key} />}
       </GrowCard>

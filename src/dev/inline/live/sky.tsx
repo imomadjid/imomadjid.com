@@ -1,483 +1,450 @@
 import { animate, motion, useMotionValue, useMotionValueEvent, useTransform } from 'motion/react'
 import type { MotionValue } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
-import type { CSSProperties } from 'react'
+import type { CSSProperties, KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 
 import { swiftui, toMotion } from '#/lib/transition'
 import { cn } from '#/lib/utils'
 
-import { Lead, labAsset } from '../kit'
+import { Lead } from '../kit'
+import { widgetSkies } from '../scout/style-refs'
+import { idleAttr, useIdle } from './idle'
+import { intro } from './intro'
 import {
-  Chip,
-  ChipRow,
-  GlassLayer,
+  ChoiceChips,
   LAND_AT,
   Rolling,
   bandOf,
-  figures,
-  skyColors,
-  spanLabel,
+  clampedLeft,
   sunPosition,
   useAfter,
-  useAsleep,
   useCalm,
   useCanHover,
   useJakartaTime,
+  wib,
 } from './shared'
+import type { JakartaTime } from './shared'
+import { useJakartaWeather } from './weather-data'
 
-// A little window onto Jakarta's sky as it is now: the gradient from the sun's real elevation,
-// the sun (or the moon) where it stands, stars at night. The same in both themes: it is Jakarta's
-// sky, not the visitor's.
+import './live-b.css'
+
+// A little window onto Jakarta's sky as it is now, built as luyuhang builds a widget (Touch
+// Time's world-clock row): a saturated sky, a glass orb with a horizon across it and the sun or
+// the moon where it stands, a top gloss and a rim light. The same in both themes: it is
+// Jakarta's sky, not the visitor's. Hovering opens it into the whole row.
 
 const hourMs = 3_600_000
-const HORIZON = 0.82
+const CARD = { width: 268, height: 96, radius: 24, orb: 66, gap: 10 }
 
-/** Where the sun or moon sits in the pane, as fractions, and whether it's the sun. */
-function bodyAt(date: Date) {
+const clamp = (value: number, min = 0, max = 1) => Math.min(max, Math.max(min, value))
+const mix = (from: number, to: number, t: number) => from + (to - from) * t
+const ease = (t: number) => t * t * (3 - 2 * t)
+
+type Scene = {
+  /** The sky, top to bottom. */
+  gradient: string
+  /** The orb's lower rim light and the colour of secondary lettering. */
+  rim: string
+  sub: string
+  /** The sun or the moon, as fractions of the orb. */
+  body: { sun: boolean; x: number; y: number }
+  /** How far the stars are out, 0 to 1. */
+  stars: number
+}
+
+const HORIZON = 0.56
+
+/** Jakarta's sky at `date`: the widget's four skies, mixed by how high the sun stands. */
+function sceneAt(date: Date): Scene {
   const sun = sunPosition(date)
   const now = date.getTime()
   const rise = sun.sunrise.getTime()
   const set = sun.sunset.getTime()
+  const twilight = now < sun.noon.getTime() ? widgetSkies.dawn : widgetSkies.dusk
+  // Night below -14°, the twilight sky from -4° to 2°, full day from 14° up.
+  const [from, to, t] =
+    sun.elevation < -4
+      ? [widgetSkies.night, twilight, ease(clamp((sun.elevation + 14) / 10))]
+      : [twilight, widgetSkies.day, ease(clamp((sun.elevation - 2) / 12))]
+  const blend = (a: string, b: string) => `color-mix(in oklab, ${b} ${(t * 100).toFixed(1)}%, ${a})`
+  const stops = from.stops.map((stop, index) => blend(stop, to.stops[index] ?? stop))
+  const gradient = `linear-gradient(180deg, ${stops[0]} 0%, ${stops[1]} 36%, ${stops[2]} 70%, ${stops[3]} 100%)`
+
+  let body: Scene['body']
   if (sun.elevation > -1) {
-    const f = (now - rise) / (set - rise)
-    return {
+    const along = clamp((now - rise) / (set - rise))
+    body = {
       sun: true,
-      x: 0.12 + 0.76 * Math.min(1, Math.max(0, f)),
-      y: HORIZON - (sun.elevation / 80) * 0.7,
+      x: 0.1 + 0.8 * along,
+      y: HORIZON - (clamp(sun.elevation, -1, 90) / 90) * 0.46,
     }
+  } else {
+    // The moon crosses on its own arc through the night, sunset to the next sunrise.
+    const night = 86_400_000 - (set - rise)
+    const along = ((((now - set) % 86_400_000) + 86_400_000) % 86_400_000) / night
+    body = { sun: false, x: 0.16 + 0.68 * along, y: 0.5 - 0.34 * Math.sin(Math.PI * along) }
   }
-  // The moon crosses on its own arc through the night, sunset to the next sunrise.
-  const night = 86_400_000 - (set - rise)
-  const f = ((((now - set) % 86_400_000) + 86_400_000) % 86_400_000) / night
-  return { sun: false, x: 0.15 + 0.7 * f, y: 0.7 - 0.45 * Math.sin(Math.PI * f) }
+  return {
+    gradient,
+    rim: blend(from.rim, to.rim),
+    sub: blend(from.sub, to.sub),
+    body,
+    stars: clamp((-sun.elevation - 5) / 8),
+  }
 }
 
-/** The sun's path over the day as points in the pane, for the card's dotted arc. */
-function dayArc(date: Date) {
-  const sun = sunPosition(date)
-  const rise = sun.sunrise.getTime()
-  const set = sun.sunset.getTime()
-  const points: string[] = []
-  for (let step = 0; step <= 24; step++) {
-    const at = new Date(rise + ((set - rise) * step) / 24)
-    const { elevation } = sunPosition(at)
-    points.push(
-      `${((0.12 + (0.76 * step) / 24) * 100).toFixed(2)},${((HORIZON - (elevation / 80) * 0.7) * 100).toFixed(2)}`,
-    )
-  }
-  return points.join(' ')
-}
+// Stars at fixed places, the golden ratio apart, so the pane's few are the card's first few.
+const stars = Array.from({ length: 18 }, (_, index) => ({
+  x: (index * 61.8 + 7) % 100,
+  y: (index * 38.2 + 9) % 64,
+  opacity: 0.4 + ((index * 37) % 55) / 100,
+  delay: (index * 0.83) % 5,
+}))
 
-const stars = [
-  { x: 0.18, y: 0.22 },
-  { x: 0.42, y: 0.12 },
-  { x: 0.67, y: 0.3 },
-  { x: 0.83, y: 0.16 },
-]
-
-/** Jakarta's sky at `date`, filling its box. `detail` (0 to 1) fades in the horizon and arc. */
-function Sky({
-  date,
-  rise,
-  detail,
-  mullions,
-  twinkle,
-  size = 5,
+/** The stars, the orb and the sun or moon, filling a positioned box. */
+function SkyFace({
+  scene,
+  orbSize,
+  orbLeft = '50%',
+  starCount,
+  popped = true,
 }: {
-  date: Date
-  rise: MotionValue<number>
-  /** The sun's or moon's diameter, px. */
-  size?: MotionValue<number> | number
-  detail?: MotionValue<number>
-  mullions?: MotionValue<number> | number
-  twinkle: boolean
+  scene: Scene
+  /** The orb's diameter: its shadows and the sun are sized in ems of it. */
+  orbSize: MotionValue<number> | string
+  orbLeft?: MotionValue<string> | string
+  starCount: number
+  /** False until the entrance lets the orb in. */
+  popped?: boolean
 }) {
-  const sun = sunPosition(date)
-  const { top, bottom } = skyColors(sun.elevation)
-  const body = bodyAt(date)
-  const starOpacity = Math.min(1, Math.max(0, (-sun.elevation - 4) / 8))
-  // The body rises from the pane's bottom edge to its place.
-  const bodyTop = useTransform(rise, (value) => `${(1.15 + (body.y - 1.15) * value) * 100}%`)
+  const calm = useCalm()
   return (
-    <span
-      className="absolute inset-0 block overflow-hidden rounded-[inherit]"
-      style={{ background: `linear-gradient(${top}, ${bottom})` }}
-    >
-      {stars.map((star) => (
-        <span
-          key={star.x}
-          className={cn('absolute block size-px rounded-full bg-white', twinkle && 'live-twinkle')}
-          style={{
-            left: `${star.x * 100}%`,
-            top: `${star.y * 100}%`,
-            opacity: starOpacity * 0.9,
-            animationDelay: `${star.x * 400}ms`,
-          }}
-        />
-      ))}
-      {detail && (
-        <motion.svg
-          aria-hidden="true"
-          viewBox="0 0 100 100"
-          preserveAspectRatio="none"
-          className="absolute inset-0 size-full"
-          style={{ opacity: detail }}
-        >
-          <polyline
-            points={dayArc(date)}
-            fill="none"
-            stroke="white"
-            strokeOpacity={0.7}
-            strokeWidth={1}
-            strokeDasharray="1 2.2"
-            strokeLinecap="round"
-            vectorEffect="non-scaling-stroke"
+    <>
+      <span className="absolute inset-0 block overflow-hidden rounded-[inherit]">
+        {stars.slice(0, starCount).map((star) => (
+          <span
+            key={star.x}
+            className="liveb-star absolute block size-px rounded-full bg-white"
+            style={{
+              left: `${star.x}%`,
+              top: `${star.y}%`,
+              opacity: star.opacity * scene.stars,
+              animationDelay: `${-star.delay}s`,
+            }}
           />
-          <line
-            x1={0}
-            x2={100}
-            y1={HORIZON * 100}
-            y2={HORIZON * 100}
-            stroke="white"
-            strokeOpacity={0.55}
-            strokeWidth={1}
-            vectorEffect="non-scaling-stroke"
-          />
-        </motion.svg>
-      )}
+        ))}
+      </span>
       <motion.span
-        className="absolute block -translate-1/2"
-        style={{ left: `${body.x * 100}%`, top: bodyTop }}
+        className="absolute top-1/2 block -translate-1/2"
+        style={{ left: orbLeft, fontSize: orbSize }}
       >
         <motion.span
-          className={cn('block rounded-full', body.sun ? 'live-sun' : 'live-moon')}
-          style={{ width: size, height: size }}
-        />
-      </motion.span>
-      {mullions !== undefined && (
-        <motion.span className="absolute inset-0 block" style={{ opacity: mullions }}>
-          <span className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-white/40" />
-          <span className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-white/40" />
+          className="liveb-orb relative block"
+          initial={false}
+          animate={popped ? { scale: 1, opacity: 1 } : { scale: 0.4, opacity: 0 }}
+          transition={calm ? { duration: 0 } : toMotion(swiftui.bouncy)}
+        >
+          <span
+            className={cn('absolute block', scene.body.sun ? 'liveb-sun' : 'liveb-moon')}
+            style={{ left: `${scene.body.x * 100}%`, top: `${scene.body.y * 100}%` }}
+          />
         </motion.span>
-      )}
-    </span>
+      </motion.span>
+    </>
   )
 }
 
-function AsleepTag({ shown }: { shown: boolean }) {
-  if (!shown) return null
-  return (
-    <span className="live-asleep-tag ml-1 inline-block rounded-full px-1.5 align-[0.1em] text-[11px] leading-[1.45] font-medium">
-      asleep
-    </span>
-  )
+/** `+7H`, `−5H`, `±0H`: Jakarta's clock against the visitor's, as Touch Time labels a city. */
+function aheadLabel({ ahead }: JakartaTime) {
+  if (ahead === 0) return '±0H'
+  return `${ahead > 0 ? '+' : '−'}${Math.abs(ahead)}H`
 }
 
-const CARD = { width: 200, height: 120, caption: 26 }
+/** The next time the sun crosses the horizon after `date`: `SUNSET 18:02`. */
+function nextSunEvent(date: Date) {
+  const sun = sunPosition(date)
+  const now = date.getTime()
+  if (now < sun.sunrise.getTime()) return `SUNRISE ${wib(sun.sunrise).slice(0, 5)}`
+  if (now < sun.sunset.getTime()) return `SUNSET ${wib(sun.sunset).slice(0, 5)}`
+  const tomorrow = sunPosition(new Date(now + 86_400_000))
+  return `SUNRISE ${wib(tomorrow.sunrise).slice(0, 5)}`
+}
 
-/** The window in the line, and the card it grows into on hover, scrubbable by ±12 hours. */
-function SkyWindow({ asleep }: { asleep: boolean }) {
+/** `value`, but changing at most every `ms`: Scritto wants steps, not frames. */
+function useThrottled<T>(value: T, ms: number) {
+  const [shown, setShown] = useState(value)
+  const last = useRef(0)
+  useEffect(() => {
+    const wait = Math.max(0, last.current + ms - performance.now())
+    const timer = window.setTimeout(() => {
+      last.current = performance.now()
+      setShown(value)
+    }, wait)
+    return () => window.clearTimeout(timer)
+  }, [value, ms])
+  return shown
+}
+
+/** The window in the line, and the world-clock row it opens into, scrubbable by ±12 hours. */
+export function SkyWindow({ time, live }: { time: JakartaTime; live: boolean }) {
   const calm = useCalm()
   const canHover = useCanHover()
   const landed = useAfter(LAND_AT)
-  const time = useJakartaTime()
+  const weather = useJakartaWeather()
   const anchor = useRef<HTMLSpanElement>(null)
-  const pane = useRef<HTMLSpanElement>(null)
+  const running = useIdle(anchor)
   const [open, setOpen] = useState(false)
-  // The card shows from opening until it has folded back into the pane.
+  // The row shows from opening until it has folded back into the window.
   const [shown, setShown] = useState(false)
-  const rise = useMotionValue(calm ? 1 : 0)
-  useEffect(() => {
-    if (!landed || calm) return
-    const run = animate(rise, 1, toMotion(swiftui.smooth))
-    return () => run.stop()
-  }, [landed, calm, rise])
 
-  // Hours scrubbed off now, springing back on release.
+  // 0 is the window in the line, 1 the open row; everything about the row follows it.
+  const progress = useMotionValue(0)
+  const from = useRef({ width: 40, height: 22, radius: 7, orb: 16, left: 0 })
+  const left = useTransform(progress, (p) => from.current.left * p)
+  const top = useTransform(progress, (p) => -(CARD.height + CARD.gap) * p)
+  const width = useTransform(progress, (p) => mix(from.current.width, CARD.width, p))
+  const height = useTransform(progress, (p) => mix(from.current.height, CARD.height, p))
+  const radius = useTransform(progress, (p) => mix(from.current.radius, CARD.radius, p))
+  const orbSize = useTransform(progress, (p) => mix(from.current.orb, CARD.orb, p))
+  const orbLeft = useTransform(progress, (p) => `${mix(50, 44, p)}%`)
+  const detail = useTransform(progress, (p) => clamp((p - 0.45) / 0.55) ** 2)
+  const paneShell = useTransform(progress, (p) => 1 - clamp(p * 2))
+
+  // Hours scrubbed off now. They stay while the row is open and run back as it closes.
   const shift = useMotionValue(0)
   const [hours, setHours] = useState(0)
-  useMotionValueEvent(shift, 'change', (value) => setHours(value))
-  const wheelEnd = useRef(0)
-  const springBack = () => animate(shift, 0, toMotion(swiftui.smooth))
-
-  const left = useMotionValue(0)
-  const top = useMotionValue(0)
-  const width = useMotionValue(0)
-  const height = useMotionValue(0)
-  const from = useRef({ width: 32, height: 18 })
-  const progress = useTransform(width, (value) =>
-    Math.min(1, Math.max(0, (value - from.current.width) / (CARD.width - from.current.width))),
-  )
-  const inset = useTransform(progress, (p) => 4 * p)
-  const skyBottom = useTransform(progress, (p) => CARD.caption * p)
-  const radius = useTransform(progress, (p) => 5 + 7 * p)
-  const caption = useTransform(progress, (p) => p ** 3)
-  const mullions = useTransform(progress, (p) => 1 - Math.min(1, p * 3))
-  const bodySize = useTransform(progress, (p) => 5 + 5 * p)
+  useMotionValueEvent(shift, 'change', setHours)
+  const scrubTo = (next: number) => {
+    shift.stop()
+    shift.set(clamp(next, -12, 12))
+  }
 
   useEffect(() => {
-    const outer = anchor.current?.getBoundingClientRect()
-    const inner = pane.current?.getBoundingClientRect()
-    if (!outer || !inner) return
-    const rest = {
-      left: inner.left - outer.left,
-      top: inner.top - outer.top,
-      width: inner.width,
-      height: inner.height,
+    const box = anchor.current
+    if (!box) return
+    if (open) {
+      const em = Number.parseFloat(getComputedStyle(box).fontSize)
+      from.current = {
+        width: box.offsetWidth,
+        height: box.offsetHeight,
+        radius: 0.42 * em,
+        orb: 1.02 * em,
+        left: clampedLeft(box, CARD.width),
+      }
+      // oxlint-disable-next-line react/set-state-in-effect -- the row stays shown until it has folded home
+      setShown(true)
     }
-    from.current = { width: rest.width, height: rest.height }
-    const card = {
-      left: rest.left + rest.width / 2 - CARD.width / 2,
-      top: rest.top - CARD.height - 8,
-      width: CARD.width,
-      height: CARD.height,
-    }
-    const to = open ? card : rest
-    if (calm || !open) shift.jump(0)
-    // oxlint-disable-next-line react/set-state-in-effect -- the card stays shown until it has shrunk home
-    if (open) setShown(true)
     if (calm) {
-      left.jump(card.left)
-      top.jump(card.top)
-      width.jump(card.width)
-      height.jump(card.height)
-      if (!open) setShown(false)
+      progress.jump(open ? 1 : 0)
+      if (!open) {
+        shift.jump(0)
+        setShown(false)
+      }
       return
     }
-    const motion = toMotion(swiftui.smooth)
-    const runs = [
-      animate(left, to.left, motion),
-      animate(top, to.top, motion),
-      animate(width, to.width, motion),
-      animate(height, to.height, motion),
-    ]
-    if (!open) void runs[2].then(() => setShown(false))
+    const run = animate(progress, open ? 1 : 0, toMotion(swiftui.smooth))
+    const back = open ? undefined : animate(shift, 0, toMotion(swiftui.smooth))
+    if (!open) void run.then(() => setShown(false))
     return () => {
-      for (const run of runs) run.stop()
+      run.stop()
+      back?.stop()
     }
-  }, [open, calm, left, top, width, height, shift])
+  }, [open, calm, progress, shift])
 
-  const drag = useRef<{ x: number; shift: number } | null>(null)
+  // A press outside closes it, for touch screens, where nothing blurs.
+  useEffect(() => {
+    if (!open) return
+    const outside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !anchor.current?.contains(event.target)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', outside)
+    return () => document.removeEventListener('pointerdown', outside)
+  }, [open])
 
-  if (!time) return <span className="inline-block h-[1.15em] w-[2em] align-[-0.25em]" />
-  const date = new Date(time.now.getTime() + hours * hourMs)
-  const sun = sunPosition(time.now)
-  const now = time.now.getTime()
-  const rounded = Math.round(hours)
-  const captionText =
-    rounded !== 0
-      ? `${rounded > 0 ? `In ${rounded} ${Math.abs(rounded) === 1 ? 'hour' : 'hours'}` : `${-rounded} ${Math.abs(rounded) === 1 ? 'hour' : 'hours'} ago`}: ${bandOf(date)}`
-      : now < sun.sunrise.getTime()
-        ? `Sunrise in Jakarta in ${spanLabel(sun.sunrise.getTime() - now)}`
-        : now < sun.sunset.getTime()
-          ? `Sunset in Jakarta in ${spanLabel(sun.sunset.getTime() - now)}`
-          : `Sunrise in Jakarta in ${spanLabel(sunPosition(new Date(now + 86_400_000)).sunrise.getTime() - now)}`
+  const leave = useRef(0)
+  const drag = useRef<{ x: number; shift: number; moved: boolean } | null>(null)
+  useEffect(() => () => window.clearTimeout(leave.current), [])
+
+  const now = time.now
+  const date = new Date(now.getTime() + hours * hourMs)
+  const scene = sceneAt(now)
+  const scrubbed = Math.abs(hours) > 0.04
+  const cardScene = scrubbed ? sceneAt(date) : scene
+  const steps = Math.round(hours * 4) / 4
+  const shownSteps = useThrottled(steps, 140)
+  const clock = wib(new Date(now.getTime() + shownSteps * hourMs)).slice(0, 5)
+  const offset =
+    Math.abs(shownSteps) < 0.25
+      ? aheadLabel(time)
+      : `NOW ${shownSteps > 0 ? '+' : '−'}${Math.abs(shownSteps) % 1 ? Math.abs(shownSteps).toFixed(1) : Math.abs(shownSteps)}H`
+  const corner =
+    live && !scrubbed && weather.status === 'live'
+      ? `${weather.weather.temperature}° · ${weather.weather.label.replace(/^a /, '').toUpperCase()}`
+      : nextSunEvent(date)
+
+  const onKey = (event: KeyboardEvent) => {
+    if (event.key === 'Escape') {
+      setOpen(false)
+      return
+    }
+    if (!open) return
+    const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
+    if (step) {
+      event.preventDefault()
+      scrubTo(Math.round(shift.get()) + step)
+    } else if (event.key === 'Home') {
+      event.preventDefault()
+      scrubTo(0)
+    }
+  }
+  const release = (event: ReactPointerEvent<HTMLSpanElement>) => {
+    const held = drag.current
+    drag.current = null
+    if (!held || held.moved) return
+    // A plain click steps an hour: back on the row's left half, on on its right.
+    const box = event.currentTarget.getBoundingClientRect()
+    scrubTo(Math.round(shift.get()) + (event.clientX < box.left + box.width / 2 ? -1 : 1))
+  }
+
+  // SAFETY: CSSProperties has no index for custom properties; these are colours.
+  const skyVars = (of: Scene) => ({ '--liveb-rim': of.rim, '--liveb-sub': of.sub }) as CSSProperties
 
   return (
     <span
       ref={anchor}
-      className="relative inline-block align-[-0.25em]"
-      onPointerEnter={(event) => event.pointerType === 'mouse' && canHover && setOpen(true)}
+      data-liveb-idle={idleAttr(running)}
+      className="relative inline-block h-[1.36em] w-[2.5em] align-[-0.3em]"
+      onPointerEnter={(event) => {
+        if (event.pointerType !== 'mouse' || !canHover) return
+        window.clearTimeout(leave.current)
+        setOpen(true)
+      }}
       onPointerLeave={(event) => {
         if (event.pointerType !== 'mouse' || !canHover || drag.current) return
-        setOpen(false)
+        window.clearTimeout(leave.current)
+        leave.current = window.setTimeout(() => setOpen(false), 120)
       }}
     >
       <button
         type="button"
-        aria-label={`Jakarta’s sky now: ${bandOf(time.now)}. ${captionText}.`}
+        aria-label={`Jakarta’s sky: ${bandOf(date)}, ${clock} WIB. ${nextSunEvent(date).toLowerCase()}. Arrow keys move through the day.`}
         aria-expanded={open}
-        className="block cursor-default rounded-[5px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
-        onFocus={() => setOpen(true)}
+        className="liveb-sky-pane relative block size-full cursor-default rounded-[0.42em] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+        style={{ background: scene.gradient, ...skyVars(scene) }}
+        onFocus={(event) => event.currentTarget.matches(':focus-visible') && setOpen(true)}
         onBlur={() => setOpen(false)}
+        onKeyDown={onKey}
         onClick={(event) => {
           if (event.detail > 0 && canHover) return
           setOpen((was) => !was)
         }}
       >
-        <span
-          ref={pane}
-          className="live-pane relative block h-[1.15em] w-[2em] rounded-[5px]"
-          style={{ visibility: shown ? 'hidden' : 'visible' }}
-        >
-          <Sky date={time.now} rise={rise} mullions={1} twinkle={asleep} />
-        </span>
+        <SkyFace scene={scene} orbSize="1.02em" starCount={7} popped={landed || calm} />
+        <span className="liveb-sky-gloss absolute inset-0 block rounded-[inherit]" />
       </button>
+
       <motion.span
         aria-hidden="true"
-        className="absolute z-30 block touch-none rounded-2xl"
+        className="absolute z-30 block touch-none text-white select-none"
         style={{
           left,
           top,
           width,
           height,
+          borderRadius: radius,
+          background: cardScene.gradient,
           visibility: shown ? 'visible' : 'hidden',
           pointerEvents: open ? 'auto' : 'none',
+          cursor: 'ew-resize',
+          ...skyVars(cardScene),
         }}
         onWheel={(event) => {
           if (Math.abs(event.deltaX) < Math.abs(event.deltaY)) return
-          shift.stop()
-          shift.set(Math.max(-12, Math.min(12, shift.get() + event.deltaX / 40)))
-          window.clearTimeout(wheelEnd.current)
-          wheelEnd.current = window.setTimeout(() => void springBack(), 220)
+          scrubTo(shift.get() + event.deltaX / 40)
         }}
         onPointerDown={(event) => {
           event.currentTarget.setPointerCapture(event.pointerId)
           shift.stop()
-          drag.current = { x: event.clientX, shift: shift.get() }
+          drag.current = { x: event.clientX, shift: shift.get(), moved: false }
         }}
         onPointerMove={(event) => {
-          if (!drag.current) return
-          const next = drag.current.shift + ((event.clientX - drag.current.x) / CARD.width) * 12
-          shift.set(Math.max(-12, Math.min(12, next)))
+          const held = drag.current
+          if (!held) return
+          const dx = event.clientX - held.x
+          if (Math.abs(dx) > 3) held.moved = true
+          if (held.moved) scrubTo(held.shift + (dx / CARD.width) * 12)
         }}
-        onPointerUp={() => {
-          drag.current = null
-          springBack()
-        }}
+        onPointerUp={release}
         onPointerCancel={() => {
           drag.current = null
-          springBack()
         }}
       >
+        {/* The gap between the window and the row, so the pointer can cross it. */}
+        <span className="absolute inset-x-0 top-full block h-3" />
         <motion.span
-          className="absolute inset-0 isolate block rounded-[inherit]"
-          style={{ opacity: calm ? (open ? 1 : 0) : caption }}
-        >
-          <GlassLayer className="bg-surface-1/80 glass-card backdrop-blur-xl" />
-        </motion.span>
-        <motion.span
-          className="live-pane absolute block cursor-ew-resize overflow-hidden"
-          style={{ left: inset, top: inset, right: inset, bottom: skyBottom, borderRadius: radius }}
-        >
-          <Sky
-            date={date}
-            rise={rise}
-            detail={progress}
-            mullions={mullions}
-            twinkle={false}
-            size={bodySize}
-          />
-        </motion.span>
-        <motion.span
-          className={cn(
-            'absolute inset-x-0 bottom-0 flex items-center justify-center text-[12px] whitespace-nowrap text-neutral-500 dark:text-neutral-400',
-            figures,
-          )}
-          style={{ height: CARD.caption, opacity: caption }}
-        >
-          {captionText}
-        </motion.span>
-      </motion.span>
-      <AsleepTag shown={asleep} />
-    </span>
-  )
-}
-
-/** "Jakarta" in a pill of its sky, widening on hover to show the time there. */
-function SkyChip({ asleep }: { asleep: boolean }) {
-  const calm = useCalm()
-  const canHover = useCanHover()
-  const landed = useAfter(LAND_AT)
-  const time = useJakartaTime()
-  const [open, setOpen] = useState(false)
-  const sky = skyColors(time ? sunPosition(time.now).elevation : 30)
-  const dark = sky.lightness < 0.75
-  const [hh = '', mm = ''] = (time?.h24 ?? '').split(':')
-  return (
-    <span className="inline-block whitespace-nowrap">
-      <button
-        type="button"
-        aria-label={time ? `Jakarta, ${time.h24} WIB` : 'Jakarta'}
-        className={cn(
-          'live-sky-chip relative isolate inline-block h-[22px] cursor-default rounded-full py-[3px] pr-2 pl-1 leading-4 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring',
-          dark ? 'text-white' : 'text-neutral-900',
-        )}
-        // SAFETY: CSSProperties has no index for custom properties; these two are strings.
-        style={{ '--live-sky-top': sky.top, '--live-sky-bottom': sky.bottom } as CSSProperties}
-        onPointerEnter={(event) => event.pointerType === 'mouse' && canHover && setOpen(true)}
-        onPointerLeave={(event) => event.pointerType === 'mouse' && canHover && setOpen(false)}
-        onFocus={() => setOpen(true)}
-        onBlur={() => setOpen(false)}
-        onClick={(event) => {
-          if (event.detail > 0 && canHover) return
-          setOpen((was) => !was)
-        }}
-      >
-        {/* The sky fades up from the page's neutral as the paragraph lands. */}
-        <span
-          aria-hidden="true"
-          className={cn(
-            'absolute inset-0 -z-10 rounded-[inherit] bg-neutral-200 transition-opacity duration-400 dark:bg-neutral-700',
-            (landed || calm) && 'opacity-0',
-          )}
+          className="liveb-sky-pane absolute inset-0 block rounded-[inherit]"
+          style={{ opacity: paneShell }}
         />
-        <motion.img
-          src={labAsset('3d/3dicons/map-pin-clay.png')}
-          alt=""
-          draggable={false}
-          className="live-pin mr-0.5 inline-block size-[1.1em] origin-bottom scale-[1.15] align-[-0.2em]"
-          initial={false}
-          animate={{ y: landed || calm ? 0 : -5, opacity: landed || calm ? 1 : 0 }}
-          transition={toMotion(swiftui.bouncy)}
-        />
-        <span aria-hidden="true">Jakarta</span>
         <motion.span
-          aria-hidden="true"
-          className={cn('inline-block overflow-x-clip align-bottom', figures)}
-          initial={false}
-          animate={{ width: open ? 'auto' : 0, opacity: open ? 1 : 0 }}
-          transition={calm ? { duration: 0 } : toMotion(swiftui.smooth)}
-        >
-          <span className={cn('pl-1', dark ? 'text-white/75' : 'text-neutral-900/60')}>
-            · {hh}:<Rolling value={mm} />
-            &nbsp;WIB
+          className="liveb-sky-card absolute inset-0 block rounded-[inherit]"
+          style={{ opacity: progress }}
+        />
+        <SkyFace scene={cardScene} orbSize={orbSize} orbLeft={orbLeft} starCount={stars.length} />
+        <span className="liveb-sky-gloss absolute inset-0 block rounded-[inherit]" />
+        <motion.span className="absolute inset-0 block" style={{ opacity: detail }}>
+          <span
+            className={cn(
+              'liveb-sky-label absolute top-3 left-4',
+              Math.abs(shownSteps) >= 0.25 && 'liveb-sky-key',
+            )}
+          >
+            {offset}
+          </span>
+          <span className="absolute bottom-[11px] left-4 text-[15px] leading-none font-bold tracking-[0.01em]">
+            Jakarta
+          </span>
+          <span className="liveb-sky-label absolute top-3 right-4">{corner}</span>
+          <span className="liveb-sky-time absolute right-[15px] bottom-[9px] text-[34px] leading-none font-light tabular-nums">
+            <Rolling value={clock} trend={shownSteps < 0 ? -1 : 1} duration={380} />
           </span>
         </motion.span>
-      </button>
-      <AsleepTag shown={asleep} />
+      </motion.span>
     </span>
   )
 }
 
-const Divider = () => <span className="mx-1 text-neutral-300 dark:text-neutral-700">|</span>
+const previews = ['now', 'dawn', 'midday', 'dusk', 'night'] as const
+type Preview = (typeof previews)[number]
+
+/** Hours from now to the lab's preview of a time of day in Jakarta. */
+function previewShift(preview: Preview, now: number) {
+  if (preview === 'now') return 0
+  const sun = sunPosition(new Date(now))
+  const target = {
+    dawn: sun.sunrise.getTime() + 6 * 60_000,
+    midday: sun.noon.getTime() + 25 * 60_000,
+    dusk: sun.sunset.getTime() - 8 * 60_000,
+    night: sun.sunset.getTime() + 4.5 * hourMs,
+  }[preview]
+  return (target - now) / hourMs
+}
 
 export function SkyDemo() {
-  const [wording, setWording] = useState<'a' | 'b'>('a')
-  const [form, setForm] = useState<'window' | 'chip'>('window')
-  const [preview, setPreview] = useState(false)
-  const asleep = useAsleep(preview)
-  const element = form === 'window' ? <SkyWindow asleep={asleep} /> : <SkyChip asleep={asleep} />
+  const [preview, setPreview] = useState<Preview>('now')
+  const real = useJakartaTime()
+  const time = useJakartaTime(real ? previewShift(preview, real.now.getTime()) : 0)
   return (
     <>
       <Lead>
-        Hey, I’m Imo. I’m a software engineer based in {form === 'chip' ? element : 'Jakarta'}
-        {wording === 'b' && ', whose sky you’re looking at right now'}
-        {form === 'window' && <> {element}</>}, but in the fast-paced, messy world of tech we’re in,
-        I like to think my love for design, engineering, and product makes me worthy of being called
-        a design engineer.
+        {intro.untilCity}
+        {time ? (
+          <SkyWindow time={time} live={preview === 'now'} />
+        ) : (
+          <span className="inline-block h-[1.36em] w-[2.5em] align-[-0.3em]" />
+        )}{' '}
+        Jakarta{intro.afterCity}
       </Lead>
-      <ChipRow label="Copy:">
-        <Chip pressed={wording === 'a'} onClick={() => setWording('a')}>
-          “based in Jakarta”
-        </Chip>
-        <Chip pressed={wording === 'b'} onClick={() => setWording('b')}>
-          “whose sky you’re looking at”
-        </Chip>
-        <Divider />
-        <span className="mr-1 text-neutral-400 dark:text-neutral-500">Form:</span>
-        <Chip pressed={form === 'window'} onClick={() => setForm('window')}>
-          window
-        </Chip>
-        <Chip pressed={form === 'chip'} onClick={() => setForm('chip')}>
-          chip
-        </Chip>
-        <Divider />
-        <span className="mr-1 text-neutral-400 dark:text-neutral-500">Lab only:</span>
-        <Chip pressed={preview} onClick={() => setPreview(!preview)}>
-          preview asleep
-        </Chip>
-      </ChipRow>
+      <ChoiceChips label="Lab only:" options={previews} value={preview} onChange={setPreview} />
     </>
   )
 }
