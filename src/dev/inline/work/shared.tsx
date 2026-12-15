@@ -1,4 +1,3 @@
-import { useReducedMotion } from 'motion/react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type {
   AnchorHTMLAttributes,
@@ -20,15 +19,13 @@ import { tw } from '#/lib/tw'
 import { cn } from '#/lib/utils'
 
 import { labAsset, useFontFace } from '../kit'
+import { useCalm } from './live'
 
 import './work.css'
 
 // Shared pieces for the "work" batch: the company pills rebuilt so their insides can change, a
-// box that grows out of a pill on a spring (GrowLayer, and GrowCard in static glass), hover
-// intent for a row of pills, measured rects for drawing between them, and the batch's fonts.
-
-/** When a paragraph has come in: the lab's "after it lands". */
-export const LAND_AT = 700
+// box that grows out of an anchor on a spring (GrowLayer, and GrowCard in static glass), hover
+// intent for a row of pills, and the batch's font.
 
 /** The three pills' targets, as the homepage links them. */
 export const companies = {
@@ -50,27 +47,13 @@ export const companies = {
 } as const
 export type CompanyKey = keyof typeof companies
 
-/** The signature's ink: the pen colour every hand-drawn mark in the batch shares. */
-export const ink = tw('text-neutral-400 dark:text-neutral-600')
-
 /** Departure Mono, for the batch's small machine labels. */
 export function useMono() {
   useFontFace('Departure Mono', labAsset('fonts/departure-mono-regular.woff2'))
 }
 export const mono = tw('work-mono')
 
-/** True once `ms` have passed since mount. */
-export function useAfter(ms: number) {
-  const [done, setDone] = useState(false)
-  useEffect(() => {
-    const timer = setTimeout(() => setDone(true), ms)
-    return () => clearTimeout(timer)
-  }, [ms])
-  return done
-}
-
-/** Reduced motion as a plain boolean. */
-export const useCalm = () => useReducedMotion() ?? false
+export { useCalm }
 
 /** Whether the primary pointer hovers (a mouse or trackpad, not a touch screen). */
 export const useCanHover = () => useMediaQuery('(hover: hover)')
@@ -94,50 +77,6 @@ export function relRect(el: Element, frame: Element): Rect {
   const a = el.getBoundingClientRect()
   const b = frame.getBoundingClientRect()
   return { x: a.left - b.left, y: a.top - b.top, w: a.width, h: a.height }
-}
-
-/**
- * Measures each element's box in the frame's coordinates, again whenever the frame or any of them
- * resizes, the window does, or the fonts finish loading. Returns null until all are mounted.
- */
-export function useRects(
-  frame: RefObject<HTMLElement | null>,
-  targets: RefObject<HTMLElement | null>[],
-) {
-  const [rects, setRects] = useState<Rect[] | null>(null)
-  const targetsRef = useRef(targets)
-  useLayoutEffect(() => {
-    const frameEl = frame.current
-    const els = targetsRef.current.map((ref) => ref.current)
-    if (!frameEl || els.some((el) => !el)) return
-    const measure = () => {
-      const next = els.flatMap((el) => (el ? [relRect(el, frameEl)] : []))
-      setRects((last) =>
-        last &&
-        last.length === next.length &&
-        last.every(
-          (r, i) =>
-            Math.abs(r.x - next[i].x) < 0.5 &&
-            Math.abs(r.y - next[i].y) < 0.5 &&
-            Math.abs(r.w - next[i].w) < 0.5 &&
-            Math.abs(r.h - next[i].h) < 0.5,
-        )
-          ? last
-          : next,
-      )
-    }
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(frameEl)
-    for (const el of els) if (el) observer.observe(el)
-    window.addEventListener('resize', measure)
-    void document.fonts.ready.then(measure)
-    return () => {
-      observer.disconnect()
-      window.removeEventListener('resize', measure)
-    }
-  }, [frame])
-  return rects
 }
 
 /** The pill's glass, on an absolutely positioned child of the `group` link. */
@@ -194,15 +133,26 @@ type PillProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'> & {
   logo?: ReactNode
   /** Extra layers inside the pill, over the glass and under the label. */
   layers?: ReactNode
+  /** Classes on the pill's glass, for a concept that takes the glass off. */
+  glassClassName?: string
   ref?: Ref<HTMLAnchorElement>
 }
 
 /** A company pill as LinkButton draws it, but open: its logo, label and layers can change. */
-export function Pill({ company, label, logo, layers, className, children, ...rest }: PillProps) {
+export function Pill({
+  company,
+  label,
+  logo,
+  layers,
+  glassClassName,
+  className,
+  children,
+  ...rest
+}: PillProps) {
   const { href, name } = companies[company]
   return (
     <a href={href} className={cn(pillLink, className)} {...rest}>
-      <PillGlass />
+      <PillGlass className={glassClassName} />
       {layers}
       {logo ?? <PillLogo company={company} className="mr-1.5" />}
       {label ?? (company === 'apple' ? 'Apple Developer Academy' : name)}
@@ -313,6 +263,15 @@ export function useHoverCard<K extends string>({
     onPointerLeave: (event: ReactPointerEvent) => {
       if (event.pointerType === 'mouse' && openRef.current) later(hide, closeDelay)
     },
+    // Focus leaving the card for anywhere but one of its anchors closes it.
+    onBlur: (event: FocusEvent<HTMLElement>) => {
+      const next = event.relatedTarget
+      if (next instanceof Node) {
+        if (event.currentTarget.contains(next)) return
+        for (const el of anchors.current.values()) if (el.contains(next)) return
+      }
+      later(hide, closeDelay)
+    },
   }
 
   return {
@@ -342,8 +301,10 @@ type GrowLayerProps = {
   placement?: Placement
   /** Space between the anchor and the open box. */
   gap?: number
-  /** Its corner radius at a size; the open radius by default, never more than half its height. */
+  /** Its corner radius once open, never more than half its height. */
   radius?: number
+  /** The anchor's own corner radius, which the box starts from; the open radius by default. */
+  fromRadius?: number
   spring?: TransitionConfig
   /** Classes on the box: its skin. */
   className?: string
@@ -360,6 +321,7 @@ type GrowLayerProps = {
     ref: (el: HTMLElement | null) => void
     onPointerEnter: (event: ReactPointerEvent) => void
     onPointerLeave: (event: ReactPointerEvent) => void
+    onBlur?: (event: FocusEvent<HTMLElement>) => void
   }
   style?: CSSProperties
 }
@@ -381,6 +343,7 @@ export function GrowLayer({
   placement = 'above',
   gap = 8,
   radius = 16,
+  fromRadius,
   spring = swiftui.smooth,
   className,
   skin,
@@ -439,7 +402,9 @@ export function GrowLayer({
       el.style.top = `${by}px`
       el.style.width = `${Math.max(0, bw)}px`
       el.style.height = `${Math.max(0, bh)}px`
-      el.style.borderRadius = `${Math.min(radius, bh / 2, bw / 2)}px`
+      const corner =
+        fromRadius === undefined ? radius : fromRadius + (radius - fromRadius) * progress
+      el.style.borderRadius = `${Math.min(corner, bh / 2, bw / 2)}px`
       el.style.opacity = calm ? '' : String(clamp01(progress / 0.3))
       const left = (bw - size.w) / 2
       const top = placement === 'above' ? bh - size.h : 0
@@ -489,7 +454,20 @@ export function GrowLayer({
     paint()
     raf.current = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf.current)
-  }, [anchor, open, size.w, size.h, placement, gap, radius, spring, calm, frame, contentFrom])
+  }, [
+    anchor,
+    open,
+    size.w,
+    size.h,
+    placement,
+    gap,
+    radius,
+    fromRadius,
+    spring,
+    calm,
+    frame,
+    contentFrom,
+  ])
 
   return (
     <div
@@ -499,6 +477,7 @@ export function GrowLayer({
       }}
       onPointerEnter={cardProps?.onPointerEnter}
       onPointerLeave={cardProps?.onPointerLeave}
+      onBlur={cardProps?.onBlur}
       className={cn(
         'absolute isolate z-30 overflow-hidden',
         !visible && 'invisible',
@@ -545,8 +524,3 @@ export function GrowCard(props: Omit<GrowLayerProps, 'skin'>) {
     />
   )
 }
-
-/** A soft dark shadow for paper and badges in the lab, which has no Sunlit renderer. */
-export const paperShadow = tw(
-  'shadow-[0_1px_1px_rgb(0_0_0/0.06),0_6px_14px_-4px_rgb(0_0_0/0.18)] dark:shadow-[0_1px_1px_rgb(0_0_0/0.4),0_8px_18px_-4px_rgb(0_0_0/0.6)]',
-)

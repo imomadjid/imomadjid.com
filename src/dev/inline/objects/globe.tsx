@@ -1,52 +1,34 @@
-import Scritto from '@scritto/react'
+import createGlobe from 'cobe'
+import type { COBEOptions, Globe } from 'cobe'
 import { play } from 'cuelume'
-import {
-  animate,
-  AnimatePresence,
-  motion,
-  useMotionValue,
-  useMotionValueEvent,
-  useReducedMotion,
-} from 'motion/react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { animate, AnimatePresence, motion, useInView, useReducedMotion } from 'motion/react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import type { KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
+import { createPortal } from 'react-dom'
 
 import { spring, swiftui, toMotion } from '#/lib/transition'
 import { cn } from '#/lib/utils'
 
-import { Lead, labAsset } from '../kit'
-import { isJakartaDay, useAfter, useIsDark, useJakartaTime, floatingPill } from './shared'
+import { Lead } from '../kit'
+import { useLive } from './ambient'
+import { Chip, Chips, floatingPill, jakartaTime, useCanHover } from './shared'
 
-// A small globe with Jakarta facing the viewer, its land from Natural Earth and its terminator
-// where the sun really is now.
+// A cobe globe after "Jakarta", the city marked and facing the reader, lit as Jakarta is now: a
+// bright blue ball by day, a dark one with glowing land by night. It sways a little by itself.
+// A press grows it out of the line into a globe big enough to see where Jakarta is.
 
-const jakarta = { lat: -6.2088, lon: 106.8456 }
-// ne-indonesia.svg is an equirectangular clip of 94.5..141.5 E, 11.5 S..6.5 N in a 480 x 184 box.
-const bounds = { west: 94.5, east: 141.5, south: -11.5, north: 6.5 }
-const maskWidth = 960
-const maskHeight = 368
+const jakarta: [number, number] = [-6.2088, 106.8456]
+/** The turn (`phi`) and tilt (`theta`) that bring a place to the middle of a cobe globe. */
+const centreOn = ([lat, lng]: [number, number]) => ({
+  phi: Math.PI - ((lng * Math.PI) / 180 - Math.PI / 2),
+  theta: (lat * Math.PI) / 180,
+})
+const home = centreOn(jakarta)
 
-let landMask: Promise<Uint8ClampedArray | null> | undefined
-/** The archipelago's land as an alpha mask, drawn once from the SVG (its Jakarta dot taken out). */
-function loadLandMask() {
-  landMask ??= (async () => {
-    try {
-      const text = await (await fetch(labAsset('map/ne-indonesia.svg'))).text()
-      const svg = text.replace(/<circle[^>]*\/>/g, '')
-      const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
-      const image = new Image()
-      image.src = url
-      await image.decode()
-      const canvas = new OffscreenCanvas(maskWidth, maskHeight)
-      const context = canvas.getContext('2d')
-      if (!context) return null
-      context.drawImage(image, 0, 0, maskWidth, maskHeight)
-      URL.revokeObjectURL(url)
-      return context.getImageData(0, 0, maskWidth, maskHeight).data
-    } catch {
-      return null
-    }
-  })()
-  return landMask
+const toRadians = (degrees: number) => (degrees * Math.PI) / 180
+const smoothstep = (edge0: number, edge1: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - edge0) / (edge1 - edge0)))
+  return t * t * (3 - 2 * t)
 }
 
 /** The point on Earth with the sun overhead now: declination and longitude in degrees. */
@@ -58,308 +40,533 @@ function subsolar(now: Date) {
   return { lat: declination, lon: (12 - hours) * 15 }
 }
 
-const toRadians = (degrees: number) => (degrees * Math.PI) / 180
-const smoothstep = (edge0: number, edge1: number, x: number) => {
-  const t = Math.min(1, Math.max(0, (x - edge0) / (edge1 - edge0)))
-  return t * t * (3 - 2 * t)
-}
-
-/** How far `degrees` is from the nearest multiple of 30. */
-const offGrid = (degrees: number) => {
-  const rest = ((degrees % 30) + 30) % 30
-  return Math.min(rest, 30 - rest)
-}
-
-type Palette = { land: number[]; ocean: number[] }
-const lightPalette: Palette = { land: [168, 168, 168], ocean: [246, 246, 246] }
-const darkPalette: Palette = { land: [128, 128, 128], ocean: [52, 52, 52] }
-
-/** Whether it's dark at a point on Earth now. */
-function isNightAt(lat: number, lon: number, sun: { lat: number; lon: number }) {
-  const cosine =
+/** How much of night it is in Jakarta now: 0 by day, 1 by night, easing through twilight. */
+function nightOverJakarta(now: Date) {
+  const sun = subsolar(now)
+  const [lat, lon] = jakarta
+  const height =
     Math.sin(toRadians(lat)) * Math.sin(toRadians(sun.lat)) +
     Math.cos(toRadians(lat)) * Math.cos(toRadians(sun.lat)) * Math.cos(toRadians(lon - sun.lon))
-  return cosine < 0
+  return smoothstep(0.1, -0.1, height)
 }
 
-/** Draws the globe, centred on `centreLon`, into `canvas` (a square of `size` device pixels). */
-function drawGlobe(
-  canvas: HTMLCanvasElement,
-  mask: Uint8ClampedArray | null,
-  centreLon: number,
-  palette: Palette,
-  now: Date,
-) {
-  const size = canvas.width
-  const context = canvas.getContext('2d')
-  if (!context) return
-  const image = context.createImageData(size, size)
-  const pixels = image.data
-  const sun = subsolar(now)
-  const sinSunLat = Math.sin(toRadians(sun.lat))
-  const cosSunLat = Math.cos(toRadians(sun.lat))
-  // Java faces the viewer: tilt to Jakarta's latitude.
-  const phi0 = toRadians(jakarta.lat)
-  const sinPhi0 = Math.sin(phi0)
-  const cosPhi0 = Math.cos(phi0)
-  const radius = size / 2
-  // Light from the upper left, toward the viewer.
-  const light = [-0.45, 0.55, 0.7]
-  for (let py = 0; py < size; py++) {
-    for (let px = 0; px < size; px++) {
-      const x = (px + 0.5 - radius) / radius
-      const y = (radius - py - 0.5) / radius
-      const rho = Math.hypot(x, y)
-      // Antialias the rim over a device pixel.
-      const edge = Math.min(1, Math.max(0, (1 - rho) * radius + 0.5))
-      if (edge <= 0) continue
-      const z = Math.sqrt(Math.max(0, 1 - rho * rho))
-      const c = Math.asin(Math.min(1, rho))
-      const sinC = Math.sin(c)
-      const cosC = Math.cos(c)
-      const lat = rho === 0 ? phi0 : Math.asin(cosC * sinPhi0 + (y * sinC * cosPhi0) / rho)
-      const lon =
-        toRadians(centreLon) + Math.atan2(x * sinC, rho * cosC * cosPhi0 - y * sinC * sinPhi0)
-      const latDeg = (lat * 180) / Math.PI
-      let lonDeg = (((lon * 180) / Math.PI + 540) % 360) - 180
-      if (lonDeg < -180) lonDeg += 360
-      let land = 0
-      if (
-        mask &&
-        lonDeg >= bounds.west &&
-        lonDeg <= bounds.east &&
-        latDeg >= bounds.south &&
-        latDeg <= bounds.north
-      ) {
-        const mx = Math.floor(((lonDeg - bounds.west) / (bounds.east - bounds.west)) * maskWidth)
-        const my = Math.floor(
-          ((bounds.north - latDeg) / (bounds.north - bounds.south)) * maskHeight,
-        )
-        land =
-          (mask[(Math.min(maskHeight - 1, my) * maskWidth + Math.min(maskWidth - 1, mx)) * 4 + 3] ??
-            0) / 255
-      }
-      // A faint graticule every 30°, so the globe reads as one and its turn shows.
-      const pxPerDegree = (radius * Math.PI) / 180
-      const lonPx = offGrid(lonDeg) * pxPerDegree * Math.cos(lat)
-      const latPx = offGrid(latDeg) * pxPerDegree
-      const line = smoothstep(0.9, 0, Math.min(lonPx, latPx)) * 0.14
-      land = Math.max(land, line)
-      let r = palette.ocean[0] + (palette.land[0] - palette.ocean[0]) * land
-      let g = palette.ocean[1] + (palette.land[1] - palette.ocean[1]) * land
-      let b = palette.ocean[2] + (palette.land[2] - palette.ocean[2]) * land
-      // A sphere's shading: lit up left, darker toward the rim.
-      const lambert = Math.max(0, x * light[0] + y * light[1] + z * light[2])
-      const shade = 0.78 + 0.32 * lambert
-      r *= shade
-      g *= shade
-      b *= shade
-      // The real terminator, with a soft 4° twilight band.
-      const cosine =
-        Math.sin(lat) * sinSunLat + Math.cos(lat) * cosSunLat * Math.cos(lon - toRadians(sun.lon))
-      const night = smoothstep(0.035, -0.035, cosine) * 0.55
-      r = r * (1 - night) + 15 * night
-      g = g * (1 - night) + 20 * night
-      b = b * (1 - night) + 40 * night
-      const index = (py * size + px) * 4
-      pixels[index] = r
-      pixels[index + 1] = g
-      pixels[index + 2] = b
-      pixels[index + 3] = 255 * edge
-    }
-  }
-  context.putImageData(image, 0, 0)
+type Rgb = [number, number, number]
+type Look = {
+  dark: number
+  diffuse: number
+  shading: number
+  mapBrightness: number
+  mapBaseBrightness: number
+  baseColor: Rgb
+  mapColor: Rgb
+  glowColor: Rgb
+  markerColor: Rgb
+}
+// By day a blue ocean with green land, a little flatter than cobe's lit look so the green holds;
+// by night cobe's dark globe, its land glowing.
+const dayLook: Look = {
+  dark: 0,
+  diffuse: 1.5,
+  shading: 0.55,
+  mapBrightness: 14,
+  mapBaseBrightness: 0,
+  baseColor: [0.22, 0.56, 1],
+  mapColor: [0.15, 0.85, 0.35],
+  glowColor: [0.5, 0.76, 1],
+  markerColor: [1, 0.3, 0.12],
+}
+const nightLook: Look = {
+  dark: 1,
+  diffuse: 2.2,
+  shading: 1,
+  mapBrightness: 9,
+  mapBaseBrightness: 0.09,
+  baseColor: [0.38, 0.56, 1],
+  mapColor: [0.6, 0.75, 1],
+  glowColor: [0.2, 0.36, 1],
+  markerColor: [1, 0.8, 0.25],
+}
+const mix = (from: number, to: number, t: number) => from + (to - from) * t
+const mixRgb = (from: Rgb, to: Rgb, t: number): Rgb => [
+  mix(from[0], to[0], t),
+  mix(from[1], to[1], t),
+  mix(from[2], to[2], t),
+]
+/** The globe's look for a share of night, crossing through twilight. */
+const lookAt = (night: number): Look => ({
+  dark: mix(dayLook.dark, nightLook.dark, night),
+  diffuse: mix(dayLook.diffuse, nightLook.diffuse, night),
+  shading: mix(dayLook.shading, nightLook.shading, night),
+  mapBrightness: mix(dayLook.mapBrightness, nightLook.mapBrightness, night),
+  mapBaseBrightness: mix(dayLook.mapBaseBrightness, nightLook.mapBaseBrightness, night),
+  baseColor: mixRgb(dayLook.baseColor, nightLook.baseColor, night),
+  mapColor: mixRgb(dayLook.mapColor, nightLook.mapColor, night),
+  glowColor: mixRgb(dayLook.glowColor, nightLook.glowColor, night),
+  markerColor: mixRgb(dayLook.markerColor, nightLook.markerColor, night),
+})
 
-  // Where Jakarta lands on the disc, if it's on the near side.
-  const lambda = toRadians(jakarta.lon - centreLon)
-  const phi = toRadians(jakarta.lat)
-  const cosVisible = sinPhi0 * Math.sin(phi) + cosPhi0 * Math.cos(phi) * Math.cos(lambda)
-  if (cosVisible <= 0) return
-  const dx = Math.cos(phi) * Math.sin(lambda)
-  const dy = cosPhi0 * Math.sin(phi) - sinPhi0 * Math.cos(phi) * Math.cos(lambda)
-  const cx = radius + dx * radius
-  const cy = radius - dy * radius
-  const unit = size / 18
-  if (isNightAt(jakarta.lat, jakarta.lon, sun)) {
-    // City lights: a few warm specks around it.
-    context.fillStyle = 'oklch(0.85 0.1 80)'
-    for (const [ox, oy] of [
-      [-2.2, -1.1],
-      [1.8, 0.9],
-      [2.9, -0.6],
-    ])
-      context.fillRect(cx + ox * unit, cy + oy * unit, unit * 0.9, unit * 0.9)
+/**
+ * A cobe globe in `host`. cobe wraps its canvas in a div of its own and never unwraps it, so
+ * React must not own the canvas: it is made here and taken away, with its WebGL context (a page
+ * keeps only 16), by `remove`.
+ */
+function mountGlobe(host: HTMLElement, size: number, options: Partial<COBEOptions>) {
+  const canvas = document.createElement('canvas')
+  canvas.style.cssText = `display:block;width:${size}px;height:${size}px`
+  canvas.setAttribute('aria-hidden', 'true')
+  host.append(canvas)
+  const globe = createGlobe(canvas, {
+    // CSS pixels: cobe multiplies by the pixel ratio itself.
+    width: size,
+    height: size,
+    devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+    phi: home.phi,
+    theta: home.theta,
+    mapSamples: 16_000,
+    ...dayLook,
+    ...options,
+  })
+  return {
+    globe,
+    remove() {
+      globe.destroy()
+      const context = canvas.getContext('webgl2') ?? canvas.getContext('webgl')
+      context?.getExtension('WEBGL_lose_context')?.loseContext()
+      host.replaceChildren()
+    },
   }
-  context.fillStyle = 'oklch(0.63 0.2 25)'
-  context.beginPath()
-  context.arc(cx, cy, unit, 0, Math.PI * 2)
-  context.fill()
 }
 
-const home = jakarta.lon
-/** The copy of Jakarta's longitude nearest `lon`, a whole number of turns away. */
-const nearestHome = (lon: number) => home + 360 * Math.round((lon - home) / 360)
+// The minute now, for Jakarta's clock and its sun.
+const minuteNow = () => Math.floor(Date.now() / 60_000)
+const subscribeMinute = (change: () => void) => {
+  const timer = setInterval(change, 10_000)
+  return () => clearInterval(timer)
+}
 
-function Globe() {
+/** The sphere's share of the big globe's canvas: cobe draws it 0.8 across, glow around it. */
+const bigSphere = 0.8
+/** How far the big globe turns in as it grows, in radians. */
+const turnIn = 1.1
+
+type Place = { left: number; top: number; size: number; dx: number; dy: number; from: number }
+
+/** Where the big globe lands: under the line, or over it where the screen has no room below. */
+function placeFor(inline: DOMRect): Place {
+  const size = Math.min(420, innerWidth - 16)
+  const sphere = size * bigSphere
+  const margin = (size - sphere) / 2
+  const centreX = inline.left + inline.width / 2
+  const left = Math.min(Math.max(8, centreX - size / 2), innerWidth - size - 8)
+  const below = inline.bottom + 12 - margin
+  const above = inline.top - 12 - sphere - margin
+  const top = below + size - margin > innerHeight && above + margin > 0 ? above : below
+  return {
+    left: left + scrollX,
+    top: top + scrollY,
+    size,
+    dx: centreX - (left + size / 2),
+    dy: inline.top + inline.height / 2 - (top + size / 2),
+    from: inline.width / sphere,
+  }
+}
+
+/** How far an arrow key turns the big globe, in radians about its two axes. */
+const arrowStep = 0.3
+const arrowTurns = new Map<string, [number, number]>([
+  ['ArrowLeft', [arrowStep, 0]],
+  ['ArrowRight', [-arrowStep, 0]],
+  ['ArrowUp', [0, arrowStep]],
+  ['ArrowDown', [0, -arrowStep]],
+])
+
+function BigGlobe({
+  open,
+  inline,
+  startPhi,
+  night,
+  time,
+  onClose,
+  onClosed,
+}: {
+  open: boolean
+  inline: HTMLElement
+  startPhi: number
+  night: number
+  time: string
+  onClose: () => void
+  onClosed: () => void
+}) {
   const reduce = useReducedMotion()
-  const dark = useIsDark()
-  const time = useJakartaTime()
-  const entered = useAfter(700)
-  const canvas = useRef<HTMLCanvasElement>(null)
-  const box = useRef<HTMLButtonElement>(null)
-  const [mask, setMask] = useState<Uint8ClampedArray | null>(null)
-  const centre = useMotionValue(reduce ? home : home + 40)
-  const [settled, setSettled] = useState(Boolean(reduce))
-  // Settled while Jakarta faces the viewer, so the dot's breath only shows then.
-  useMotionValueEvent(centre, 'change', (lon) => setSettled(Math.abs(lon - nearestHome(lon)) < 0.5))
-  const [showPill, setShowPill] = useState(false)
-  const pillTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const drag = useRef<{ x: number; start: number; moved: boolean } | null>(null)
+  const [place] = useState(() => placeFor(inline.getBoundingClientRect()))
+  const panel = useRef<HTMLDivElement>(null)
+  const host = useRef<HTMLDivElement>(null)
+  const surface = useRef<HTMLButtonElement>(null)
+  const globe = useRef<Globe | null>(null)
+  // How far it has grown (0 in the line, 1 landed), and how far a hand has turned it from Jakarta.
+  const grown = useRef(0)
+  const turn = useRef({ x: 0, y: 0 })
+  const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null)
+  const moved = useRef(false)
+  const motions = useRef<{ stop: () => void }[]>([])
+
+  const paint = () => {
+    const box = panel.current
+    if (!box) return
+    const t = grown.current
+    const rest = 1 - t
+    const scale = reduce ? 1 : place.from + (1 - place.from) * t
+    box.style.transform = reduce
+      ? ''
+      : `translate(${place.dx * rest}px, ${place.dy * rest}px) scale(${scale})`
+    box.style.setProperty('--grown', t.toFixed(3))
+    if (reduce) box.style.opacity = t.toFixed(3)
+    // The globe in the line shows until this one covers it, and again once it is back.
+    inline.style.visibility = t > 0.03 ? 'hidden' : ''
+    const tilt = Math.max(-1.2, Math.min(1.2, home.theta + turn.current.y + 0.3 * rest))
+    globe.current?.update({
+      phi: home.phi + turn.current.x + (startPhi - home.phi - turnIn) * rest,
+      theta: tilt,
+    })
+    // Jakarta's label shows while the city faces the reader.
+    const facing = Math.cos(turn.current.x) * Math.cos(turn.current.y) > 0.25
+    box.style.setProperty('--facing', facing ? '1' : '0')
+  }
 
   useEffect(() => {
-    void loadLandMask().then(setMask)
+    const element = host.current
+    if (!element) return
+    const mounted = mountGlobe(element, place.size, {
+      ...lookAt(night),
+      phi: startPhi - turnIn,
+      theta: home.theta + 0.3,
+      mapSamples: 22_000,
+      markerElevation: 0,
+      markers: [{ location: jakarta, size: 0.045, id: 'imo-jakarta' }],
+    })
+    globe.current = mounted.globe
+    paint()
+    surface.current?.focus({ preventScroll: true })
+    return () => {
+      globe.current = null
+      mounted.remove()
+      inline.style.visibility = ''
+    }
+    // Made once, where the press found the line; the look follows in the next effect.
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [])
 
-  const draw = useCallback(() => {
-    const element = canvas.current
-    if (!element) return
-    const css = element.getBoundingClientRect().width || 18
-    // Capped: an inline globe never needs more, and a transformed box can report a huge width.
-    const size = Math.min(160, Math.max(16, Math.round(css * devicePixelRatio)))
-    if (element.width !== size) {
-      element.width = size
-      element.height = size
-    }
-    drawGlobe(element, mask, centre.get(), dark ? darkPalette : lightPalette, new Date())
-  }, [mask, dark, centre])
-
   useEffect(() => {
-    draw()
-    return centre.on('change', draw)
-  }, [draw, centre, time.label])
+    globe.current?.update(lookAt(night))
+  }, [night])
 
-  const settleHome = useCallback(
-    (config = swiftui.smooth) => {
-      void animate(centre, nearestHome(centre.get()), {
-        ...toMotion(config),
-      })
-    },
-    [centre],
-  )
-
-  // Turn into place once the paragraph lands.
+  // One spring grows it out of the line and turns it to Jakarta; closing runs it back, quicker,
+  // from wherever it is, and a hand's turn eases home with it.
   useEffect(() => {
-    if (!entered || reduce) return
-    settleHome()
-  }, [entered, reduce, settleHome])
-
-  const spin = () => {
-    if (reduce) return
-    void animate(centre, nearestHome(centre.get()) - 360, {
-      ...toMotion(spring(0.9)),
+    for (const motion of motions.current) motion.stop()
+    const config = reduce
+      ? { duration: 0.18, ease: 'linear' as const }
+      : toMotion(open ? swiftui.smooth : spring(0.38))
+    const grow = animate(grown.current, open ? 1 : 0, {
+      ...config,
+      onUpdate: (value) => {
+        grown.current = value
+        paint()
+      },
+      onComplete: () => {
+        if (!open) onClosed()
+      },
     })
-  }
-  const flashPill = (ms: number) => {
-    setShowPill(true)
-    clearTimeout(pillTimer.current)
-    pillTimer.current = setTimeout(() => setShowPill(false), ms)
-  }
-  useEffect(() => () => clearTimeout(pillTimer.current), [])
+    motions.current = [grow]
+    if (!open) {
+      const from = { ...turn.current }
+      motions.current.push(
+        animate(1, 0, {
+          ...config,
+          onUpdate: (value) => {
+            turn.current = { x: from.x * value, y: from.y * value }
+          },
+        }),
+      )
+    }
+    return () => {
+      for (const motion of motions.current) motion.stop()
+    }
+    // Runs as it opens and as it closes.
+    // oxlint-disable-next-line react/exhaustive-deps
+  }, [open])
 
-  const radius = () => (box.current?.getBoundingClientRect().width ?? 18) / 2
-  const day = isJakartaDay(time.hour)
-  const [hours, minutes] = time.label.split(':')
+  useEffect(() => {
+    if (!open) return
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') onClose()
+    }
+    const onDown = (event: PointerEvent) => {
+      if (!(event.target instanceof Node)) return
+      if (panel.current?.contains(event.target) || inline.parentElement?.contains(event.target))
+        return
+      onClose()
+    }
+    addEventListener('keydown', onKey)
+    addEventListener('pointerdown', onDown)
+    addEventListener('resize', onClose)
+    return () => {
+      removeEventListener('keydown', onKey)
+      removeEventListener('pointerdown', onDown)
+      removeEventListener('resize', onClose)
+    }
+  }, [open, onClose, inline])
+
+  const radius = (place.size * bigSphere) / 2
+  /** Turns the globe by hand: 1 to 1 under the pointer, the tilt kept short of the poles. */
+  const turnBy = (dx: number, dy: number) => {
+    turn.current = {
+      x: turn.current.x + dx,
+      y: Math.max(-1, Math.min(1, turn.current.y + dy)),
+    }
+    paint()
+  }
+  const onPointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (!open) return
+    event.currentTarget.setPointerCapture(event.pointerId)
+    drag.current = { x: event.clientX, y: event.clientY, moved: false }
+    moved.current = false
+  }
+  const onPointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    const held = drag.current
+    if (!held) return
+    const dx = event.clientX - held.x
+    const dy = event.clientY - held.y
+    if (!held.moved && Math.hypot(dx, dy) < 4) return
+    held.moved = true
+    moved.current = true
+    held.x = event.clientX
+    held.y = event.clientY
+    turnBy(dx / radius, dy / radius)
+  }
+  const onKeyDown = (event: KeyboardEvent) => {
+    const nudge = arrowTurns.get(event.key)
+    if (!nudge || !open) return
+    event.preventDefault()
+    const from = { ...turn.current }
+    for (const motion of motions.current.slice(1)) motion.stop()
+    motions.current = [
+      ...motions.current.slice(0, 1),
+      animate(0, 1, {
+        ...(reduce ? { duration: 0 } : toMotion(swiftui.snappy)),
+        onUpdate: (value) => {
+          turn.current = {
+            x: from.x + nudge[0] * value,
+            y: Math.max(-1, Math.min(1, from.y + nudge[1] * value)),
+          }
+          paint()
+        },
+      }),
+    ]
+  }
+
+  return createPortal(
+    <div
+      ref={panel}
+      className="objects-globe-panel pointer-events-none absolute z-50"
+      style={{ left: place.left, top: place.top, width: place.size, height: place.size }}
+    >
+      {/* The wall's colour behind the sphere, so the text under it doesn't read through. */}
+      <span
+        aria-hidden="true"
+        className="absolute top-1/2 left-1/2 block -translate-1/2 rounded-full bg-surface-1"
+        style={{ width: radius * 2 - 2, height: radius * 2 - 2 }}
+      />
+      <div ref={host} aria-hidden="true" className="objects-globe-big absolute inset-0" />
+      <button
+        ref={surface}
+        type="button"
+        aria-label={`Jakarta, Indonesia, on the globe. ${time} there now. Arrow keys turn it, press to close.`}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={() => {
+          drag.current = null
+        }}
+        onPointerCancel={() => {
+          drag.current = null
+        }}
+        onClick={() => {
+          // A press closes it; letting go of a turn doesn't.
+          if (moved.current) moved.current = false
+          else onClose()
+        }}
+        onKeyDown={onKeyDown}
+        className={cn(
+          'absolute top-1/2 left-1/2 block -translate-1/2 cursor-grab touch-none rounded-full outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus-ring active:cursor-grabbing',
+          open ? 'pointer-events-auto' : 'pointer-events-none',
+        )}
+        style={{ width: radius * 2, height: radius * 2 }}
+      />
+      <span aria-hidden="true" className="objects-globe-pulse" />
+      <span aria-hidden="true" className={cn(floatingPill, 'objects-globe-label tabular-nums')}>
+        Jakarta <span className="text-neutral-500 dark:text-neutral-400">{time}</span>
+      </span>
+    </div>,
+    document.body,
+  )
+}
+
+function JakartaGlobe({ preview }: { preview: boolean }) {
+  const canHover = useCanHover()
+  const button = useRef<HTMLButtonElement>(null)
+  const host = useRef<HTMLSpanElement>(null)
+  const globe = useRef<Globe | null>(null)
+  const phi = useRef(home.phi)
+  const swayed = useRef(0)
+  // Its WebGL context lives only while the line is near the screen.
+  const near = useInView(button, { margin: '240px' })
+  const live = useLive(button)
+  const [state, setState] = useState<'closed' | 'open' | 'closing'>('closed')
+  const stateNow = useRef(state)
+  const go = (next: typeof state) => {
+    stateNow.current = next
+    setState(next)
+  }
+  const [hovered, setHovered] = useState(false)
+  // What the big globe grows out of: the globe in the line and the way it faced when pressed.
+  const [launch, setLaunch] = useState<{ inline: HTMLElement; phi: number } | null>(null)
+
+  const minute = useSyncExternalStore(subscribeMinute, minuteNow, () => null)
+  const now = minute === null ? null : new Date(minute * 60_000)
+  const real = now ? nightOverJakarta(now) : 0
+  // The preview shows the other half of the day.
+  const night = preview ? (real > 0.5 ? 0 : 1) : real
+  const time = now ? jakartaTime(now).label : '12:00'
+
+  useEffect(() => {
+    const element = host.current
+    if (!element || !near) return
+    const mounted = mountGlobe(element, element.clientWidth, {
+      phi: phi.current,
+      // Drawn four times too large and scaled down: at one to one the land's dots are under a
+      // pixel and vanish, where averaged they read as land.
+      devicePixelRatio: 4,
+      mapSamples: 30_000,
+      // The sphere is 0.8 of cobe's canvas: fill it.
+      scale: 1.22,
+      markerElevation: 0,
+      markers: [{ location: jakarta, size: 0.3 }],
+    })
+    globe.current = mounted.globe
+    return () => {
+      globe.current = null
+      mounted.remove()
+    }
+  }, [near])
+
+  useEffect(() => {
+    globe.current?.update(lookAt(night))
+  }, [night, near])
+
+  // It sways 0.3 rad either side of Jakarta every 14 s, so the city never leaves its face.
+  useEffect(() => {
+    if (!live || state !== 'closed') return
+    let frame = 0
+    const start = performance.now() - swayed.current
+    const tick = (at: number) => {
+      swayed.current = at - start
+      phi.current = home.phi + Math.sin((swayed.current / 14_000) * Math.PI * 2) * 0.3
+      globe.current?.update({ phi: phi.current })
+      frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [live, state])
+
+  const close = () => {
+    if (stateNow.current !== 'open') return
+    play('close')
+    go('closing')
+  }
 
   return (
-    <button
-      ref={box}
-      type="button"
-      aria-label={`Jakarta, ${time.label} local time`}
-      onPointerEnter={(event) => {
-        if (event.pointerType !== 'mouse') return
-        setShowPill(true)
-        clearTimeout(pillTimer.current)
-        if (!drag.current) spin()
-      }}
-      onPointerLeave={(event) => {
-        if (event.pointerType === 'mouse') setShowPill(false)
-      }}
-      onFocus={() => setShowPill(true)}
-      onBlur={() => setShowPill(false)}
-      onKeyDown={(event) => {
-        if (event.key !== 'Enter' && event.key !== ' ') return
-        event.preventDefault()
-        play('select')
-        spin()
-      }}
-      onPointerDown={(event) => {
-        event.currentTarget.setPointerCapture(event.pointerId)
-        play('select')
-        centre.stop()
-        drag.current = { x: event.clientX, start: centre.get(), moved: false }
-      }}
-      onPointerMove={(event) => {
-        const current = drag.current
-        if (!current) return
-        const dx = event.clientX - current.x
-        if (Math.abs(dx) > 2) current.moved = true
-        // 1:1: the surface under the pointer stays under it.
-        centre.set(current.start - (dx / radius()) * (180 / Math.PI))
-      }}
-      onPointerUp={(event) => {
-        const current = drag.current
-        drag.current = null
-        if (!current) return
-        if (current.moved) settleHome()
-        else if (event.pointerType !== 'mouse') {
-          spin()
-          flashPill(2000)
-        }
-      }}
-      onPointerCancel={() => {
-        drag.current = null
-        settleHome()
-      }}
-      className="relative -my-2 ml-0.5 inline-block size-[1.1em] cursor-grab touch-none rounded-full p-0 align-[-0.2em] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring active:cursor-grabbing"
-    >
-      <canvas
-        ref={canvas}
-        aria-hidden="true"
-        className="block size-full rounded-full shadow-[inset_0_0_0_0.5px_rgb(0_0_0/0.08),0_1px_2px_rgb(0_0_0/0.12)] dark:shadow-[inset_0_0_0_0.5px_rgb(255_255_255/0.1),0_1px_2px_rgb(0_0_0/0.5)]"
-      />
-      {/* The dot breathes once on landing, then every 8 s, while Jakarta faces the viewer. */}
-      {settled && !reduce && (
+    <>
+      <motion.button
+        ref={button}
+        type="button"
+        aria-expanded={state === 'open'}
+        aria-label={`Jakarta on the globe, ${time} there now. Press to see where it is.`}
+        onPointerEnter={(event) => {
+          if (event.pointerType === 'mouse' && canHover) setHovered(true)
+        }}
+        onPointerLeave={() => setHovered(false)}
+        onFocus={(event) => setHovered(event.currentTarget.matches(':focus-visible'))}
+        onBlur={() => setHovered(false)}
+        onClick={() => {
+          setHovered(false)
+          if (state === 'open') return close()
+          if (!host.current) return
+          play('open')
+          setLaunch({ inline: host.current, phi: phi.current })
+          go('open')
+        }}
+        animate={{ scale: hovered && state === 'closed' ? 1.16 : 1 }}
+        transition={toMotion(swiftui.snappy)}
+        className="relative -my-2 ml-[0.12em] inline-block size-[1.4em] cursor-pointer touch-manipulation rounded-full p-0 align-[-0.3em] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+      >
         <span
+          ref={host}
           aria-hidden="true"
-          className="objects-globe-ping pointer-events-none absolute top-1/2 left-1/2 -mt-[0.06em] -ml-[0.06em] block size-[0.12em] rounded-full bg-[oklch(0.63_0.2_25)]"
+          className={cn('objects-globe-ball block size-full rounded-full', night > 0.5 && 'night')}
+        />
+        <AnimatePresence>
+          {hovered && state === 'closed' && (
+            <motion.span
+              aria-hidden="true"
+              className={cn(floatingPill, 'bottom-full mb-1.5 tabular-nums')}
+              style={{ x: '-50%' }}
+              initial={{ opacity: 0, y: 4, scale: 0.92, filter: 'blur(3px)' }}
+              animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
+              exit={{ opacity: 0, y: 2, scale: 0.96, filter: 'blur(2px)' }}
+              transition={toMotion(swiftui.snappy)}
+            >
+              {time} · {night > 0.5 ? 'night' : 'day'} in Jakarta
+            </motion.span>
+          )}
+        </AnimatePresence>
+      </motion.button>
+      {state !== 'closed' && launch && (
+        <BigGlobe
+          open={state === 'open'}
+          inline={launch.inline}
+          startPhi={launch.phi}
+          night={night}
+          time={time}
+          onClose={close}
+          onClosed={() => {
+            // Focus goes back to the globe in the line, unless it has moved on elsewhere.
+            const focused = document.activeElement
+            const lost = !focused || focused === document.body || !focused.isConnected
+            const inPanel = focused?.closest('.objects-globe-panel')
+            go('closed')
+            if (lost || inPanel) button.current?.focus({ preventScroll: true })
+          }}
         />
       )}
-      <AnimatePresence>
-        {showPill && (
-          <motion.span
-            aria-hidden="true"
-            className={cn(floatingPill, 'bottom-full mb-1.5 tabular-nums')}
-            style={{ x: '-50%' }}
-            initial={{ opacity: 0, y: 4, scale: 0.92, filter: 'blur(3px)' }}
-            animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
-            exit={{ opacity: 0, y: 2, scale: 0.96, filter: 'blur(2px)' }}
-            transition={toMotion(swiftui.snappy)}
-          >
-            {hours}:<Scritto value={minutes ?? '00'} /> · {day ? 'day' : 'night'} in Jakarta
-          </motion.span>
-        )}
-      </AnimatePresence>
-    </button>
+    </>
   )
 }
 
 function GlobeDemo() {
+  const [preview, setPreview] = useState(false)
   return (
-    <Lead>
-      Hey, I’m Imo. I’m a software engineer based in Jakarta <Globe />, but in the fast-paced, messy
-      world of tech we’re in, I like to think my love for design, engineering, and product makes me
-      worthy of being called a design engineer.
-    </Lead>
+    <div>
+      <Lead>
+        Hey, I’m Imo. I’m a software engineer based in Jakarta
+        <JakartaGlobe preview={preview} />, but in the fast-paced, messy world of tech we’re in, my
+        love for design, engineering, and product is why I’d call myself a design engineer.
+      </Lead>
+      <Chips>
+        <Chip on={preview} onToggle={() => setPreview((on) => !on)}>
+          preview the other half of the day
+        </Chip>
+      </Chips>
+    </div>
   )
 }
 

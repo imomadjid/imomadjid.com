@@ -1,0 +1,161 @@
+/* The type batch's second file in round 2 (src/dev/inline/concepts/type-b.tsx): the motion each
+   concept keeps up by itself. Every animation here runs only under an element that sets
+   --type-b-play to running (b-ambient.ts: on screen, in a visible tab) and holds its frame
+   anywhere else; under reduced motion none of them runs and each shows the still state below. */
+
+/* The balloon "wow", bobbing on its string. */
+.type-b-bob {
+  animation: type-b-bob 5.6s ease-in-out infinite alternate;
+  animation-play-state: var(--type-b-play, paused);
+}
+
+@keyframes type-b-bob {
+  from {
+    transform: translateY(0.035em) rotate(-1.6deg);
+  }
+  to {
+    transform: translateY(-0.035em) rotate(1.8deg);
+  }
+}
+
+/* A mushroom swaying about its foot, either side of the way it leans (--lean). */
+.type-b-sway {
+  rotate: var(--lean, 0deg);
+  transform-origin: 50% 100%;
+  animation: type-b-sway var(--sway, 5s) ease-in-out infinite alternate;
+  animation-play-state: var(--type-b-play, paused);
+}
+
+@keyframes type-b-sway {
+  from {
+    rotate: calc(var(--lean, 0deg) - 3deg);
+  }
+  to {
+    rotate: calc(var(--lean, 0deg) + 3deg);
+  }
+}
+
+/* "fast-paced": every letter leans forward, and a deeper lean runs through the word, letter
+   after letter, as a stride does. The origin is the letter's baseline in its 1.8 line. */
+.type-b-stride {
+  transform: skewX(-11deg);
+  transform-origin: 50% calc(100% - 0.536em);
+  animation: type-b-stride 1.9s ease-in-out infinite;
+  animation-play-state: var(--type-b-play, paused);
+}
+
+@keyframes type-b-stride {
+  0%,
+  55%,
+  100% {
+    transform: skewX(-11deg);
+  }
+  25% {
+    transform: skewX(-18deg) translateX(0.03em);
+  }
+}
+
+/* The smear a letter leaves behind it: two fainter copies, trailing. */
+.type-b-smear {
+  transform-origin: 50% calc(100% - 0.536em);
+  text-shadow:
+    -0.07em 0 0 color-mix(in srgb, currentColor 26%, transparent),
+    -0.15em 0 0 color-mix(in srgb, currentColor 11%, transparent);
+}
+
+/* A streak of the wall's colour racing back through the letters, cutting them where it passes.
+   It fades in and out at the word's ends, so nothing has to clip it. */
+.type-b-streak {
+  position: absolute;
+  left: 0;
+  width: 46%;
+  height: 0.085em;
+  border-radius: 1em;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--surface-1) 22%,
+    var(--surface-1) 70%,
+    transparent
+  );
+  opacity: 0;
+  animation: type-b-streak var(--every, 2.6s) linear infinite;
+  animation-delay: var(--wait, 0s);
+  animation-play-state: var(--type-b-play, paused);
+}
+
+@keyframes type-b-streak {
+  0% {
+    translate: 150% 0;
+    opacity: 0;
+  }
+  4% {
+    opacity: 1;
+  }
+  18% {
+    opacity: 1;
+  }
+  23%,
+  100% {
+    translate: -40% 0;
+    opacity: 0;
+  }
+}
+
+/* "Imo" in Dia's colours, flowing slowly: one tile of the gradient a cycle, so it loops unseen. */
+.type-b-dia {
+  background-repeat: no-repeat, repeat-x;
+  background-size:
+    100% 100%,
+    var(--dia-tile) 100%;
+  animation: type-b-dia 22s linear infinite;
+  animation-play-state: var(--type-b-play, paused);
+}
+
+@keyframes type-b-dia {
+  from {
+    background-position:
+      0 0,
+      0 0;
+  }
+  to {
+    background-position:
+      0 0,
+      calc(-1 * var(--dia-tile)) 0;
+  }
+}
+
+/* Light crossing the lenses of Steve's glasses, now and then. */
+.type-b-glint {
+  translate: -14px 0;
+  animation: type-b-glint 7s ease-in-out infinite;
+  animation-play-state: var(--type-b-play, paused);
+}
+
+@keyframes type-b-glint {
+  0%,
+  72% {
+    translate: -14px 0;
+  }
+  100% {
+    translate: 14px 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .type-b-bob,
+  .type-b-sway,
+  .type-b-stride,
+  .type-b-dia,
+  .type-b-glint {
+    animation: none;
+  }
+
+  /* Still, the streaks rest where they cut the word: shorter, and apart, so it reads at once. */
+  .type-b-streak {
+    left: var(--still, 20%);
+    width: 20%;
+    animation: none;
+    opacity: 1;
+  }
+}

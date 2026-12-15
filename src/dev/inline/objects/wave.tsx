@@ -1,53 +1,75 @@
 import { play } from 'cuelume'
 import { useAnimate, useReducedMotion } from 'motion/react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
+
+import { swiftui, toMotion } from '#/lib/transition'
 
 import { Lead, labAsset } from '../kit'
-import { Chip, Chips } from './shared'
+import { useBeat, useLive } from './ambient'
+import { useCanHover } from './shared'
 
-// A Fluent waving hand between "Hey" and the comma, turned at the wrist, that waves once as the
-// paragraph lands and again on hover or a click.
+// A Fluent waving hand between "Hey" and the comma, turned at the wrist. It waves once as the
+// paragraph lands and again every so often by itself; a hovering pointer gets a lean in, as for
+// a high five, and a click a wave.
 
 const rest = -8
-const fullWave = [rest, 14, -8, 14, -4, 10, rest]
-const shortWave = [rest, 14, -6, 10, rest]
+// From wherever the hand is (`null`), so a wave on top of a wave or a lean never jumps.
+const fullWave = [null, 14, -8, 14, -4, 10, rest]
+const shortWave = [null, 12, -6, 9, rest]
+const waveEase = [0.37, 0, 0.3, 1] as const
 
-function WavingHand({ noto }: { noto: boolean }) {
+export function WavingHand() {
   const reduce = useReducedMotion()
+  const canHover = useCanHover()
+  const button = useRef<HTMLButtonElement>(null)
   const [scope, animate] = useAnimate<HTMLSpanElement>()
-  const last = useRef(0)
-  const [animated, setAnimated] = useState(false)
-  const swap = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const live = useLive(button)
+  const leaning = useRef(false)
+  const waving = useRef(0)
 
-  const wave = (keys: number[], duration: number) => {
+  const wave = (keys: (number | null)[], duration: number) => {
     if (reduce || !scope.current) return
-    last.current = performance.now()
-    void animate(scope.current, { rotate: keys }, { duration, ease: [0.37, 0, 0.3, 1] })
+    waving.current = performance.now() + duration * 1000
+    void animate(
+      scope.current,
+      { rotate: keys, scale: leaning.current ? 1.14 : 1 },
+      { rotate: { duration, ease: waveEase }, scale: toMotion(swiftui.snappy) },
+    )
+  }
+  const lean = (on: boolean) => {
+    leaning.current = on
+    if (reduce || !scope.current) return
+    // A wave in flight keeps its turn; the lean only lifts it.
+    const busy = performance.now() < waving.current
+    void animate(
+      scope.current,
+      busy ? { scale: on ? 1.14 : 1 } : { rotate: on ? 16 : rest, scale: on ? 1.14 : 1 },
+      toMotion(on ? swiftui.snappy : swiftui.bouncy),
+    )
   }
 
   useEffect(() => {
     const timer = setTimeout(() => wave(fullWave, 0.9), 500)
-    return () => {
-      clearTimeout(timer)
-      clearTimeout(swap.current)
-    }
+    return () => clearTimeout(timer)
     // The entrance waves once, on mount.
     // oxlint-disable-next-line react/exhaustive-deps
   }, [])
 
+  // A short wave by itself every nine seconds, unless a pointer holds it.
+  useBeat(live, 9000, () => {
+    if (!leaning.current) wave(shortWave, 0.7)
+  })
+
   return (
     <button
+      ref={button}
       type="button"
       aria-label="Wave"
       onPointerEnter={(event) => {
-        if (event.pointerType !== 'mouse') return
-        if (noto) {
-          setAnimated(true)
-          clearTimeout(swap.current)
-          swap.current = setTimeout(() => setAnimated(false), 1500)
-          return
-        }
-        if (performance.now() - last.current > 1200) wave(shortWave, 0.6)
+        if (event.pointerType === 'mouse' && canHover) lean(true)
+      }}
+      onPointerLeave={() => {
+        if (leaning.current) lean(false)
       }}
       onClick={() => {
         play('tap')
@@ -62,12 +84,10 @@ function WavingHand({ noto }: { noto: boolean }) {
         style={{ rotate: `${rest}deg` }}
       >
         <img
-          src={labAsset(
-            animated ? 'emoji/noto-anim-waving-hand-512.webp' : '3d/fluent/waving-hand.png',
-          )}
+          src={labAsset('3d/fluent/waving-hand.png')}
           alt=""
           draggable={false}
-          className="size-full object-contain"
+          className="size-full object-contain drop-shadow-[0_1px_1px_rgb(0_0_0/0.18)]"
         />
       </span>
     </button>
@@ -75,21 +95,13 @@ function WavingHand({ noto }: { noto: boolean }) {
 }
 
 function WaveDemo() {
-  const [noto, setNoto] = useState(false)
   return (
-    <div>
-      <Lead>
-        Hey
-        <WavingHand noto={noto} />, I’m Imo. I’m a software engineer based in Jakarta, but in the
-        fast-paced, messy world of tech we’re in, I like to think my love for design, engineering,
-        and product makes me worthy of being called a design engineer.
-      </Lead>
-      <Chips>
-        <Chip on={noto} onToggle={() => setNoto((on) => !on)}>
-          Noto animated
-        </Chip>
-      </Chips>
-    </div>
+    <Lead>
+      Hey
+      <WavingHand />, I’m Imo. I’m a software engineer based in Jakarta, but in the fast-paced,
+      messy world of tech we’re in, my love for design, engineering, and product is why I’d call
+      myself a design engineer.
+    </Lead>
   )
 }
 

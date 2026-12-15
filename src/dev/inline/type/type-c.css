@@ -1,0 +1,240 @@
+/* Round 2 of src/dev/inline/concepts/type-c.tsx: the glow ink and the three inks. */
+
+/* How much of the phrase is charged, 0 to 1, written by GlowImpression each frame it changes. */
+@property --glow-level {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+/* Where "design engineer" turns from one ink into the other. */
+@property --ink-blend {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 45%;
+}
+
+/* ------------------------------------------------------------------------------------------
+   Glow-in-the-dark ink. In daylight the charged part is a full green and the rest is washed out;
+   in the dark (the page's dark mode, or the pocket of dark a hover cups around the words) the
+   charged part glows and the rest is dull. */
+
+.type-glow {
+  --glow-ink: oklch(0.7 0.05 152);
+  --glow-lit: oklch(0.6 0.2 148);
+  --glow-halo-a: 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent;
+  --glow-halo-b: 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent;
+  position: relative;
+  isolation: isolate;
+  /* Room for the pocket, taken back by the margin so the words and the line stay where they
+     were. */
+  margin: -0.08em -0.12em;
+  padding: 0.08em 0.12em;
+  border-radius: 0.42em;
+  background-color: transparent;
+  box-shadow: 0 0 0 0 transparent;
+  font-variation-settings: 'wght' 600;
+  cursor: default;
+  transition:
+    background-color 0.28s ease,
+    box-shadow 0.28s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:where(.dark) .type-glow,
+.type-glow[data-lit] {
+  --glow-ink: oklch(0.62 0.07 152);
+  --glow-lit: oklch(0.94 0.17 146);
+  --glow-halo-a:
+    0 0 2px oklch(0.9 0.2 146 / 0.75), 0 0 8px oklch(0.86 0.22 146 / 0.5),
+    0 0 18px oklch(0.8 0.22 146 / 0.22);
+  --glow-halo-b:
+    0 0 3px oklch(0.9 0.2 146 / 0.9), 0 0 11px oklch(0.86 0.22 146 / 0.62),
+    0 0 24px oklch(0.8 0.22 146 / 0.32);
+}
+
+.type-glow:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.type-glow-word {
+  position: relative;
+  display: inline-grid;
+  white-space: nowrap;
+}
+
+.type-glow-word > * {
+  grid-area: 1 / 1;
+}
+
+.type-glow-base {
+  color: var(--glow-ink);
+  transition: color 0.3s ease;
+}
+
+/* The charged copy over the base one, cut off where the charge ends by a mask. Its box reaches
+   0.75em past the word on every side, so the mask leaves the halo whole. --from and --span are
+   the word's place in the phrase, so the charge runs through the words as through one bar. */
+.type-glow-lit {
+  --pad: 0.75em;
+  --edge: 0.45em;
+  --local: clamp(0, (var(--glow-level) - var(--from, 0)) / var(--span, 1), 1);
+  --stop: calc(var(--pad) + (100% - 2 * var(--pad) + var(--edge)) * var(--local));
+  margin: calc(-1 * var(--pad));
+  padding: var(--pad);
+  color: var(--glow-lit);
+  text-shadow: var(--glow-halo-a);
+  pointer-events: none;
+  mask-image: linear-gradient(90deg, #000 calc(var(--stop) - var(--edge)), transparent var(--stop));
+  transition:
+    color 0.3s ease,
+    filter 0.35s ease;
+}
+
+/* The glow breathes, slowly. */
+@keyframes type-glow-breathe {
+  from {
+    text-shadow: var(--glow-halo-a);
+  }
+  to {
+    text-shadow: var(--glow-halo-b);
+  }
+}
+
+:where(.dark) .type-glow .type-glow-lit,
+.type-glow[data-lit] .type-glow-lit {
+  animation: type-glow-breathe 3.4s ease-in-out infinite alternate;
+}
+
+.type-glow[data-away] .type-glow-lit {
+  animation-play-state: paused;
+}
+
+/* In the dark, a hover flares it. */
+:where(.dark) .type-glow[data-lit] .type-glow-lit {
+  filter: drop-shadow(0 0 5px oklch(0.88 0.22 146 / 0.7));
+}
+
+/* In daylight, a hover cups a pocket of dark around the words, to see them glow. */
+.type-glow[data-lit] {
+  background-color: oklch(0.17 0.012 160);
+  box-shadow: 0 0 2px oklch(0.17 0.012 160);
+}
+
+:where(.dark) .type-glow[data-lit] {
+  background-color: transparent;
+  box-shadow: none;
+}
+
+/* The note in the margin, written in the same ink. It hangs off the paragraph's right edge at
+   the phrase's line; where there is no margin it sits under the paragraph's last line. */
+.type-glow-note {
+  position: absolute;
+  top: var(--note-y, 50%);
+  left: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.2em;
+  width: max-content;
+  max-width: 9.6em;
+  margin-left: 0.5rem;
+  translate: 0 -42%;
+  rotate: -3deg;
+  transform-origin: 0 50%;
+  font-size: 1.125rem;
+  line-height: 1.05;
+  color: oklch(0.56 0.19 148);
+  opacity: 0;
+  filter: blur(4px);
+  pointer-events: none;
+  text-wrap: balance;
+  transition:
+    opacity 0.5s ease,
+    filter 0.5s ease;
+}
+
+:where(.dark) .type-glow-note {
+  color: oklch(0.86 0.17 146);
+}
+
+.type-glow-note[data-shown] {
+  opacity: 1;
+  filter: blur(0);
+}
+
+.type-glow-note svg {
+  flex: none;
+  width: 1.5em;
+  height: 0.9em;
+  margin-top: 0.12em;
+}
+
+@media (width < 1000px) {
+  .type-glow-note {
+    top: 100%;
+    right: 0;
+    left: auto;
+    max-width: none;
+    margin: 0.3rem 0 0;
+    translate: none;
+    transform-origin: 100% 50%;
+  }
+
+  /* The arrow points up at the paragraph from under it. */
+  .type-glow-note svg {
+    rotate: 62deg;
+    margin-top: -0.1em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .type-glow-lit,
+  :where(.dark) .type-glow .type-glow-lit,
+  .type-glow[data-lit] .type-glow-lit {
+    animation: none;
+  }
+
+  .type-glow-note {
+    transition: none;
+  }
+}
+
+/* ------------------------------------------------------------------------------------------
+   Three inks: the blend in "design engineer" sways between its two inks. */
+
+@keyframes type-ink-sway {
+  from {
+    --ink-blend: 26%;
+  }
+  to {
+    --ink-blend: 66%;
+  }
+}
+
+.type-ink-sway {
+  animation: type-ink-sway 7s ease-in-out infinite alternate;
+}
+
+.type-ink-sway[data-away] {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .type-ink-sway {
+    animation: none;
+  }
+}
+
+/* The two inks of "design engineer", as colours, so sinking one can fade. */
+@property --ink-from {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: black;
+}
+
+@property --ink-to {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: black;
+}

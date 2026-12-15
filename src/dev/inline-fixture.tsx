@@ -44,6 +44,18 @@ const subscribe = (listener: () => void) => {
 const noReviews: Record<string, Review> = {}
 const useReviews = () => useSyncExternalStore(subscribe, readReviews, () => noReviews)
 
+const noChange = () => () => {}
+/**
+ * False on the server and while hydrating, true after. Demos read reduced motion, the clock and
+ * the theme as they first render, so they are drawn on the client only.
+ */
+const useHydrated = () =>
+  useSyncExternalStore(
+    noChange,
+    () => true,
+    () => false,
+  )
+
 const verdicts: { value: Verdict; label: string; active: string }[] = [
   {
     value: 'love',
@@ -60,6 +72,7 @@ const chip =
 function ConceptCard({ concept, review }: { concept: InlineConcept; review: Review }) {
   // Remounting the demo replays its entrance.
   const [take, setTake] = useState(0)
+  const hydrated = useHydrated()
   const { Demo } = concept
   const before = round1Of(concept.id)
   return (
@@ -112,11 +125,11 @@ function ConceptCard({ concept, review }: { concept: InlineConcept; review: Revi
 
       {/* The About column: same measure, size, leading and colours as the homepage. */}
       <div className="max-w-[34rem] text-base leading-[1.8] text-neutral-600 dark:text-neutral-400">
-        <Demo key={take} />
+        {hydrated && <Demo key={take} />}
       </div>
 
       {before && (
-        <p className="mt-6 max-w-[34rem] text-xs text-neutral-500">
+        <p className="mt-6 max-w-[34rem] text-xs [overflow-wrap:anywhere] text-neutral-500">
           Round 1: {before.verdict}
           {before.note && ` — ${before.note}`}
         </p>

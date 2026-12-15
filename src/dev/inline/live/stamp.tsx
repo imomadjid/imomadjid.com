@@ -1,30 +1,34 @@
 import { play } from 'cuelume'
 import { motion } from 'motion/react'
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 
+import { pictorialStroke, pictorials } from '#/dev/postmark-pictorials'
 import { swiftui, toMotion } from '#/lib/transition'
 import { cn } from '#/lib/utils'
 
-import jakartaMarkup from '../../../../public/inline-lab/map/osm-jakarta-outline.svg?raw'
-import { Lead, useGoogleFonts } from '../kit'
-import {
-  LAND_AT,
-  firstPath,
-  useCalm,
-  useCanHover,
-  useDepartureMono,
-  useJakartaTime,
-} from './shared'
+import { Lead } from '../kit'
+import { idleAttr, useIdle } from './idle'
+import { intro } from './intro'
+import { LAND_AT, useCalm, useCanHover, useDepartureMono, useJakartaTime } from './shared'
 
-// A tiny postage stamp before "Jakarta", rhyming with the pile of visitors' postmarks at the
-// homepage's foot: pressed onto the page as the pile's stamps are, cancelled on hover.
+import './live-b.css'
 
-const jakarta = firstPath(jakartaMarkup)
+// A tiny postage stamp before "Jakarta": Monas, the National Monument, as the site's own postmark
+// die draws it, printed in the flag's red with a gold flame. Hovering picks it up, large enough
+// to read, and franks it with today's date in Jakarta.
+
+const monas = pictorials['jakarta-monas']
+// The flame on top of Monas, from the same drawing, to print in a second ink.
+const flame =
+  'M46.8 16 C 45 12.5, 46.5 9.5, 49.5 5.2 C 50 8, 51 9, 52.3 10 C 52.4 9, 52.8 8.2, 53.4 7.6 C 55.4 10.6, 55.2 13.6, 53.2 16 Z'
+
 const W = 50
 const H = 64
 const HOLE = 2.1
 const STEP = 5
+/** How much larger the stamp is in the hand. */
+const ZOOM = 3.7
 
 /** The perforations: a hole every STEP units around the paper's edge. */
 function holes() {
@@ -34,8 +38,12 @@ function holes() {
   return dots
 }
 const perforations = holes()
+const wave = (y: number) => `M33.4 ${y} q1.8 -2 3.6 0 t3.6 0 t3.6 0 t3.6 0`
 
-function Paper({ id }: { id: string }) {
+function Stamp({ id, franked, date }: { id: string; franked: boolean; date: string }) {
+  // `16 DEC 2026`, set as a date stamp sets it: the day over the year.
+  const [dayOfMonth = '', month = '', year = ''] = date.split(' ')
+  const day = `${dayOfMonth} ${month}`
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="block size-full overflow-visible" aria-hidden="true">
       <defs>
@@ -45,171 +53,176 @@ function Paper({ id }: { id: string }) {
             <circle key={`${x}-${y}`} cx={x} cy={y} r={HOLE} fill="black" />
           ))}
         </mask>
+        <linearGradient id={`${id}-red`} x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stopColor="#f04a36" />
+          <stop offset="1" stopColor="#cf2338" />
+        </linearGradient>
+        <clipPath id={`${id}-panel`}>
+          <rect x={5} y={5} width={W - 10} height={H - 10} rx={1} />
+        </clipPath>
+        <path id={`${id}-ring`} d="M6.2 45.5 a10.8 10.8 0 0 1 21.6 0" />
       </defs>
-      <rect width={W} height={H} mask={`url(#${id}-perf)`} className="live-stamp-paper" />
-      <rect
-        x={5.5}
-        y={5.5}
-        width={W - 11}
-        height={H - 11}
-        fill="none"
-        strokeWidth={0.8}
-        className="live-stamp-ink"
-        stroke="currentColor"
-      />
-      <path
-        d={jakarta}
-        transform={`translate(${W / 2 - 15} 12) scale(0.3)`}
-        fill="currentColor"
-        fillRule="evenodd"
-        className="live-stamp-ink"
-        opacity={0.85}
-      />
-      <circle cx={W / 2 + 0.6} cy={12 + 15.6} r={1.6} className="fill-red-500" />
-      <text
-        x={W - 8}
-        y={H - 8.5}
-        textAnchor="end"
-        fontSize={5}
-        className="live-stamp-ink fill-current [font-family:'Departure_Mono',monospace]"
-      >
-        UTC+7
-      </text>
-      <text
-        x={8}
-        y={H - 8.5}
-        fontSize={5}
-        className="live-stamp-ink fill-current [font-family:'Departure_Mono',monospace]"
-      >
-        ID
-      </text>
-    </svg>
-  )
-}
-
-/** The cancellation: five wavy lines and a date ring, drawn across the stamp. */
-function Cancel({ id, shown, date }: { id: string; shown: boolean; date: string }) {
-  const calm = useCalm()
-  const draw = (index: number) => ({
-    initial: false as const,
-    animate: { pathLength: shown ? 1 : 0, opacity: shown ? 1 : 0 },
-    transition: shown
-      ? {
-          duration: calm ? 0 : 0.36,
-          delay: calm ? 0 : index * 0.04,
-          ease: [0.3, 0, 0.2, 1] as const,
-        }
-      : { duration: 0.15 },
-  })
-  const wave = (y: number) => `M40 ${y} c4 -3 8 -3 12 0 s8 3 12 0 s8 -3 12 0 s4 2 6 1.5`
-  return (
-    <svg
-      viewBox="0 0 120 64"
-      aria-hidden="true"
-      className="live-stamp-cancel pointer-events-none absolute top-0 -left-[0.5em] h-full w-[3em] overflow-visible"
-    >
-      <defs>
-        <path id={`${id}-ring`} d="M14 32 a17 17 0 1 1 34 0 a17 17 0 1 1 -34 0" />
-      </defs>
-      <motion.circle cx={31} cy={32} r={21} fill="none" strokeWidth={1.6} {...draw(0)} />
-      <motion.circle cx={31} cy={32} r={12} fill="none" strokeWidth={1.2} {...draw(1)} />
-      <motion.text
-        fontSize={6.4}
-        letterSpacing={0.4}
-        className="[font-family:'Departure_Mono',monospace]"
-        stroke="none"
-        initial={false}
-        animate={{ opacity: shown ? 1 : 0 }}
-        transition={{ duration: calm ? 0 : 0.2, delay: shown && !calm ? 0.18 : 0 }}
-      >
-        <textPath href={`#${id}-ring`} startOffset="2%">
-          {date} · JAKARTA ·
-        </textPath>
-      </motion.text>
-      <motion.text
-        x={31}
-        y={34.2}
-        textAnchor="middle"
-        fontSize={6}
-        className="[font-family:'Departure_Mono',monospace]"
-        stroke="none"
-        initial={false}
-        animate={{ opacity: shown ? 1 : 0 }}
-        transition={{ duration: calm ? 0 : 0.2, delay: shown && !calm ? 0.22 : 0 }}
-      >
-        WIB
-      </motion.text>
-      {[16, 24, 32, 40, 48].map((y, index) => (
-        <motion.path key={y} d={wave(y)} fill="none" strokeWidth={1.5} {...draw(index + 2)} />
-      ))}
+      <g mask={`url(#${id}-perf)`}>
+        <rect width={W} height={H} className="liveb-stamp-paper" />
+        <rect x={5} y={5} width={W - 10} height={H - 10} rx={1} fill={`url(#${id}-red)`} />
+        <g clipPath={`url(#${id}-panel)`}>
+          {/* A low sun behind the monument, a shade lighter than the field. */}
+          <circle cx={25} cy={31} r={15} fill="#ff7a55" opacity={0.55} />
+          <g transform="translate(8.4 7.5) scale(0.332)" className="liveb-stamp-line">
+            <g {...pictorialStroke} strokeWidth={3.8}>
+              {monas.draw(`${id}-monas`)}
+            </g>
+            <path
+              d={flame}
+              className="liveb-stamp-flame"
+              strokeWidth={1.6}
+              strokeLinejoin="round"
+            />
+          </g>
+        </g>
+        <text
+          x={W / 2}
+          y={H - 8.3}
+          textAnchor="middle"
+          fontSize={5.2}
+          fontWeight={750}
+          letterSpacing={0.9}
+          className="liveb-stamp-letter"
+        >
+          JAKARTA
+        </text>
+        <text
+          x={W - 7.5}
+          y={12.2}
+          textAnchor="end"
+          fontSize={5}
+          fontWeight={750}
+          className="liveb-stamp-letter"
+        >
+          +7
+        </text>
+        {/* The cancellation: a date ring low on the stamp and wavy lines running off beside it. */}
+        <g className={cn('liveb-stamp-cancel', franked && 'liveb-stamp-franked')}>
+          <circle cx={17} cy={45.5} r={15} fill="none" strokeWidth={1.1} />
+          <text fontSize={4.3} letterSpacing={0.5} stroke="none" className="liveb-stamp-date">
+            <textPath href={`#${id}-ring`} startOffset="50%" textAnchor="middle">
+              JAKARTA
+            </textPath>
+          </text>
+          <text
+            x={17}
+            y={47.6}
+            textAnchor="middle"
+            fontSize={5.4}
+            stroke="none"
+            className="liveb-stamp-date"
+          >
+            {day}
+          </text>
+          <text
+            x={17}
+            y={54}
+            textAnchor="middle"
+            fontSize={4.6}
+            stroke="none"
+            className="liveb-stamp-date"
+          >
+            {year}
+          </text>
+          {[36.5, 41, 45.5, 50, 54.5].map((y) => (
+            <path key={y} d={wave(y)} fill="none" strokeWidth={1} strokeLinecap="round" />
+          ))}
+        </g>
+      </g>
     </svg>
   )
 }
 
 export function StampDemo() {
   useDepartureMono()
-  useGoogleFonts('Caveat:wght@400..700')
   const id = useId().replaceAll(':', '')
   const calm = useCalm()
   const canHover = useCanHover()
   const time = useJakartaTime()
   const [hover, setHover] = useState(false)
-  const [lifted, setLifted] = useState(false)
-  const cancelled = hover || lifted
+  const [held, setHeld] = useState(false)
+  const button = useRef<HTMLButtonElement>(null)
+  const running = useIdle(button)
+  const open = hover || held
+
+  useEffect(() => {
+    if (!held) return
+    const outside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !button.current?.contains(event.target)) setHeld(false)
+    }
+    document.addEventListener('pointerdown', outside)
+    return () => document.removeEventListener('pointerdown', outside)
+  }, [held])
 
   return (
     <Lead>
-      Hey, I’m Imo. I’m a software engineer based in{' '}
-      <span className="relative inline-block whitespace-nowrap">
-        <button
-          type="button"
-          aria-label="A Jakarta stamp. Yours is at the bottom of the homepage."
-          aria-pressed={lifted}
-          className="relative mx-[0.15em] inline-block h-[1.6em] w-[1.25em] -rotate-3 cursor-pointer rounded-[2px] align-[-0.35em] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
-          onPointerEnter={(event) => event.pointerType === 'mouse' && canHover && setHover(true)}
-          onPointerLeave={(event) => event.pointerType === 'mouse' && canHover && setHover(false)}
-          onFocus={(event) => event.currentTarget.matches(':focus-visible') && setHover(true)}
-          onBlur={() => setHover(false)}
-          onClick={(event) => {
-            // A first tap on a touch screen cancels it; the next one lifts it.
-            if (!canHover && event.detail > 0 && !hover && !lifted) {
-              setHover(true)
-              return
-            }
-            play('select')
-            setLifted((was) => !was)
-          }}
-        >
-          <motion.span
-            className="absolute inset-0 block animate-postmark-press"
-            // SAFETY: CSSProperties has no index for custom properties.
-            style={{ '--land-delay': `${LAND_AT}ms` } as CSSProperties}
+      {intro.untilCity}
+      <span className="whitespace-nowrap">
+        {/* The slot is one em tall, so the stamp, taller than the line, can't change its height. */}
+        <span className="relative mr-[0.3em] inline-block h-[1em] w-[1.3em]">
+          <button
+            ref={button}
+            type="button"
+            data-liveb-idle={idleAttr(running)}
+            aria-label={`A Jakarta postage stamp: Monas, the National Monument${open && time ? `, franked ${time.dateLong}` : ''}`}
+            aria-pressed={held}
+            className={cn(
+              'absolute -bottom-[0.36em] left-0 block h-[1.66em] w-[1.3em] cursor-pointer rounded-[2px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring',
+              open && 'z-30',
+            )}
+            onPointerEnter={(event) => event.pointerType === 'mouse' && canHover && setHover(true)}
+            onPointerLeave={() => setHover(false)}
+            onFocus={(event) => event.currentTarget.matches(':focus-visible') && setHover(true)}
+            onBlur={() => {
+              setHover(false)
+              setHeld(false)
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== 'Escape') return
+              setHover(false)
+              setHeld(false)
+            }}
+            onClick={() => {
+              play('select')
+              setHeld((was) => !was)
+            }}
           >
-            <motion.span
-              className="live-stamp absolute inset-0 block"
-              initial={false}
-              animate={lifted ? { y: -3, scale: 1.08, rotate: 2 } : { y: 0, scale: 1, rotate: 0 }}
-              transition={calm ? { duration: 0 } : toMotion(swiftui.smooth)}
-              data-lifted={lifted || undefined}
+            <span
+              className="block size-full animate-postmark-press"
+              // SAFETY: CSSProperties has no index for custom properties.
+              style={{ '--land-delay': `${LAND_AT}ms` } as CSSProperties}
             >
-              <Paper id={id} />
-            </motion.span>
-          </motion.span>
-          {time && <Cancel id={id} shown={cancelled} date={time.stamp} />}
-        </button>
-        Jakarta
-        <span
-          aria-hidden="true"
-          className={cn(
-            'live-note pointer-events-none absolute bottom-[calc(100%-0.1em)] left-[1.7em] z-20 -rotate-3 text-[19px] leading-none whitespace-nowrap text-neutral-500 dark:text-neutral-400',
-            lifted && 'live-note-in',
-          )}
-        >
-          yours is at the bottom of the homepage ↓
+              <motion.span
+                className="block size-full origin-[50%_92%]"
+                initial={false}
+                animate={
+                  open ? { scale: ZOOM, rotate: 3, y: '-0.5em' } : { scale: 1, rotate: 0, y: 0 }
+                }
+                transition={
+                  calm ? { duration: 0 } : toMotion(open ? swiftui.snappy : swiftui.smooth)
+                }
+              >
+                <span
+                  className={cn(
+                    'liveb-stamp block size-full',
+                    !open && 'liveb-stamp-rock',
+                    open && 'liveb-stamp-up',
+                  )}
+                >
+                  <Stamp id={id} franked={open} date={time?.dateLong ?? ''} />
+                </span>
+              </motion.span>
+            </span>
+          </button>
         </span>
+        Jakarta
       </span>
-      , but in the fast-paced, messy world of tech we’re in, I like to think my love for design,
-      engineering, and product makes me worthy of being called a design engineer.
+      {intro.afterCity}
     </Lead>
   )
 }

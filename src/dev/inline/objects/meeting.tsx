@@ -1,15 +1,16 @@
 import { play } from 'cuelume'
 import { useReducedMotion } from 'motion/react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 
 import { cn } from '#/lib/utils'
 
 import { Para, labAsset } from '../kit'
+import { useBeat, useLive } from './ambient'
 
-// Before, during, after: a calendar, a mic and a chat bubble in one clay, each with a live detail
-// that plays once as the paragraph lands (the calendar flashes, the mic's levels bounce, the
-// bubble types), as one story from left to right.
+// Before, during, after: a calendar with a reminder on its corner, a mic with its levels up and a
+// chat bubble mid-reply, each showing its detail at rest. The three play as one story, left to
+// right, as the paragraph lands and every so often after; a hovered one stays live.
 
 type Part = 'calendar' | 'mic' | 'bubble'
 type Takes = Record<Part, number>
@@ -18,50 +19,47 @@ type Takes = Record<Part, number>
 function useStory() {
   const reduce = useReducedMotion()
   const [takes, setTakes] = useState<Takes>({ calendar: 0, mic: 0, bubble: 0 })
-  const [micLength, setMicLength] = useState(600)
   const timers = useRef<ReturnType<typeof setTimeout>[]>([])
   useEffect(() => () => timers.current.forEach(clearTimeout), [])
 
   const bump = (part: Part) => setTakes((current) => ({ ...current, [part]: current[part] + 1 }))
   const playStory = (stagger: number, delay = 0) => {
     if (reduce) return
-    ;(['calendar', 'mic', 'bubble'] as const).forEach((part, index) => {
-      timers.current.push(setTimeout(() => bump(part), delay + index * stagger))
-    })
+    // One story at a time: a second ask while one is running starts it over.
+    timers.current.forEach(clearTimeout)
+    timers.current = (['calendar', 'mic', 'bubble'] as const).map((part, index) =>
+      setTimeout(() => bump(part), delay + index * stagger),
+    )
   }
-  const playPart = (part: Part, length?: number) => {
-    if (reduce) return
-    if (part === 'mic') setMicLength(length ?? 600)
-    bump(part)
+  const playPart = (part: Part) => {
+    if (!reduce) bump(part)
   }
-  return { takes, micLength, playStory, playPart }
+  return { takes, playStory, playPart }
 }
+
+const box =
+  'objects-live relative -my-1 ml-[0.18em] inline-block h-[1.25em] rounded-md p-0 align-[-0.28em] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring'
 
 function ObjectBox({
   children,
   label,
-  onHover,
+  wide,
   onClick,
 }: {
   children: ReactNode
   label: string
-  onHover: () => void
+  wide?: boolean
   onClick?: () => void
 }) {
   const content = (
-    <span
-      aria-hidden="true"
-      className="relative block size-full"
-      onPointerEnter={(event) => event.pointerType === 'mouse' && onHover()}
-    >
+    <span aria-hidden="true" className="objects-live-lift relative block size-full">
       {children}
     </span>
   )
-  const box =
-    'relative ml-0.5 inline-block size-[1.1em] rounded-md p-0 align-[-0.2em] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring'
+  const size = wide ? 'w-[1.62em]' : 'w-[1.25em]'
   if (!onClick)
     return (
-      <span className={box}>
+      <span className={cn(box, size)}>
         {content}
         <span className="sr-only">{label}</span>
       </span>
@@ -71,122 +69,133 @@ function ObjectBox({
       type="button"
       aria-label={label}
       onClick={onClick}
-      className={cn(box, 'cursor-pointer touch-manipulation')}
+      className={cn(box, size, 'cursor-pointer touch-manipulation')}
     >
       {content}
     </button>
   )
 }
 
-/** A clay desk calendar: a rounded tile, a header strip and two binder rings. */
-function Calendar({ take }: { take: number }) {
+const fluent = (name: string) => labAsset(`3d/fluent/${name}.png`)
+const png = 'absolute top-0 left-0 block h-full w-auto drop-shadow-[0_1px_1px_rgb(0_0_0/0.16)]'
+
+/** The reminder on the calendar's corner: a red dot that pops as the story reaches it. */
+function Reminder({ take }: { take: number }) {
   return (
-    <span className="absolute inset-[8%] top-[14%] block">
-      <span className="objects-clay absolute inset-0 block overflow-hidden rounded-[22%]">
+    <span
+      key={take}
+      className={cn(
+        'objects-reminder absolute -top-[0.02em] -right-[0.06em] block size-[0.36em] rounded-full',
+        take > 0 && 'objects-play',
+      )}
+    />
+  )
+}
+
+function MicLevels({ take }: { take: number }) {
+  return (
+    <span className="absolute top-[22%] right-0 flex h-[56%] items-center gap-[1.5px]">
+      {[0.5, 1, 0.68].map((height, index) => (
         <span
-          key={take}
+          key={`${take}-${index}`}
           className={cn(
-            'objects-cal-header absolute inset-x-0 top-0 block h-[30%] bg-neutral-300',
-            take > 0 && 'objects-cal-flash',
+            'objects-mic-bar block w-[2.5px] rounded-full bg-[#16a34a] dark:bg-[#4ade80]',
+            take > 0 && 'objects-play',
           )}
+          // SAFETY: --objects-at is a custom property, which CSSProperties has no key for.
+          style={{ height: `${height * 100}%`, '--objects-at': `${index * 70}ms` } as CSSProperties}
         />
-        {/* Two rows of days, pressed into the clay. */}
-        <span className="absolute inset-x-[18%] top-[48%] block h-[9%] rounded-full bg-neutral-300/70 dark:bg-neutral-500/50" />
-        <span className="absolute inset-x-[18%] top-[68%] right-[40%] block h-[9%] rounded-full bg-neutral-300/70 dark:bg-neutral-500/50" />
+      ))}
+    </span>
+  )
+}
+
+/** A chat bubble mid-reply: three dots that take turns. */
+function Bubble({ take }: { take: number }) {
+  const id = useId()
+  return (
+    <>
+      <svg
+        viewBox="0 0 24 24"
+        className="absolute inset-0 size-full overflow-visible drop-shadow-[0_1px_1px_rgb(0_0_0/0.18)]"
+      >
+        <defs>
+          <linearGradient id={id} x1="0" y1="0" x2="0.3" y2="1">
+            <stop offset="0" stopColor="#5cc8ff" />
+            <stop offset="1" stopColor="#1273f5" />
+          </linearGradient>
+        </defs>
+        <path
+          d="M12 2.6c5.6 0 10 3.7 10 8.4s-4.400 8.400-10 8.400c-1 0-2-.1-2.900-.4L4.500 21.400c-.6.3-1.300-.3-1.100-1l1-3.600C2.900 15.300 2 13.300 2 11c0-4.700 4.400-8.400 10-8.400Z"
+          fill={`url(#${id})`}
+        />
+        <path
+          d="M5.200 8.300C6.300 5.900 8.900 4.400 12 4.400"
+          fill="none"
+          stroke="#fff"
+          strokeOpacity="0.55"
+          strokeWidth="1.1"
+          strokeLinecap="round"
+        />
+      </svg>
+      <span className="absolute top-[37%] left-1/2 flex -translate-x-1/2 gap-[0.1em]">
+        {[0, 1, 2].map((index) => (
+          <span
+            key={`${take}-${index}`}
+            className={cn(
+              'objects-typing-dot block size-[0.15em] rounded-full bg-white',
+              take > 0 && 'objects-play',
+            )}
+            // SAFETY: --objects-at is a custom property, which CSSProperties has no key for.
+            style={{ '--objects-at': `${index * 130}ms` } as CSSProperties}
+          />
+        ))}
       </span>
-      {[28, 72].map((left) => (
-        <span
-          key={left}
-          className="objects-clay absolute -top-[14%] block h-[30%] w-[12%] rounded-full [--clay:#e5e5e5] dark:[--clay:#a3a3a3]"
-          style={{ left: `${left}%`, translate: '-50% 0' }}
-        />
-      ))}
-    </span>
-  )
-}
-
-function MicLevels({ take, length }: { take: number; length: number }) {
-  return (
-    <span className="absolute top-[30%] right-[2%] flex h-[42%] items-end gap-[1.5px]">
-      {[0.55, 1, 0.75].map((height, index) => (
-        <span
-          key={`${take}-${index}`}
-          className={cn(
-            'block w-[2px] rounded-full bg-neutral-500 dark:bg-neutral-400',
-            take > 0 ? 'objects-mic-bar' : 'scale-y-0',
-          )}
-          // SAFETY: --objects-dur is a custom property, which CSSProperties has no key for.
-          style={
-            {
-              height: `${height * 100}%`,
-              animationDelay: `${index * 70}ms`,
-              '--objects-dur': `${length}ms`,
-            } as CSSProperties
-          }
-        />
-      ))}
-    </span>
-  )
-}
-
-function TypingDots({ take }: { take: number }) {
-  return (
-    <span className="absolute top-[38%] left-1/2 flex -translate-x-1/2 gap-[1.5px]">
-      {[0, 1, 2].map((index) => (
-        <span
-          key={`${take}-${index}`}
-          className={cn(
-            'block size-[2px] rounded-full bg-neutral-500 dark:bg-neutral-300',
-            take > 0 ? 'objects-typing-dot' : 'opacity-0',
-          )}
-          style={{ animationDelay: `${index * 120}ms` }}
-        />
-      ))}
-    </span>
+    </>
   )
 }
 
 function MeetingTrio() {
-  const { takes, micLength, playStory, playPart } = useStory()
-  // The story plays once as the paragraph lands.
+  const paragraph = useRef<HTMLSpanElement>(null)
+  const live = useLive(paragraph)
+  const { takes, playStory, playPart } = useStory()
+  // The story plays once as the paragraph lands, then again every eight seconds.
   // oxlint-disable-next-line react/exhaustive-deps
-  useEffect(() => playStory(120, 700), [])
-  const clay = 'objects-clay-png absolute inset-0 size-full object-contain saturate-[0.8]'
+  useEffect(() => playStory(160, 700), [])
+  useBeat(live, 8000, () => playStory(160))
   return (
     <Para>
       I’m a software engineer at DocDraft, building experiences that help Americans through
       high-stress, anxious legal situations. Before that, I was a UX engineer at Meeting.ai, where I
-      designed and built apps across web and mobile that use AI before{' '}
-      <ObjectBox label="Calendar" onHover={() => playPart('calendar')}>
-        <Calendar take={takes.calendar} />
-      </ObjectBox>
-      , during{' '}
-      <ObjectBox
-        label="Microphone"
-        onHover={() => playPart('mic')}
-        onClick={() => {
-          play('tap')
-          playPart('mic', 1000)
-        }}
-      >
-        <img src={labAsset('3d/3dicons/mic-clay.png')} alt="" draggable={false} className={clay} />
-        <MicLevels take={takes.mic} length={micLength} />
-      </ObjectBox>
-      , and after{' '}
-      <ObjectBox label="Chat bubble" onHover={() => playPart('bubble')}>
-        <img
-          src={labAsset('3d/3dicons/chat-bubble-clay.png')}
-          alt=""
-          draggable={false}
-          className={clay}
-        />
-        <TypingDots take={takes.bubble} />
-      </ObjectBox>{' '}
-      <span
-        className="transition-colors hover:text-neutral-900 dark:hover:text-neutral-100"
-        onPointerEnter={(event) => event.pointerType === 'mouse' && playStory(80)}
-      >
-        meetings
+      designed and built apps across web and mobile that use AI{' '}
+      <span ref={paragraph}>
+        before
+        <ObjectBox label="Calendar">
+          <img src={fluent('spiral-calendar')} alt="" draggable={false} className={png} />
+          <Reminder take={takes.calendar} />
+        </ObjectBox>
+        , during
+        <ObjectBox
+          label="Microphone"
+          wide
+          onClick={() => {
+            play('tap')
+            playPart('mic')
+          }}
+        >
+          <img src={fluent('studio-microphone')} alt="" draggable={false} className={png} />
+          <MicLevels take={takes.mic} />
+        </ObjectBox>
+        , and after
+        <ObjectBox label="Chat bubble">
+          <Bubble take={takes.bubble} />
+        </ObjectBox>{' '}
+        <span
+          className="transition-colors hover:text-neutral-900 dark:hover:text-neutral-100"
+          onPointerEnter={(event) => event.pointerType === 'mouse' && playStory(110)}
+        >
+          meetings
+        </span>
       </span>
       .
     </Para>

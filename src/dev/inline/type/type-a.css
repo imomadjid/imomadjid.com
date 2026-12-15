@@ -1,0 +1,174 @@
+/* Styles for the type batch's first four concepts (src/dev/inline/concepts/type-a.tsx). */
+
+/* Play-dough: each letter's colour, weight and fit follow two numbers its engine sets, how hard it
+   is pressed (--p) and how much of the passing sheen is on it (--s), from a hue of its own (--h). */
+.type-dough {
+  --dough-l: 0.6;
+  --dough-c: 0.21;
+  --dough-press-l: -0.1;
+  --dough-press-c: 0.04;
+  --dough-sheen-l: 0.16;
+  --dough-sheen-c: -0.05;
+}
+
+:root.dark .type-dough {
+  --dough-l: 0.76;
+  --dough-c: 0.16;
+  --dough-press-l: 0.1;
+  --dough-press-c: 0.03;
+  --dough-sheen-l: 0.13;
+  --dough-sheen-c: -0.06;
+}
+
+.type-dough-letter {
+  color: oklch(
+    calc(var(--dough-l) + var(--dough-press-l) * var(--p, 0) + var(--dough-sheen-l) * var(--s, 0))
+      calc(var(--dough-c) + var(--dough-press-c) * var(--p, 0) + var(--dough-sheen-c) * var(--s, 0))
+      var(--h, 20)
+  );
+  font-variation-settings:
+    'wght' calc(540 + 310 * var(--p, 0) + 110 * var(--s, 0)),
+    'opsz' calc(16 - 5 * var(--p, 0));
+  letter-spacing: calc(-0.031em * var(--p, 0) - 0.008em * var(--s, 0));
+}
+
+/* Hearts in the dots: an i in two copies, its stem and its dot, so the dot can be rose and beat.
+   The cut and the dot's centre are Geist Serif's own (its dot spans 607 to 717 of 1000 above the
+   baseline over a 545 stem, at 1.0302 of the font size once its x-height matches Allo's), placed
+   from the line's middle so they hold at any leading. */
+.type-heart {
+  position: relative;
+  display: inline-block;
+  --heart-cut: calc(0.5lh - 0.228em);
+}
+
+.type-heart-stem {
+  display: block;
+  clip-path: inset(var(--heart-cut) -1em -1em -1em);
+}
+
+.type-heart-dot {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(-1em -1em calc(100% - var(--heart-cut)) -1em);
+  transform-origin: 51% calc(0.5lh - 0.316em);
+  transition:
+    color 240ms ease,
+    scale var(--heart-spring-duration, 0.5s) var(--heart-spring, ease);
+}
+
+/* The full stop is all dot. */
+.type-heart-stop {
+  display: inline-block;
+  transform-origin: 50% calc(0.5lh + 0.308em);
+  transition:
+    color 240ms ease,
+    scale var(--heart-spring-duration, 0.5s) var(--heart-spring, ease);
+}
+
+/* A heart is drawn a little larger than the dot it replaces, or at text size it reads as a dot. */
+.type-hearts[data-hearts] .type-heart-dot,
+.type-hearts[data-hearts] .type-heart-stop {
+  color: oklch(0.63 0.24 14);
+  scale: 1.4;
+}
+
+:root.dark .type-hearts[data-hearts] .type-heart-dot,
+:root.dark .type-hearts[data-hearts] .type-heart-stop {
+  color: oklch(0.72 0.2 12);
+}
+
+/* A slow heartbeat, each dot a moment after the one before, only while on screen. */
+.type-hearts[data-hearts][data-live='true'] .type-heart-dot,
+.type-hearts[data-hearts][data-live='true'] .type-heart-stop {
+  animation: type-heart-beat 2.8s cubic-bezier(0.3, 0, 0.3, 1) infinite;
+  animation-delay: calc(var(--heart-index, 0) * 140ms);
+}
+
+@keyframes type-heart-beat {
+  0%,
+  36%,
+  100% {
+    transform: scale(1);
+  }
+  9% {
+    transform: scale(1.32);
+  }
+  18% {
+    transform: scale(1.04);
+  }
+  26% {
+    transform: scale(1.2);
+  }
+}
+
+/* Under the pointer the hearts swell and hold. */
+.type-hearts[data-hearts][data-near] .type-heart-dot,
+.type-hearts[data-hearts][data-near] .type-heart-stop {
+  scale: 1.95;
+}
+
+/* Three personalities, one family: each word's own colour, and the plain one they share. */
+.type-trio {
+  --trio-base: var(--color-neutral-900);
+  --trio-casual: oklch(0.63 0.22 40);
+  --trio-mono: oklch(0.53 0.24 262);
+  --trio-semi: oklch(0.56 0.15 160);
+}
+
+:root.dark .type-trio {
+  --trio-base: var(--color-neutral-100);
+  --trio-casual: oklch(0.77 0.17 55);
+  --trio-mono: oklch(0.73 0.16 255);
+  --trio-semi: oklch(0.79 0.17 162);
+}
+
+/* Figma's selection on “how”: a face rolls in as the last one rolls out, a letter at a time. */
+.type-roll-in {
+  animation: type-roll-in var(--roll-duration, 0.5s) var(--roll-ease, ease) backwards;
+}
+
+.type-roll-out {
+  animation: type-roll-out var(--roll-duration, 0.5s) var(--roll-ease, ease) forwards;
+}
+
+@keyframes type-roll-in {
+  from {
+    translate: 0 calc(0.7em * var(--roll, 1));
+    opacity: 0;
+  }
+}
+
+@keyframes type-roll-out {
+  to {
+    translate: 0 calc(-0.7em * var(--roll, 1));
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .type-roll-in,
+  .type-roll-out {
+    animation-duration: 150ms;
+    animation-timing-function: ease;
+    --roll: 0;
+  }
+}
+
+/* The selection frame arriving round the word, once. */
+.type-select-in {
+  animation: type-select-in 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+@keyframes type-select-in {
+  from {
+    scale: 1.25 1.4;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .type-select-in {
+    animation: none;
+  }
+}

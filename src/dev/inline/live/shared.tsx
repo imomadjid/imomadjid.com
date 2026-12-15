@@ -1,5 +1,4 @@
 import Scritto from '@scritto/react'
-import { useReducedMotion } from 'motion/react'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 
@@ -40,7 +39,7 @@ export const useMounted = () => useAfter(0)
 export const useCanHover = () => useMediaQuery('(hover: hover)')
 
 /** Reduced motion as a plain boolean. */
-export const useCalm = () => useReducedMotion() ?? false
+export const useCalm = () => useMediaQuery('(prefers-reduced-motion: reduce)')
 
 const subscribeTheme = (change: () => void) => {
   const observer = new MutationObserver(change)

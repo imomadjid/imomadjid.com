@@ -1,127 +1,159 @@
 import { play } from 'cuelume'
 import { animate, motion, useMotionValue } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 import { spring, toMotion } from '#/lib/transition'
-import { cn } from '#/lib/utils'
 
-import { Lead, useGoogleFonts } from '../kit'
-import { Unfold } from './asleep'
-import { PreviewAsleep, figures, useAsleep, useCalm, useJakartaTime, useWallColor } from './shared'
-import { ZLayer, useZs } from './zs'
+import { Lead, aboutCopy, labAsset } from '../kit'
+import { useCalm } from './shared'
 
-// Imo's face in his own sentence, cut out of the text like a badge. While his phone's Sleep Focus
-// is on it breathes and lets out a stream of tiny Z's, and an aside says so. Poke it.
+// An easter egg on the homepage's avatar, built here on a stand-in for it: poke Imo's photo and it
+// wobbles, a little more each time. Keep poking and two hands grab it, lunge out of the page at
+// you and are gone.
 
-const bounces = [0.15, 0.3, 0.45]
+const hands = labAsset('egg/hands-cutout.webp')
+/** Pokes in a row, each within `GAP` ms of the last, that bring the hands. */
+const POKES = 5
+const GAP = 700
+/** The hands' width against the avatar's, as they close on it. */
+const REACH = 4.2
+const bounces = [0.15, 0.25, 0.35, 0.45]
+
+/** The whole scare, seconds. */
+const LUNGE = 0.66
+
+type Scare = { x: number; y: number; width: number; dx: number; dy: number }
 
 export function AvatarDemo() {
-  useGoogleFonts('Caveat:wght@400..700')
   const calm = useCalm()
-  const ring = useWallColor()
-  const time = useJakartaTime()
-  const [preview, setPreview] = useState(false)
-  const asleep = useAsleep(preview)
-  const { zs, send, done } = useZs()
   const rotate = useMotionValue(0)
-  const [pokes, setPokes] = useState(0)
-  const [hi, setHi] = useState(false)
-  const hiTimer = useRef(0)
+  const squash = useMotionValue(1)
+  const [scare, setScare] = useState<Scare | null>(null)
+  const streak = useRef({ count: 0, at: 0 })
+  const busy = useRef(false)
+  const loaded = useRef(false)
 
-  // A steady stream of Z's while asleep and in view: one every 1.6 to 1.9 s along one heading.
-  useEffect(() => {
-    if (!asleep || calm) return
-    const heading = 20 + Math.random() * 10
-    let timer = window.setTimeout(function emit() {
-      if (!document.hidden) send(heading + (Math.random() - 0.5) * 6)
-      timer = window.setTimeout(emit, 1600 + Math.random() * 300)
-    }, 600)
-    return () => window.clearTimeout(timer)
-  }, [asleep, calm, send])
-  useEffect(() => () => window.clearTimeout(hiTimer.current), [])
+  // However the hands leave (the animation ending, or the card unmounting), pokes count again.
+  useEffect(
+    () => () => {
+      busy.current = false
+    },
+    [],
+  )
 
-  const poke = () => {
+  const poke = (button: HTMLButtonElement) => {
+    // The photo is fetched at the first poke, so a page that never pokes never loads it.
+    if (!loaded.current) {
+      loaded.current = true
+      new Image().src = hands
+    }
+    // While the hands are out, more pokes do nothing: one scare at a time.
+    if (busy.current) return
     play('select')
-    const count = pokes + 1
-    setPokes(count)
+    const now = performance.now()
+    const count = now - streak.current.at < GAP ? streak.current.count + 1 : 1
+    streak.current = { count, at: now }
     if (!calm) {
-      const bounce = bounces[Math.min(bounces.length - 1, count - 1)]
+      const bounce = bounces[Math.min(bounces.length - 1, count - 1)] ?? 0.15
       animate(rotate, 0, {
         ...toMotion(spring(0.45, bounce)),
-        velocity: (count % 2 ? 1 : -1) * (260 + bounce * 300),
+        velocity: (count % 2 ? 1 : -1) * (240 + count * 90),
       })
     }
-    if (asleep && !calm) send()
-    if (!asleep && count === 5) {
-      setHi(true)
-      window.clearTimeout(hiTimer.current)
-      hiTimer.current = window.setTimeout(() => setHi(false), 2000)
+    if (count < POKES) return
+    streak.current = { count: 0, at: 0 }
+    busy.current = true
+    const box = button.getBoundingClientRect()
+    // The box's middle holds still while the photo wobbles; its width doesn't, so take the layout's.
+    setScare({
+      x: box.left + box.width / 2,
+      y: box.top + box.height / 2,
+      width: button.offsetWidth * REACH,
+      dx: window.innerWidth / 2 - (box.left + box.width / 2),
+      dy: window.innerHeight / 2 - (box.top + box.height / 2),
+    })
+    if (!calm) {
+      // Grabbed: the photo is squeezed, then springs back once it is let go.
+      animate(squash, 0.84, { duration: 0.1, ease: 'easeOut' })
+      window.setTimeout(() => {
+        animate(squash, 1, toMotion(spring(0.5, 0.4)))
+      }, 260)
     }
+  }
+  const gone = () => {
+    busy.current = false
+    setScare(null)
   }
 
   return (
     <>
-      <Lead>
-        Hey, I’m{' '}
-        <span className="relative inline-block h-[1.35em] w-[1.35em] align-[-0.3em]">
-          <motion.button
-            type="button"
-            aria-label={asleep ? 'Imo, asleep. Poke him' : 'Imo. Poke him'}
-            className="relative block size-full cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
-            style={{ rotate, boxShadow: `0 0 0 1.5px ${ring}` }}
-            onClick={poke}
-          >
-            <img
-              src="/images/imo-avatar.webp"
-              alt=""
-              draggable={false}
-              className={cn(
-                'block size-full rounded-full object-cover select-none',
-                asleep && !calm && 'live-breathe',
-              )}
-            />
-          </motion.button>
-          <ZLayer
-            zs={zs}
-            done={done}
-            distance={22}
-            duration={3}
-            size={0.62}
-            className="top-[18%] left-[82%]"
+      {/* A stand-in for the homepage's avatar row (src/components/profile-avatar.tsx). */}
+      <div className="mb-10 flex items-center">
+        <motion.button
+          type="button"
+          aria-label="Imo"
+          className="relative block size-12 cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+          style={{ rotate, scale: squash }}
+          onClick={(event) => poke(event.currentTarget)}
+        >
+          <img
+            src="/images/imo-avatar.webp"
+            alt="Imo smiling in a field of blue flowers"
+            width={144}
+            height={144}
+            draggable={false}
+            className="block size-full rounded-full bg-surface-1 select-none"
           />
-          {asleep && calm && (
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute -top-[0.3em] left-[88%] text-[0.42em] font-semibold text-purple-500 dark:text-purple-400"
-            >
-              Z
-            </span>
-          )}
+        </motion.button>
+      </div>
+      <Lead>{aboutCopy.intro}</Lead>
+      {scare &&
+        createPortal(
+          // Fixed to the viewport and unclipped, so the hands can outgrow the card and the page.
           <span
             aria-hidden="true"
-            className={cn(
-              'live-note pointer-events-none absolute bottom-[70%] left-[105%] z-20 -rotate-6 text-[19px] leading-none whitespace-nowrap text-neutral-500 dark:text-neutral-400',
-              hi && 'live-note-in',
-            )}
+            className="pointer-events-none fixed top-0 left-0 z-[70] block size-0"
+            style={{ translate: `${scare.x}px ${scare.y}px` }}
           >
-            hi :)
-          </span>
-        </span>{' '}
-        Imo.
-        {asleep && time && (
-          <>
-            {' '}
-            <Unfold
-              words={['(he’s ', 'asleep ', 'right ', 'now, ', `${time.h12} `, 'here)']}
-              className={cn('text-neutral-400 dark:text-neutral-500', figures)}
+            <motion.img
+              src={hands}
+              alt=""
+              draggable={false}
+              className="absolute block max-w-none origin-[50%_56%] will-change-transform select-none"
+              style={{
+                width: scare.width,
+                left: -scare.width / 2,
+                top: -scare.width * (379 / 640) * 0.56,
+              }}
+              initial={{ scale: calm ? 1 : 0.55, opacity: 0 }}
+              animate={
+                calm
+                  ? { opacity: [0, 1, 1, 0] }
+                  : {
+                      scale: [0.55, 1, 1.07, 20],
+                      // The lunge heads for the middle of the screen, so both hands come at you.
+                      x: [0, 0, 0, scare.dx],
+                      y: [0, 0, 0, scare.dy],
+                      opacity: [0, 1, 1, 0],
+                    }
+              }
+              transition={
+                calm
+                  ? { duration: 1.1, times: [0, 0.2, 0.7, 1], ease: 'linear' }
+                  : {
+                      duration: LUNGE,
+                      times: [0, 0.17, 0.42, 1],
+                      // A quick grab, a held breath, then the lunge, gathering speed to the end.
+                      ease: [[0.2, 0.9, 0.3, 1], 'linear', [0.7, 0, 0.95, 0.5]],
+                      opacity: { duration: LUNGE, times: [0, 0.1, 0.9, 1], ease: 'linear' },
+                    }
+              }
+              onAnimationComplete={gone}
             />
-          </>
-        )}{' '}
-        I’m a software engineer based in Jakarta, but in the fast-paced, messy world of tech we’re
-        in, I like to think my love for design, engineering, and product makes me worthy of being
-        called a design engineer.
-      </Lead>
-      <PreviewAsleep value={preview} onChange={setPreview} />
+          </span>,
+          document.body,
+        )}
     </>
   )
 }

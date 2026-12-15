@@ -1,0 +1,578 @@
+/* Round 2 of the live batch's first file (src/dev/inline/concepts/live-a.tsx). Every class and
+   keyframe is prefixed `livea-`. An element with `data-ambient='off'` (off screen, tab hidden)
+   holds its idle animations; reduced motion shows each one's still. */
+
+[data-ambient='off'],
+[data-ambient='off']::before,
+[data-ambient='off']::after,
+[data-ambient='off'] *,
+[data-ambient='off'] *::before,
+[data-ambient='off'] *::after {
+  animation-play-state: paused !important;
+}
+
+/* The map pill ------------------------------------------------------------------------------ */
+
+.livea-map {
+  --livea-rim: #fff;
+}
+/* A die-cut sticker's edge: a white rim and a soft shadow under it. */
+.livea-pill {
+  box-shadow:
+    0 0 0 1.5px var(--livea-rim),
+    0 1px 2px 1px rgb(0 0 0 / 0.2),
+    0 3px 6px rgb(0 0 0 / 0.12);
+}
+:root.dark .livea-pill {
+  box-shadow:
+    0 0 0 1.5px var(--livea-rim),
+    0 1px 2px 1px rgb(0 0 0 / 0.5),
+    0 3px 6px rgb(0 0 0 / 0.4);
+}
+/* A ferry out across the bay and back. Its route is --ax, --ay to --bx, --by, in map units. */
+.livea-ferry {
+  transform: translate(calc(var(--ax) * 1px), calc(var(--ay) * 1px));
+  animation: livea-ferry 28s ease-in-out infinite alternate;
+}
+@keyframes livea-ferry {
+  from {
+    transform: translate(calc(var(--ax) * 1px), calc(var(--ay) * 1px));
+  }
+  to {
+    transform: translate(calc(var(--bx) * 1px), calc(var(--by) * 1px));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .livea-ferry {
+    animation: none;
+    transform: translate(
+      calc((var(--ax) + var(--bx)) / 2 * 1px),
+      calc((var(--ay) + var(--by)) / 2 * 1px)
+    );
+  }
+}
+
+/* Java, die-cut -------------------------------------------------------------------------------- */
+
+.livea-java {
+  --livea-land: oklch(0.7 0.19 150);
+  --livea-rim: #fff;
+  --livea-jakarta: oklch(0.63 0.24 27);
+}
+:root.dark .livea-java {
+  --livea-land: oklch(0.76 0.2 150);
+}
+.livea-java-land {
+  fill: var(--livea-land);
+  stroke: var(--livea-rim);
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+.livea-java-dot {
+  fill: var(--livea-jakarta);
+  stroke: var(--livea-rim);
+  paint-order: stroke;
+}
+.livea-java-ring {
+  stroke: var(--livea-jakarta);
+}
+.livea-java-glyph {
+  filter: drop-shadow(0 0.75px 0.75px rgb(0 0 0 / 0.3)) drop-shadow(0 1.5px 2.5px rgb(0 0 0 / 0.12));
+}
+:root.dark .livea-java-glyph {
+  filter: drop-shadow(0 0.75px 1px rgb(0 0 0 / 0.6));
+}
+
+/* The flight -------------------------------------------------------------------------------- */
+
+/* Jakarta's red into the visitor's blue, by way of pink and violet (Apple's system colours). */
+.livea-flight {
+  --livea-from: #ff453a;
+  --livea-via-1: #ff375f;
+  --livea-via-2: #bf5af2;
+  --livea-to: #0a84ff;
+  --livea-plane: var(--color-neutral-900);
+}
+:root.dark .livea-flight {
+  --livea-plane: #fff;
+}
+.livea-flight-from {
+  fill: var(--livea-from);
+}
+.livea-flight-to {
+  fill: var(--livea-to);
+}
+.livea-flight-ping {
+  stroke: var(--livea-to);
+  stroke-width: 0.8;
+}
+.livea-flight-plane {
+  fill: var(--livea-plane);
+}
+/* The distance, in the blue of the visitor's end. */
+.livea-distance {
+  color: oklch(0.55 0.21 257);
+}
+:root.dark .livea-distance {
+  color: oklch(0.74 0.15 250);
+}
+
+/* Jakarta's weather, on the word ----------------------------------------------------------------- */
+
+/* The word's two colours cross-fade as the weather changes. */
+@property --livea-wx-a {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #000;
+}
+@property --livea-wx-b {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #000;
+}
+.livea-wx {
+  --livea-rain: rgb(37 119 235 / 0.85);
+  --livea-cloud-hi: #f4f7fc;
+  --livea-cloud-lo: #b3c2d8;
+  --livea-haze: rgb(190 150 84 / 0.55);
+  --livea-gold: #e6a100;
+  transition:
+    --livea-wx-a 700ms ease,
+    --livea-wx-b 700ms ease;
+}
+:root.dark .livea-wx {
+  --livea-rain: rgb(125 196 255 / 0.9);
+  --livea-cloud-hi: #cbd5e5;
+  --livea-cloud-lo: #7c8ba8;
+  --livea-haze: rgb(226 196 140 / 0.4);
+  --livea-gold: #ffe08a;
+}
+/* The word in the weather's colour: sunlit amber, night indigo, cloud slate, rain blue. */
+.livea-wx[data-sky] .livea-wx-word {
+  background-image: linear-gradient(100deg, var(--livea-wx-a), var(--livea-wx-b));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.livea-wx-word {
+  transition: font-weight 900ms cubic-bezier(0.4, 0, 0.6, 1);
+}
+.livea-wx[data-sky='clear'][data-day='true'] {
+  --livea-wx-a: #d97706;
+  --livea-wx-b: #ea580c;
+}
+.livea-wx[data-sky='clear'][data-day='false'] {
+  --livea-wx-a: #4f46e5;
+  --livea-wx-b: #7c3aed;
+}
+.livea-wx[data-sky='partly cloudy'][data-day='true'] {
+  --livea-wx-a: #c98a12;
+  --livea-wx-b: #ea6a0c;
+}
+.livea-wx[data-sky='partly cloudy'][data-day='false'] {
+  --livea-wx-a: #3f6fd8;
+  --livea-wx-b: #6d4fe0;
+}
+.livea-wx[data-sky='overcast'] {
+  --livea-wx-a: #54698c;
+  --livea-wx-b: #7089b3;
+}
+.livea-wx[data-sky='haze'] {
+  --livea-wx-a: #a26a1c;
+  --livea-wx-b: #c4873a;
+}
+.livea-wx[data-sky='drizzle'],
+.livea-wx[data-sky='rain'],
+.livea-wx[data-sky='heavy rain'] {
+  --livea-wx-a: #1d64e0;
+  --livea-wx-b: #0a93d6;
+}
+.livea-wx[data-sky='storm'] {
+  --livea-wx-a: #4f46e5;
+  --livea-wx-b: #1d64e0;
+}
+:root.dark .livea-wx[data-sky='clear'][data-day='true'] {
+  --livea-wx-a: #fcd34d;
+  --livea-wx-b: #fb923c;
+}
+:root.dark .livea-wx[data-sky='clear'][data-day='false'] {
+  --livea-wx-a: #a5b4fc;
+  --livea-wx-b: #c4b5fd;
+}
+:root.dark .livea-wx[data-sky='partly cloudy'][data-day='true'] {
+  --livea-wx-a: #f5d77a;
+  --livea-wx-b: #fba24a;
+}
+:root.dark .livea-wx[data-sky='partly cloudy'][data-day='false'] {
+  --livea-wx-a: #93c5fd;
+  --livea-wx-b: #b4a8ff;
+}
+:root.dark .livea-wx[data-sky='overcast'] {
+  --livea-wx-a: #b9c7e0;
+  --livea-wx-b: #8fa6cf;
+}
+:root.dark .livea-wx[data-sky='haze'] {
+  --livea-wx-a: #ecca8c;
+  --livea-wx-b: #d9a85a;
+}
+:root.dark .livea-wx[data-sky='drizzle'],
+:root.dark .livea-wx[data-sky='rain'],
+:root.dark .livea-wx[data-sky='heavy rain'] {
+  --livea-wx-a: #7ab8ff;
+  --livea-wx-b: #5ccdf7;
+}
+:root.dark .livea-wx[data-sky='storm'] {
+  --livea-wx-a: #a5b4fc;
+  --livea-wx-b: #7ab8ff;
+}
+/* By night the clouds sit darker, lit from below by the city. */
+.livea-wx[data-day='false'] {
+  --livea-cloud-hi: #c4cde0;
+  --livea-cloud-lo: #7d8bab;
+}
+:root.dark .livea-wx[data-day='false'] {
+  --livea-cloud-hi: #8490ab;
+  --livea-cloud-lo: #485573;
+}
+.livea-wx[data-sky='storm'],
+.livea-wx[data-sky='heavy rain'] {
+  --livea-cloud-hi: #b7c2d6;
+  --livea-cloud-lo: #6b7a96;
+}
+:root.dark .livea-wx[data-sky='storm'],
+:root.dark .livea-wx[data-sky='heavy rain'] {
+  --livea-cloud-hi: #8490ab;
+  --livea-cloud-lo: #3f4a66;
+}
+
+/* The sky's box: from the word's baseline (0.55em above the line box's foot, measured) up into
+   the leading above it, a little wider than the word. Nothing in it takes room in the line. */
+.livea-wx-layer {
+  position: absolute;
+  inset: -0.15em -0.25em 0.55em;
+  display: block;
+  pointer-events: none;
+  animation: livea-wx-in 600ms ease both;
+}
+@keyframes livea-wx-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.livea-sun,
+.livea-moon {
+  position: absolute;
+  right: -0.12em;
+  bottom: 0.56em;
+  width: 0.92em;
+  height: 0.92em;
+  overflow: visible;
+}
+.livea-sun {
+  filter: drop-shadow(0 0 0.14em rgb(255 176 0 / 0.75));
+}
+.livea-sun-disc {
+  fill: #ffc800;
+  stroke: #ff9500;
+  stroke-width: 0.9;
+}
+.livea-sun-rays {
+  stroke: #ff9f0a;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  transform-box: view-box;
+  transform-origin: center;
+  animation: livea-turn 36s linear infinite;
+}
+@keyframes livea-turn {
+  to {
+    rotate: 1turn;
+  }
+}
+/* Through haze: a flat orange disc, or a duller moon. */
+.livea-sun-dim {
+  filter: none;
+  opacity: 0.75;
+}
+.livea-sun-dim .livea-sun-disc {
+  fill: #ff8a3d;
+  stroke: none;
+}
+.livea-moon {
+  width: 0.78em;
+  height: 0.78em;
+  right: -0.06em;
+  bottom: 0.62em;
+  fill: var(--livea-gold);
+  filter: drop-shadow(0 0 0.12em color-mix(in srgb, var(--livea-gold) 70%, transparent));
+  animation: livea-moon 9s ease-in-out infinite alternate;
+}
+@keyframes livea-moon {
+  to {
+    rotate: -7deg;
+    translate: 0 -0.03em;
+  }
+}
+.livea-star {
+  position: absolute;
+  fill: var(--livea-gold);
+  animation: livea-twinkle 4s ease-in-out infinite;
+}
+@keyframes livea-twinkle {
+  0%,
+  100% {
+    opacity: 0.35;
+    scale: 0.7;
+  }
+  50% {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+.livea-cloud {
+  position: absolute;
+  height: auto;
+  overflow: visible;
+  filter: drop-shadow(0 0.5px 0.6px rgb(40 60 100 / 0.35));
+  animation: livea-drift 14s ease-in-out infinite alternate;
+}
+:root.dark .livea-cloud {
+  filter: drop-shadow(0 0.5px 0.6px rgb(0 0 0 / 0.5));
+}
+@keyframes livea-drift {
+  from {
+    translate: -0.2em 0;
+  }
+  to {
+    translate: 0.2em 0;
+  }
+}
+
+/* Rain: fine slanted streaks from the clouds to the baseline, and a ripple where each lands. */
+.livea-drop {
+  position: absolute;
+  left: var(--x);
+  bottom: 0.72em;
+  width: 1.25px;
+  height: var(--length);
+  border-radius: 1px;
+  background: linear-gradient(transparent, var(--livea-rain));
+  rotate: 11deg;
+  transform-origin: bottom;
+  animation: livea-fall var(--duration) linear var(--delay) infinite;
+}
+@keyframes livea-fall {
+  0% {
+    translate: 0 -0.12em;
+    opacity: 0;
+  }
+  14% {
+    opacity: 1;
+  }
+  80% {
+    translate: -0.12em 0.72em;
+    opacity: 1;
+  }
+  81%,
+  100% {
+    translate: -0.12em 0.72em;
+    opacity: 0;
+  }
+}
+.livea-ripple {
+  position: absolute;
+  left: calc(var(--x) - 0.12em);
+  bottom: 0;
+  width: 0.46em;
+  height: 0.13em;
+  translate: -50% 50%;
+  border: 1px solid var(--livea-rain);
+  border-radius: 50%;
+  opacity: 0;
+  animation: livea-ripple var(--duration) ease-out var(--delay) infinite;
+}
+@keyframes livea-ripple {
+  0%,
+  79% {
+    scale: 0.1;
+    opacity: 0;
+  }
+  80% {
+    scale: 0.15;
+    opacity: 0.9;
+  }
+  100% {
+    scale: 1;
+    opacity: 0;
+  }
+}
+
+/* Lightning: one soft double flash every few seconds, from under the clouds. */
+.livea-bolt {
+  position: absolute;
+  left: 24%;
+  bottom: 0.02em;
+  width: 0.5em;
+  height: 0.8em;
+  fill: #ffd60a;
+  stroke: #fff8d6;
+  stroke-width: 0.5;
+  filter: drop-shadow(0 0 0.12em rgb(255 214 10 / 0.9));
+  opacity: 0;
+  animation: livea-flash 6.5s linear infinite;
+}
+@keyframes livea-flash {
+  0%,
+  88% {
+    opacity: 0;
+  }
+  89.5% {
+    opacity: 1;
+  }
+  91% {
+    opacity: 0.25;
+  }
+  92.5% {
+    opacity: 1;
+  }
+  97%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Haze: soft bands sliding across the letters. */
+.livea-haze {
+  position: absolute;
+  left: -0.4em;
+  right: -0.4em;
+  height: 0.24em;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--livea-haze) 30%,
+    var(--livea-haze) 70%,
+    transparent
+  );
+  filter: blur(1px);
+  animation: livea-haze 13s ease-in-out infinite alternate;
+}
+@keyframes livea-haze {
+  from {
+    translate: -0.45em 0;
+  }
+  to {
+    translate: 0.45em 0;
+  }
+}
+
+/* Reduced motion: every sky holds still, and still shows what it is. */
+@media (prefers-reduced-motion: reduce) {
+  .livea-wx-layer,
+  .livea-sun-rays,
+  .livea-moon,
+  .livea-star,
+  .livea-cloud,
+  .livea-haze,
+  .livea-ripple {
+    animation: none;
+  }
+  .livea-drop {
+    animation: none;
+    translate: -0.06em calc(var(--still) * 0.6em);
+  }
+  .livea-bolt {
+    animation: none;
+    opacity: 0.9;
+  }
+  .livea-wx,
+  .livea-wx-word {
+    transition: none;
+  }
+}
+
+/* The coordinates' tag ----------------------------------------------------------------------- */
+
+.livea-coords {
+  --livea-fix: oklch(0.62 0.14 185);
+  color: oklch(0.42 0.1 195);
+  background: oklch(0.94 0.045 185);
+  box-shadow: inset 0 0 0 1px oklch(0.62 0.12 185 / 0.35);
+  transition:
+    background-color 200ms ease,
+    color 200ms ease,
+    box-shadow 200ms ease;
+}
+:root.dark .livea-coords {
+  --livea-fix: oklch(0.82 0.15 180);
+  color: oklch(0.88 0.11 182);
+  background: oklch(0.33 0.07 190);
+  box-shadow: inset 0 0 0 1px oklch(0.8 0.12 185 / 0.3);
+}
+/* Having copied, it turns the green of a done thing until it goes back. */
+.livea-coords[data-copied] {
+  --livea-fix: oklch(0.62 0.17 150);
+  color: oklch(0.4 0.12 150);
+  background: oklch(0.93 0.07 150);
+}
+:root.dark .livea-coords[data-copied] {
+  --livea-fix: oklch(0.82 0.19 150);
+  color: oklch(0.9 0.14 150);
+  background: oklch(0.34 0.09 150);
+}
+@media (hover: hover) {
+  .livea-coords:hover {
+    background: oklch(0.9 0.07 185);
+    box-shadow: inset 0 0 0 1px oklch(0.62 0.12 185 / 0.7);
+  }
+  :root.dark .livea-coords:hover {
+    background: oklch(0.39 0.085 190);
+    box-shadow: inset 0 0 0 1px oklch(0.8 0.12 185 / 0.6);
+  }
+  .livea-coords[data-copied]:hover {
+    background: oklch(0.9 0.09 150);
+  }
+  :root.dark .livea-coords[data-copied]:hover {
+    background: oklch(0.38 0.1 150);
+  }
+}
+/* A position fix: a dot whose ring goes out, slowly, again and again. */
+.livea-beacon {
+  position: relative;
+  width: 0.55em;
+  height: 0.55em;
+  flex: none;
+  border-radius: 50%;
+  background: var(--livea-fix);
+  transition: background-color 200ms ease;
+}
+.livea-beacon::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--livea-fix);
+  opacity: 0;
+  animation: livea-beacon 3.2s ease-out infinite;
+}
+@keyframes livea-beacon {
+  0% {
+    scale: 1;
+    opacity: 0.8;
+  }
+  55%,
+  100% {
+    scale: 2.4;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .livea-beacon::after {
+    animation: none;
+    scale: 1.7;
+    opacity: 0.4;
+  }
+}

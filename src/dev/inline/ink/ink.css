@@ -1,100 +1,170 @@
-/* The ink batch's keyframes (src/dev/inline/concepts/ink-*.tsx). */
+/* The ink batch's colours and keyframes (src/dev/inline/concepts/ink-*.tsx). */
 
-/* A typing caret: blinks, then fades away. Set --ink-caret-blinks for how many. */
-.ink-caret {
-  animation: ink-caret-blink 0.9s steps(1, end) var(--ink-caret-blinks, 3) forwards;
+/* Pen and letter colours: vivid on the light wall, bright (not pastel) on the dark one. */
+:root {
+  --ink-red: oklch(0.62 0.23 27);
+  --ink-orange: oklch(0.7 0.19 52);
+  --ink-green: oklch(0.62 0.18 152);
+  --ink-blue: oklch(0.56 0.21 260);
+  --ink-violet: oklch(0.58 0.24 302);
+  --ink-pink: oklch(0.64 0.24 352);
+  /* What a brightened letter turns to, and what a pen line shines to. */
+  --ink-bright: oklch(0.16 0 0);
+  --ink-shine: oklch(0.72 0.17 215);
+  /* The holographic foil's glint. */
+  --ink-glint: rgb(255 255 255 / 0.7);
 }
 
-@keyframes ink-caret-blink {
-  0% {
+.dark {
+  --ink-red: oklch(0.72 0.21 27);
+  --ink-orange: oklch(0.8 0.17 62);
+  --ink-green: oklch(0.8 0.2 152);
+  --ink-blue: oklch(0.72 0.17 256);
+  --ink-violet: oklch(0.74 0.19 302);
+  --ink-pink: oklch(0.76 0.2 352);
+  --ink-bright: oklch(1 0 0);
+  --ink-shine: oklch(0.96 0.05 215);
+  --ink-glint: rgb(255 255 255 / 0.95);
+}
+
+/* The timeline's recording light: a ring that swells out of the dot and fades, as a ping. */
+.ink-ping {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ink-ping 2.8s cubic-bezier(0.2, 0.6, 0.35, 1) infinite;
+}
+
+@keyframes ink-ping {
+  from {
+    scale: 0.5;
+    opacity: 0.9;
+  }
+  70%,
+  to {
+    scale: 1.7;
+    opacity: 0;
+  }
+}
+
+/* The squiggle's speed lines: each dash streaks through its place, one after another. */
+.ink-streak {
+  animation: ink-streak 2.4s cubic-bezier(0.3, 0, 0.3, 1) infinite;
+}
+
+@keyframes ink-streak {
+  from {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+  12% {
+    stroke-dashoffset: 0;
     opacity: 1;
   }
-  55% {
-    opacity: 0;
+  78% {
+    stroke-dashoffset: 0;
+    opacity: 1;
   }
-  100% {
-    opacity: 0;
-  }
-}
-
-/* The timeline's recording light, breathing slowly; paused off screen. */
-.ink-breathe {
-  animation: ink-breathe 2.4s ease-in-out infinite alternate;
-}
-
-@keyframes ink-breathe {
-  from {
-    opacity: 0.25;
-  }
+  92%,
   to {
-    opacity: 0.6;
+    stroke-dashoffset: -1;
+    opacity: 0;
   }
 }
 
-/* The wow's one-shot conic shimmer, turned by a registered angle. */
-@property --ink-angle {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 0deg;
-}
-
-.ink-shimmer {
-  background-image: conic-gradient(
-    from var(--ink-angle) at 50% 60%,
-    currentColor 0deg 200deg,
-    color-mix(in oklch, currentColor 40%, oklch(0.72 0.17 20)) 235deg,
-    color-mix(in oklch, currentColor 40%, oklch(0.8 0.15 85)) 265deg,
-    color-mix(in oklch, currentColor 40%, oklch(0.74 0.14 230)) 295deg,
-    color-mix(in oklch, currentColor 40%, oklch(0.7 0.16 300)) 325deg,
-    currentColor 360deg
-  );
+/*
+ * The "wow" foil: a band of hues that repeats once across twice the word, so sliding it by the
+ * word's width loops, under a narrow glint. --ink-foil and --ink-glint-at are set from script.
+ */
+.ink-holo {
+  color: transparent;
+  background-image:
+    linear-gradient(100deg, transparent 42%, var(--ink-glint) 50%, transparent 58%),
+    linear-gradient(
+      90deg in oklch,
+      var(--ink-foil-1),
+      var(--ink-foil-2),
+      var(--ink-foil-3),
+      var(--ink-foil-4),
+      var(--ink-foil-1),
+      var(--ink-foil-2),
+      var(--ink-foil-3),
+      var(--ink-foil-4),
+      var(--ink-foil-1)
+    );
+  background-size:
+    300% 100%,
+    200% 100%;
+  background-position:
+    calc(var(--ink-glint-at, 0) * 1%) 0,
+    calc(var(--ink-foil, 0) * 1%) 0;
+  background-repeat: no-repeat, repeat-x;
   background-clip: text;
   -webkit-background-clip: text;
-  /* The fill goes, not the colour, so currentColor in the gradient is still the ink. */
-  -webkit-text-fill-color: transparent;
-  animation: ink-shimmer 1.1s cubic-bezier(0.4, 0, 0.3, 1) forwards;
 }
 
-@keyframes ink-shimmer {
-  to {
-    --ink-angle: 360deg;
-  }
+.ink-holo[data-foil='0'] {
+  --ink-foil-1: var(--ink-pink);
+  --ink-foil-2: var(--ink-violet);
+  --ink-foil-3: var(--ink-blue);
+  --ink-foil-4: oklch(from var(--ink-green) l c 190);
+}
+
+.ink-holo[data-foil='1'] {
+  --ink-foil-1: var(--ink-orange);
+  --ink-foil-2: var(--ink-red);
+  --ink-foil-3: var(--ink-pink);
+  --ink-foil-4: var(--ink-violet);
+}
+
+.ink-holo[data-foil='2'] {
+  --ink-foil-1: var(--ink-green);
+  --ink-foil-2: oklch(from var(--ink-green) l c 200);
+  --ink-foil-3: var(--ink-blue);
+  --ink-foil-4: var(--ink-violet);
+}
+
+/* Die-cut sticker letters: a white rim round each glyph and a soft shadow under it. */
+.ink-diecut {
+  -webkit-text-stroke: 0.26em #fff;
+  paint-order: stroke fill;
+  filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.28));
+}
+
+.dark .ink-diecut {
+  filter: drop-shadow(0 1.5px 2px rgb(0 0 0 / 0.6));
+}
+
+/* A toy letter block: a lit top edge, a darker foot and a shadow on the page. */
+.ink-block {
+  background-image: linear-gradient(
+    to bottom,
+    color-mix(in oklch, var(--ink-block) 86%, #fff),
+    var(--ink-block) 55%,
+    color-mix(in oklch, var(--ink-block) 88%, #000)
+  );
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.5),
+    inset 0 -1.5px 0 rgb(0 0 0 / 0.16),
+    0 0 0 1px color-mix(in oklch, var(--ink-block) 80%, #000),
+    0 1.5px 2.5px rgb(0 0 0 / 0.28);
+  text-shadow: 0 0.5px 0 rgb(0 0 0 / 0.25);
+}
+
+.dark .ink-block {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.45),
+    inset 0 -1.5px 0 rgb(0 0 0 / 0.2),
+    0 0 0 1px color-mix(in oklch, var(--ink-block) 70%, #000),
+    0 2px 3px rgb(0 0 0 / 0.6);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ink-caret,
-  .ink-breathe,
-  .ink-shimmer {
+  .ink-ping,
+  .ink-streak {
     animation: none;
   }
-  .ink-shimmer {
-    -webkit-text-fill-color: currentColor;
-    background-image: none;
-  }
-}
-
-/* Toys found: each dot pops in, and pops again on its find, as a bouncy spring would. */
-@keyframes ink-dot-in {
-  from {
-    scale: 0;
-    opacity: 0;
-  }
-  60% {
-    scale: 1.15;
-  }
-}
-
-@keyframes ink-dot-pop {
-  0% {
-    scale: 1;
-  }
-  35% {
-    scale: 1.3;
-  }
-  70% {
-    scale: 0.94;
-  }
-  100% {
-    scale: 1;
+  .ink-ping {
+    scale: 1.25;
+    opacity: 0.45;
   }
 }

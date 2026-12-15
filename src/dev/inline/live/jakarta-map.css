@@ -1,0 +1,32 @@
+/* The Jakarta maps' colours, after Apple Maps: light, and dark under `.dark` on <html>.
+   Generated with jakarta-map-data.ts; override any --map-* on .jkt-map or a class of your own. */
+.jkt-map {
+  --map-land: #f5f1e6;
+  --map-shore: #e6dfcc;
+  --map-water: #93cff6;
+  --map-water-deep: #6fbbf0;
+  --map-shallows: #c4e8fc;
+  --map-green: #a9dd93;
+  --map-sand: #f2e3b6;
+  --map-airport: #e6e2ef;
+  --map-runway: #cfc9df;
+  --map-road: #ffffff;
+  --map-road-case: #ddd5c1;
+  --map-road-major: #fdd352;
+  --map-road-major-case: #eeb02f;
+}
+:root.dark .jkt-map {
+  --map-land: #2d2e33;
+  --map-shore: #3b3d44;
+  --map-water: #1b5697;
+  --map-water-deep: #0f3a6e;
+  --map-shallows: #2c74bf;
+  --map-green: #2a6a41;
+  --map-sand: #5a5136;
+  --map-airport: #3b3948;
+  --map-runway: #56536b;
+  --map-road: #575964;
+  --map-road-case: #2d2e33;
+  --map-road-major: #dfa93d;
+  --map-road-major-case: #86651b;
+}
