@@ -1,0 +1,3 @@
+3dicons by Vijay Verma (https://3dicons.co), "dynamic" camera angle, clay and color styles, resized from 400px to 256px.
+Source URL pattern: https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/{clay|color|gradient|premium}/<name>-dynamic-<style>.png
+Licence: CC0 1.0 (public domain dedication). No attribution required.

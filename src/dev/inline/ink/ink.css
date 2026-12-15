@@ -1,0 +1,100 @@
+/* The ink batch's keyframes (src/dev/inline/concepts/ink-*.tsx). */
+
+/* A typing caret: blinks, then fades away. Set --ink-caret-blinks for how many. */
+.ink-caret {
+  animation: ink-caret-blink 0.9s steps(1, end) var(--ink-caret-blinks, 3) forwards;
+}
+
+@keyframes ink-caret-blink {
+  0% {
+    opacity: 1;
+  }
+  55% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* The timeline's recording light, breathing slowly; paused off screen. */
+.ink-breathe {
+  animation: ink-breathe 2.4s ease-in-out infinite alternate;
+}
+
+@keyframes ink-breathe {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 0.6;
+  }
+}
+
+/* The wow's one-shot conic shimmer, turned by a registered angle. */
+@property --ink-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.ink-shimmer {
+  background-image: conic-gradient(
+    from var(--ink-angle) at 50% 60%,
+    currentColor 0deg 200deg,
+    color-mix(in oklch, currentColor 40%, oklch(0.72 0.17 20)) 235deg,
+    color-mix(in oklch, currentColor 40%, oklch(0.8 0.15 85)) 265deg,
+    color-mix(in oklch, currentColor 40%, oklch(0.74 0.14 230)) 295deg,
+    color-mix(in oklch, currentColor 40%, oklch(0.7 0.16 300)) 325deg,
+    currentColor 360deg
+  );
+  background-clip: text;
+  -webkit-background-clip: text;
+  /* The fill goes, not the colour, so currentColor in the gradient is still the ink. */
+  -webkit-text-fill-color: transparent;
+  animation: ink-shimmer 1.1s cubic-bezier(0.4, 0, 0.3, 1) forwards;
+}
+
+@keyframes ink-shimmer {
+  to {
+    --ink-angle: 360deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ink-caret,
+  .ink-breathe,
+  .ink-shimmer {
+    animation: none;
+  }
+  .ink-shimmer {
+    -webkit-text-fill-color: currentColor;
+    background-image: none;
+  }
+}
+
+/* Toys found: each dot pops in, and pops again on its find, as a bouncy spring would. */
+@keyframes ink-dot-in {
+  from {
+    scale: 0;
+    opacity: 0;
+  }
+  60% {
+    scale: 1.15;
+  }
+}
+
+@keyframes ink-dot-pop {
+  0% {
+    scale: 1;
+  }
+  35% {
+    scale: 1.3;
+  }
+  70% {
+    scale: 0.94;
+  }
+  100% {
+    scale: 1;
+  }
+}

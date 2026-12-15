@@ -1,0 +1,190 @@
+/* The stickers batch's own CSS (src/dev/inline/concepts/stickers-*.tsx). Every class and keyframe
+   is prefixed `stickers-`. */
+
+/* The liner, the waxy backing a sticker peels off: warm, never white. */
+:root {
+  --stickers-liner: #ddd7c9;
+  --stickers-liner-ink: #6f675a;
+}
+:root.dark {
+  --stickers-liner: #4a463e;
+  --stickers-liner-ink: #c9c1b1;
+}
+
+/* A holographic glint sweeping a vinyl pill once as the pointer arrives. */
+@keyframes stickers-glint {
+  from {
+    translate: -100% 0;
+  }
+  to {
+    translate: 340% 0;
+  }
+}
+
+/* A label maker feeding tape: the strip shows a letter at a time. */
+@keyframes stickers-feed {
+  from {
+    clip-path: inset(-0.4em 100% -0.4em -0.4em);
+  }
+  to {
+    clip-path: inset(-0.4em -0.4em -0.4em -0.4em);
+  }
+}
+
+/* A name written in left to right. */
+@keyframes stickers-write {
+  from {
+    clip-path: inset(-0.3em 100% -0.3em -0.2em);
+  }
+  to {
+    clip-path: inset(-0.3em -0.2em -0.3em -0.2em);
+  }
+}
+
+/* One pass of muted foil over a word a sticker came off. */
+@keyframes stickers-shimmer {
+  from {
+    --stickers-angle: 0deg;
+  }
+  to {
+    --stickers-angle: 360deg;
+  }
+}
+
+.stickers-shimmer {
+  background-image: conic-gradient(
+    from var(--stickers-angle, 0deg),
+    color-mix(in oklch, currentColor 40%, oklch(0.72 0.14 20)),
+    color-mix(in oklch, currentColor 40%, oklch(0.78 0.14 90)),
+    color-mix(in oklch, currentColor 40%, oklch(0.75 0.13 160)),
+    color-mix(in oklch, currentColor 40%, oklch(0.72 0.13 240)),
+    color-mix(in oklch, currentColor 40%, oklch(0.7 0.15 310)),
+    color-mix(in oklch, currentColor 40%, oklch(0.72 0.14 20))
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: stickers-shimmer 1.1s cubic-bezier(0.33, 0, 0.2, 1) both;
+}
+
+/* Holographic foil: a faint oil-slick sheen over the ink and a narrow specular band. */
+.stickers-foil {
+  --stickers-ink: oklch(0.205 0 0);
+  background-image:
+    linear-gradient(
+      100deg,
+      transparent calc(var(--stickers-foil-x, 50%) - 6%),
+      rgb(255 255 255 / 0.55) var(--stickers-foil-x, 50%),
+      transparent calc(var(--stickers-foil-x, 50%) + 6%)
+    ),
+    conic-gradient(
+      from var(--stickers-foil-angle, 0deg) at 50% 60%,
+      color-mix(in oklch, var(--stickers-ink) 58%, oklch(0.74 0.17 0)),
+      color-mix(in oklch, var(--stickers-ink) 58%, oklch(0.84 0.16 60)),
+      color-mix(in oklch, var(--stickers-ink) 58%, oklch(0.84 0.17 120)),
+      color-mix(in oklch, var(--stickers-ink) 58%, oklch(0.8 0.13 180)),
+      color-mix(in oklch, var(--stickers-ink) 58%, oklch(0.72 0.15 240)),
+      color-mix(in oklch, var(--stickers-ink) 58%, oklch(0.72 0.17 300)),
+      color-mix(in oklch, var(--stickers-ink) 58%, oklch(0.74 0.17 360))
+    );
+  background-blend-mode: normal, normal;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+:root.dark .stickers-foil {
+  --stickers-ink: oklch(0.97 0 0);
+}
+/* With a die-cut rim it's a sticker: white vinyl, dark ink, day or night. */
+:root.dark .stickers-foil[data-rim] {
+  --stickers-ink: oklch(0.205 0 0);
+}
+
+/* Domed vinyl: a highlight that follows the light over the ink. */
+.stickers-puffy-face {
+  background-image:
+    radial-gradient(
+      circle at var(--hx, 30%) var(--hy, 20%),
+      rgb(255 255 255 / 0.5),
+      transparent 45%
+    ),
+    linear-gradient(oklch(0.205 0 0), oklch(0.205 0 0));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+:root.dark .stickers-puffy-face {
+  /* The rim stays white at night, as real vinyl does, so the ink stays dark on it. */
+  background-image:
+    radial-gradient(
+      circle at var(--hx, 30%) var(--hy, 20%),
+      rgb(255 255 255 / 0.3),
+      transparent 45%
+    ),
+    linear-gradient(oklch(0.205 0 0), oklch(0.205 0 0));
+}
+.stickers-puffy-rim {
+  -webkit-text-stroke: 0.36em #fff;
+  paint-order: stroke fill;
+  color: #fff;
+  filter: drop-shadow(0 1.5px 1.5px rgb(0 0 0 / 0.18));
+}
+:root.dark .stickers-puffy-rim {
+  filter: drop-shadow(0 1.5px 2px rgb(0 0 0 / 0.45));
+}
+
+/* Fridge magnets: glossy plastic letters. */
+.stickers-magnet {
+  background-image:
+    radial-gradient(circle at 30% 25%, rgb(255 255 255 / 0.55), transparent 45%),
+    linear-gradient(var(--stickers-hue), var(--stickers-hue));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.stickers-magnet-body {
+  filter: drop-shadow(0 1.5px 0 var(--stickers-hue-deep)) drop-shadow(0 2px 3px rgb(0 0 0 / 0.12));
+}
+.stickers-magnet-body[data-lifted] {
+  filter: drop-shadow(0 1.5px 0 var(--stickers-hue-deep)) drop-shadow(0 8px 10px rgb(0 0 0 / 0.16));
+}
+:root.dark .stickers-magnet-body {
+  filter: drop-shadow(0 1.5px 0 var(--stickers-hue-deep)) drop-shadow(0 2px 3px rgb(0 0 0 / 0.3));
+}
+:root.dark .stickers-magnet-body[data-lifted] {
+  filter: drop-shadow(0 1.5px 0 var(--stickers-hue-deep)) drop-shadow(0 8px 10px rgb(0 0 0 / 0.4));
+}
+
+/* A dotted underline that draws itself in. */
+.stickers-dotted {
+  background-image: radial-gradient(circle, currentColor 0.6px, transparent 0.8px);
+  background-size: 3px 2px;
+  background-repeat: repeat-x;
+  background-position: 0 0;
+}
+
+/* The fridge magnets' clay colours, a little lighter at night. */
+.stickers-magnet-terracotta {
+  --stickers-hue: oklch(0.68 0.09 45);
+  --stickers-hue-deep: oklch(0.53 0.09 45);
+}
+.stickers-magnet-sage {
+  --stickers-hue: oklch(0.72 0.06 150);
+  --stickers-hue-deep: oklch(0.57 0.06 150);
+}
+.stickers-magnet-blue {
+  --stickers-hue: oklch(0.68 0.06 250);
+  --stickers-hue-deep: oklch(0.53 0.06 250);
+}
+:root.dark .stickers-magnet-terracotta {
+  --stickers-hue: oklch(0.76 0.09 45);
+  --stickers-hue-deep: oklch(0.6 0.09 45);
+}
+:root.dark .stickers-magnet-sage {
+  --stickers-hue: oklch(0.8 0.06 150);
+  --stickers-hue-deep: oklch(0.64 0.06 150);
+}
+:root.dark .stickers-magnet-blue {
+  --stickers-hue: oklch(0.76 0.06 250);
+  --stickers-hue-deep: oklch(0.6 0.06 250);
+}

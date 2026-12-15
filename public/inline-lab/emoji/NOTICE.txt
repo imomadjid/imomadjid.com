@@ -1,0 +1,4 @@
+noto-anim-*.json / *.webp: Noto Animated Emoji (Google). Lottie: https://fonts.gstatic.com/s/e/notoemoji/latest/<codepoint>/lottie.json, animated WebP: .../512.webp (also 512.gif). Licence: CC BY 4.0, attribution required (e.g. "Animated emoji: Noto Emoji, Google, CC BY 4.0"). Not every emoji is animated (1f4a4 zzz, 1f4cd pin and 2600 sun 404).
+noto-flag-*-waved.svg, noto-flag-id.svg: Noto Emoji region flags. Public domain or exempt from copyright (noto-region-flags-LICENSE.txt). noto-emoji-LICENSE.txt is the repo's root licence (OFL for the font); Noto's emoji images are Apache 2.0.
+openmoji-*.svg: OpenMoji (https://openmoji.org). Licence: CC BY-SA 4.0 (openmoji-LICENSE.txt), attribution required and share-alike on derivatives.
+twemoji-*.svg: Twemoji, community fork jdecked/twemoji. Licence: CC BY 4.0 (twemoji-LICENSE-GRAPHICS.txt), attribution required.
