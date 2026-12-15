@@ -10,6 +10,7 @@ import {
   LayoutGrid,
   MapPin,
   Moon,
+  Sparkles,
   Stamp,
 } from 'lucide-react'
 
@@ -45,6 +46,12 @@ export const devPages = [
     icon: BookOpen,
     description:
       "The pile of visitors' postmarks at the foot of the homepage, filled with made-up visitors.",
+  },
+  {
+    to: '/dev/inline',
+    label: 'Inline lab',
+    icon: Sparkles,
+    description: 'Ideas for lively inline elements in the About section, to love or nope.',
   },
   {
     to: '/dev/live-glass',

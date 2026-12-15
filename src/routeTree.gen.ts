@@ -16,6 +16,7 @@ import { Route as DevIndexRouteImport } from './routes/dev/index'
 import { Route as DevComponentsRouteImport } from './routes/dev/components'
 import { Route as DevGalleryWarpRouteImport } from './routes/dev/gallery-warp'
 import { Route as DevGlassRouteImport } from './routes/dev/glass'
+import { Route as DevInlineRouteImport } from './routes/dev/inline'
 import { Route as DevLiveGlassRouteImport } from './routes/dev/live-glass'
 import { Route as DevOgRouteImport } from './routes/dev/og'
 import { Route as DevPostmarkFooterRouteImport } from './routes/dev/postmark-footer'
@@ -58,6 +59,11 @@ const DevGalleryWarpRoute = DevGalleryWarpRouteImport.update({
 const DevGlassRoute = DevGlassRouteImport.update({
   id: '/glass',
   path: '/glass',
+  getParentRoute: () => DevRouteRoute,
+} as any)
+const DevInlineRoute = DevInlineRouteImport.update({
+  id: '/inline',
+  path: '/inline',
   getParentRoute: () => DevRouteRoute,
 } as any)
 const DevLiveGlassRoute = DevLiveGlassRouteImport.update({
@@ -112,6 +118,7 @@ export interface FileRoutesByFullPath {
   '/dev/components': typeof DevComponentsRoute
   '/dev/gallery-warp': typeof DevGalleryWarpRoute
   '/dev/glass': typeof DevGlassRoute
+  '/dev/inline': typeof DevInlineRoute
   '/dev/live-glass': typeof DevLiveGlassRoute
   '/dev/og': typeof DevOgRoute
   '/dev/postmark-footer': typeof DevPostmarkFooterRoute
@@ -127,6 +134,7 @@ export interface FileRoutesByTo {
   '/dev/components': typeof DevComponentsRoute
   '/dev/gallery-warp': typeof DevGalleryWarpRoute
   '/dev/glass': typeof DevGlassRoute
+  '/dev/inline': typeof DevInlineRoute
   '/dev/live-glass': typeof DevLiveGlassRoute
   '/dev/og': typeof DevOgRoute
   '/dev/postmark-footer': typeof DevPostmarkFooterRoute
@@ -146,6 +154,7 @@ export interface FileRoutesById {
   '/dev/components': typeof DevComponentsRoute
   '/dev/gallery-warp': typeof DevGalleryWarpRoute
   '/dev/glass': typeof DevGlassRoute
+  '/dev/inline': typeof DevInlineRoute
   '/dev/live-glass': typeof DevLiveGlassRoute
   '/dev/og': typeof DevOgRoute
   '/dev/postmark-footer': typeof DevPostmarkFooterRoute
@@ -166,6 +175,7 @@ export interface FileRouteTypes {
     | '/dev/components'
     | '/dev/gallery-warp'
     | '/dev/glass'
+    | '/dev/inline'
     | '/dev/live-glass'
     | '/dev/og'
     | '/dev/postmark-footer'
@@ -181,6 +191,7 @@ export interface FileRouteTypes {
     | '/dev/components'
     | '/dev/gallery-warp'
     | '/dev/glass'
+    | '/dev/inline'
     | '/dev/live-glass'
     | '/dev/og'
     | '/dev/postmark-footer'
@@ -199,6 +210,7 @@ export interface FileRouteTypes {
     | '/dev/components'
     | '/dev/gallery-warp'
     | '/dev/glass'
+    | '/dev/inline'
     | '/dev/live-glass'
     | '/dev/og'
     | '/dev/postmark-footer'
@@ -266,6 +278,13 @@ declare module '@tanstack/react-router' {
       path: '/glass'
       fullPath: '/dev/glass'
       preLoaderRoute: typeof DevGlassRouteImport
+      parentRoute: typeof DevRouteRoute
+    }
+    '/dev/inline': {
+      id: '/dev/inline'
+      path: '/inline'
+      fullPath: '/dev/inline'
+      preLoaderRoute: typeof DevInlineRouteImport
       parentRoute: typeof DevRouteRoute
     }
     '/dev/live-glass': {
@@ -338,6 +357,7 @@ interface DevRouteRouteChildren {
   DevComponentsRoute: typeof DevComponentsRoute
   DevGalleryWarpRoute: typeof DevGalleryWarpRoute
   DevGlassRoute: typeof DevGlassRoute
+  DevInlineRoute: typeof DevInlineRoute
   DevLiveGlassRoute: typeof DevLiveGlassRoute
   DevOgRoute: typeof DevOgRoute
   DevPostmarkFooterRoute: typeof DevPostmarkFooterRoute
@@ -353,6 +373,7 @@ const DevRouteRouteChildren: DevRouteRouteChildren = {
   DevComponentsRoute: DevComponentsRoute,
   DevGalleryWarpRoute: DevGalleryWarpRoute,
   DevGlassRoute: DevGlassRoute,
+  DevInlineRoute: DevInlineRoute,
   DevLiveGlassRoute: DevLiveGlassRoute,
   DevOgRoute: DevOgRoute,
   DevPostmarkFooterRoute: DevPostmarkFooterRoute,
