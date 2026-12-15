@@ -54,7 +54,9 @@ void test('dev CSS scans exactly the registry files', () => {
 void test('React Doctor ignores every registry file', () => {
   const config = JSON.parse(readFileSync(join(root, 'doctor.config.json'), 'utf8'))
   const ignored: string[] = config.ignore.files.filter((path: string) => path.startsWith('src/'))
-  deepStrictEqual(ignored.filter((path) => path !== 'src/routeTree.gen.ts').sort(), registry)
+  // The route tree is generated, and the /dev/inline lab holds throwaway concepts.
+  const other = new Set(['src/routeTree.gen.ts', 'src/dev/inline/**'])
+  deepStrictEqual(ignored.filter((path) => !other.has(path)).sort(), registry)
 })
 
 void test('every registry file exists', () => {

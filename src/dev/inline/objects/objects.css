@@ -1,0 +1,248 @@
+/* The "objects" batch: clay, contact shadows and the keyframes its inline objects play. */
+
+/* Matte clay PNGs: a touch more contrast on the light wall, where white clay would wash out, and
+   moonlit plaster in dark mode. */
+.objects-clay-png {
+  filter: contrast(1.12) brightness(0.97);
+}
+.dark .objects-clay-png {
+  filter: brightness(0.82) contrast(1.05);
+}
+
+/* Clay for code-drawn objects: a base fill, a highlight up left, a core shadow down right, an
+   inset rim and a contact shadow. Set --clay to tint it. */
+.objects-clay {
+  --clay: #f4f4f3;
+  background:
+    radial-gradient(circle at 30% 25%, rgb(255 255 255 / 0.7), transparent 40%),
+    radial-gradient(circle at 70% 80%, rgb(0 0 0 / 0.15), transparent 50%), var(--clay);
+  box-shadow:
+    inset 0 -2px 3px rgb(0 0 0 / 0.15),
+    inset 0 1px 1px rgb(255 255 255 / 0.8),
+    0 2px 4px rgb(0 0 0 / 0.12);
+}
+.dark .objects-clay {
+  --clay: #c9c9c6;
+  box-shadow:
+    inset 0 -2px 3px rgb(0 0 0 / 0.25),
+    inset 0 1px 1px rgb(255 255 255 / 0.5),
+    0 2px 4px rgb(0 0 0 / 0.4);
+}
+
+.objects-contact {
+  background: rgb(0 0 0 / 0.14);
+  filter: blur(2px);
+}
+.dark .objects-contact {
+  background: rgb(0 0 0 / 0.45);
+}
+
+/* Room-lit objects: the sun-side highlight, masked by the object itself. */
+.objects-lit-highlight {
+  background: radial-gradient(
+    circle at calc(50% + var(--sun-x, -0.7) * 26%) calc(45% + var(--sun-y, -0.7) * 26%),
+    rgb(255 255 255 / 0.95),
+    rgb(255 255 255 / 0.35) 30%,
+    transparent 60%
+  );
+  mix-blend-mode: soft-light;
+  mask-size: contain;
+  mask-repeat: no-repeat;
+  mask-position: center;
+}
+.objects-lit-core {
+  background: radial-gradient(
+    circle at calc(50% - var(--sun-x, -0.7) * 30%) calc(50% - var(--sun-y, -0.7) * 30%),
+    rgb(0 0 0 / 0.35),
+    transparent 55%
+  );
+  mix-blend-mode: multiply;
+  mask-size: contain;
+  mask-repeat: no-repeat;
+  mask-position: center;
+}
+
+/* Globe: the dot's breath, once on landing and every 8 s after. */
+@keyframes objects-globe-ping {
+  0%,
+  88% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  90% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+.objects-globe-ping {
+  animation: objects-globe-ping 8s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
+  animation-delay: -6.9s;
+}
+
+/* Meeting trio. */
+@keyframes objects-cal-flash {
+  20%,
+  75% {
+    background: oklch(0.7 0.14 25);
+  }
+}
+.dark .objects-cal-header {
+  background: rgb(115 115 115);
+}
+.objects-cal-flash {
+  animation: objects-cal-flash var(--objects-dur, 400ms) ease-in-out;
+}
+@keyframes objects-mic-bar {
+  0%,
+  100% {
+    transform: scaleY(0);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  25% {
+    transform: scaleY(1);
+  }
+  45% {
+    transform: scaleY(0.35);
+  }
+  65% {
+    transform: scaleY(0.9);
+  }
+  85% {
+    transform: scaleY(0.25);
+    opacity: 1;
+  }
+}
+.objects-mic-bar {
+  transform: scaleY(0);
+  transform-origin: bottom;
+  animation: objects-mic-bar var(--objects-dur, 0.6s) ease-in-out;
+}
+@keyframes objects-typing-dot {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  15%,
+  85% {
+    opacity: 1;
+  }
+  30% {
+    transform: translateY(-1.5px);
+  }
+  50% {
+    transform: translateY(0);
+  }
+}
+.objects-typing-dot {
+  opacity: 0;
+  animation: objects-typing-dot 0.8s ease-in-out;
+}
+
+/* Camera: the print develops. */
+@keyframes objects-develop {
+  from {
+    filter: brightness(1.6) saturate(0) blur(2px);
+  }
+  to {
+    filter: none;
+  }
+}
+.objects-develop {
+  animation: objects-develop 1.4s ease-out;
+}
+@keyframes objects-bloom {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  20% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.15);
+  }
+}
+.objects-bloom {
+  background: radial-gradient(
+    circle,
+    rgb(255 255 255),
+    rgb(255 255 255 / 0.6) 25%,
+    transparent 65%
+  );
+  mix-blend-mode: screen;
+  animation: objects-bloom 520ms ease-out forwards;
+}
+.dark .objects-bloom {
+  mix-blend-mode: normal;
+}
+
+/* Wow: the star-struck's sparkle. */
+@keyframes objects-sparkle {
+  0%,
+  100% {
+    transform: scale(0) rotate(0deg);
+  }
+  50% {
+    transform: scale(1) rotate(45deg);
+  }
+}
+.objects-sparkle {
+  transform: scale(0);
+  animation: objects-sparkle 400ms ease-in-out;
+}
+
+/* Hey: a small "z" floats up off a yawning word. */
+@keyframes objects-z-float {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.6);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(0.4em, -1.1em) scale(1.15);
+  }
+}
+.objects-z-float {
+  animation: objects-z-float 1.5s ease-out forwards;
+}
+
+/* A word ringed in the wall's colour, as the sleeping avatar's Z's are. */
+.objects-ringed {
+  paint-order: stroke fill;
+  -webkit-text-stroke: 1.5px var(--surface-1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .objects-globe-ping,
+  .objects-sparkle,
+  .objects-mic-bar,
+  .objects-typing-dot,
+  .objects-cal-flash {
+    animation: none;
+  }
+}
+
+/* Wind-up key: each lobe of its bow a clay ring, lit from the upper left. */
+.objects-key-lobe {
+  border: 0.075em solid #a8a29e;
+  background: radial-gradient(circle at 35% 30%, rgb(255 255 255 / 0.5), transparent 60%);
+  box-shadow:
+    inset 0 -1px 1px rgb(0 0 0 / 0.2),
+    0 1px 1.5px rgb(0 0 0 / 0.18);
+}
+.dark .objects-key-lobe {
+  border-color: #8a8580;
+  background: radial-gradient(circle at 35% 30%, rgb(255 255 255 / 0.15), transparent 60%);
+}

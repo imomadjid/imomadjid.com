@@ -1,0 +1,538 @@
+/* The "work" batch's own styles. Every class is prefixed work-. */
+
+.work-mono {
+  font-family: 'Departure Mono', ui-monospace, monospace;
+  font-variant-ligatures: none;
+}
+
+.work-hand {
+  font-family: 'Caveat', cursive;
+}
+
+/* A GrowLayer's content fades in when its anchor changes while open. */
+.work-content-swap {
+  animation: work-fade-in 160ms ease-out;
+}
+
+@keyframes work-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A pen stroke drawn along its length: pathLength 1, dashoffset 1 to 0. Hidden until it starts,
+   since a round cap on an empty dash is still a dot. */
+.work-pen {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+}
+
+/* app-icon: the logo's squircle plate, white card stock with a faux-3D gloss. */
+.work-icon-shadow {
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.14));
+}
+
+.work-icon-plate {
+  background:
+    radial-gradient(circle at 30% 25%, rgb(255 255 255 / 0.6), transparent 45%),
+    linear-gradient(to bottom, #fff, #f4f4f4);
+  box-shadow:
+    inset 0 1px 1px rgb(255 255 255 / 0.8),
+    inset 0 -1px 2px rgb(0 0 0 / 0.12),
+    inset 0 0 0 0.5px rgb(0 0 0 / 0.06);
+  border-radius: 22%;
+  clip-path: path(
+    'M 26.00 13.00 L 25.96 18.76 L 25.82 20.57 L 25.59 21.85 L 25.27 22.85 L 24.85 23.66 L 24.32 24.32 L 23.66 24.85 L 22.85 25.27 L 21.85 25.59 L 20.57 25.82 L 18.76 25.96 L 13.00 26.00 L 7.24 25.96 L 5.43 25.82 L 4.15 25.59 L 3.15 25.27 L 2.34 24.85 L 1.68 24.32 L 1.15 23.66 L 0.73 22.85 L 0.41 21.85 L 0.18 20.57 L 0.04 18.76 L 0.00 13.00 L 0.04 7.24 L 0.18 5.43 L 0.41 4.15 L 0.73 3.15 L 1.15 2.34 L 1.68 1.68 L 2.34 1.15 L 3.15 0.73 L 4.15 0.41 L 5.43 0.18 L 7.24 0.04 L 13.00 0.00 L 18.76 0.04 L 20.57 0.18 L 21.85 0.41 L 22.85 0.73 L 23.66 1.15 L 24.32 1.68 L 24.85 2.34 L 25.27 3.15 L 25.59 4.15 L 25.82 5.43 L 25.96 7.24 Z'
+  );
+}
+
+@supports (corner-shape: squircle) {
+  .work-icon-plate {
+    clip-path: none;
+    border-radius: 32%;
+    corner-shape: squircle;
+  }
+}
+
+:root.dark .work-icon-plate {
+  background:
+    radial-gradient(circle at 30% 25%, rgb(255 255 255 / 0.16), transparent 45%),
+    linear-gradient(to bottom, var(--color-neutral-700), var(--color-neutral-800));
+  box-shadow:
+    inset 0 1px 1px rgb(255 255 255 / 0.16),
+    inset 0 -1px 2px rgb(0 0 0 / 0.4),
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.06);
+}
+
+/* The launch card that zooms out of an icon, as iOS opens an app. */
+.work-launch {
+  background: #fff;
+  box-shadow:
+    0 12px 32px -8px rgb(0 0 0 / 0.25),
+    0 0 0 0.5px rgb(0 0 0 / 0.08);
+}
+
+:root.dark .work-launch {
+  background: var(--color-neutral-800);
+  box-shadow:
+    0 12px 32px -8px rgb(0 0 0 / 0.6),
+    0 0 0 0.5px rgb(255 255 255 / 0.08);
+}
+
+/* A word written in by hand: wiped in left to right. */
+.work-write {
+  clip-path: inset(-20% 100% -20% 0);
+  animation: work-write 480ms cubic-bezier(0.4, 0, 0.3, 1) forwards;
+}
+
+.work-write-done {
+  clip-path: none;
+  animation: none;
+}
+
+@keyframes work-write {
+  to {
+    clip-path: inset(-20% -10% -20% 0);
+  }
+}
+
+/* The same, written bottom to top, for a word that rises along a line. */
+.work-write-up {
+  clip-path: inset(100% -20% -20% -20%);
+  animation: work-write-up 480ms cubic-bezier(0.4, 0, 0.3, 1) forwards;
+}
+
+@keyframes work-write-up {
+  to {
+    clip-path: inset(-10% -20% -20% -20%);
+  }
+}
+
+.work-write-up.work-write-done {
+  clip-path: none;
+  animation: none;
+}
+
+/* lanyard: the badge's shadow falls down and right whatever its swing, so it is a filter on the
+   unrotated wrapper. */
+.work-lanyard-shadow {
+  filter: drop-shadow(2px 5px 5px rgb(0 0 0 / 0.16)) drop-shadow(0 1px 1px rgb(0 0 0 / 0.08));
+}
+
+:root.dark .work-lanyard-shadow {
+  filter: drop-shadow(2px 6px 8px rgb(0 0 0 / 0.55)) drop-shadow(0 1px 1px rgb(0 0 0 / 0.4));
+}
+
+/* draft-signs: the little sheet on the line, and the big one it lifts into. */
+.work-glyph {
+  background: #fff;
+  clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 0 100%);
+  border-radius: 2px;
+}
+
+.work-glyph::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 0.75px var(--color-neutral-300);
+  clip-path: inherit;
+}
+
+:root.dark .work-glyph {
+  background: var(--color-neutral-200);
+}
+
+:root.dark .work-glyph::after {
+  box-shadow: inset 0 0 0 0.75px var(--color-neutral-400);
+}
+
+.work-glyph-flap,
+.work-sheet-flap {
+  background: linear-gradient(to bottom left, transparent 50%, var(--color-neutral-300) 50%);
+  border-bottom-left-radius: 1px;
+}
+
+.work-glyph {
+  filter: drop-shadow(0 0.5px 0.5px rgb(0 0 0 / 0.1));
+}
+
+.work-sheet {
+  background: #fff;
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
+}
+
+:root.dark .work-sheet {
+  background: var(--color-neutral-100);
+}
+
+.work-sheet-flap {
+  background: linear-gradient(to bottom left, transparent 50%, var(--color-neutral-200) 50%);
+  box-shadow: -1px 1px 1.5px rgb(0 0 0 / 0.08);
+  border-bottom-left-radius: 2px;
+}
+
+.work-sheet-shadow {
+  filter: drop-shadow(0 0.5px 0.5px rgb(0 0 0 / 0.18)) drop-shadow(2px 8px 12px rgb(0 0 0 / 0.14));
+}
+
+:root.dark .work-sheet-shadow {
+  filter: drop-shadow(0 0.5px 0.5px rgb(0 0 0 / 0.5)) drop-shadow(2px 10px 16px rgb(0 0 0 / 0.55));
+}
+
+/* Text bars wipe in from the left. */
+.work-bar {
+  transform-origin: left;
+  animation: work-bar 280ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+.work-bar-done {
+  animation: none;
+}
+
+@keyframes work-bar {
+  from {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+}
+
+/* A signature stroke drawn on: duration and delay are set per stroke. */
+.work-sign {
+  animation-name: work-draw;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+.work-sign-done {
+  animation: none;
+  stroke-dashoffset: 0;
+  opacity: 1;
+}
+
+@keyframes work-draw {
+  from {
+    opacity: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+/* academy-seal: off-white paper, embossed. */
+.work-seal-paper {
+  background: radial-gradient(circle at 35% 30%, #fbfaf6, #f6f4ef 60%, #efece4);
+}
+
+:root.dark .work-seal-paper {
+  background: radial-gradient(circle at 35% 30%, #e2ded6, #d8d4cc 60%, #cfcac0);
+}
+
+.work-seal-shadow {
+  filter: drop-shadow(0 0.5px 0.5px rgb(0 0 0 / 0.12)) drop-shadow(0 4px 5px rgb(0 0 0 / 0.14));
+}
+
+:root.dark .work-seal-shadow {
+  filter: drop-shadow(0 0.5px 0.5px rgb(0 0 0 / 0.4)) drop-shadow(0 4px 6px rgb(0 0 0 / 0.5));
+}
+
+.work-seal-ink {
+  stroke: #ddd7ca;
+  fill: #a9a291;
+  font-family: var(--font-sans);
+}
+
+:root.dark .work-seal-ink {
+  stroke: #c3bdb1;
+  fill: #8e8778;
+}
+
+.work-seal-logo {
+  background: #e3ded3;
+  mask-size: contain;
+  mask-repeat: no-repeat;
+  mask-position: center;
+}
+
+:root.dark .work-seal-logo {
+  background: #c7c1b5;
+}
+
+/* Pressed in: shade along the top edge, light along the bottom. */
+.work-seal-deboss {
+  filter: drop-shadow(0 0.75px 0 rgb(255 255 255 / 0.9)) drop-shadow(0 -0.6px 0 rgb(0 0 0 / 0.28));
+}
+
+.work-seal-turn {
+  animation: work-seal-turn 12s cubic-bezier(0.12, 0.55, 0.3, 1) both;
+}
+
+.work-seal-still {
+  animation: none;
+}
+
+@keyframes work-seal-turn {
+  from {
+    transform: rotate(-360deg);
+  }
+}
+
+/* selected-stamp: a rubber stamp in red ink, unevenly pressed. */
+.work-stamp {
+  --work-ink: oklch(0.55 0.17 25 / 0.78);
+  display: inline-block;
+  color: var(--work-ink);
+  mix-blend-mode: multiply;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='48'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -1.7 1.85'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  mask-size: 120px 48px;
+  line-height: 1;
+  transition: color 160ms ease;
+}
+
+:root.dark .work-stamp {
+  --work-ink: oklch(0.72 0.14 25 / 0.9);
+  mix-blend-mode: screen;
+}
+
+.work-stamp-face {
+  display: block;
+  padding: 4px 6px 3.5px 7px;
+  border: 1.5px solid currentColor;
+  border-radius: 4px;
+  outline: 0.75px solid currentColor;
+  outline-offset: -4.5px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  white-space: nowrap;
+}
+
+.work-stamp-face:not(.work-stamp-ghost) {
+  padding-inline: 8px 7px;
+}
+
+.work-stamp-ghost {
+  translate: 1px 1px;
+  opacity: 0;
+  animation: work-stamp-ghost 900ms ease-out backwards;
+}
+
+@keyframes work-stamp-ghost {
+  from {
+    opacity: 0.5;
+  }
+}
+
+/* The footer's press (src/styles.css's postmark-press), a touch less: 1.15 to 1. */
+.work-stamp-land,
+.work-stamp-again {
+  animation: work-stamp-press 520ms cubic-bezier(0.3, 1.35, 0.55, 1) backwards;
+}
+
+@keyframes work-stamp-press {
+  from {
+    opacity: 0;
+    scale: 1.15;
+  }
+}
+
+/* Touched: lifts a pixel with its ink deeper, then presses down again. */
+.work-stamp-touch {
+  animation: work-stamp-touch 420ms cubic-bezier(0.3, 1.2, 0.55, 1);
+}
+
+@keyframes work-stamp-touch {
+  0% {
+    translate: 0 0;
+  }
+  35% {
+    translate: 0 -1px;
+    scale: 1.03;
+    color: oklch(0.5 0.19 25 / 0.92);
+  }
+  100% {
+    translate: 0 0;
+    scale: 1;
+  }
+}
+
+/* pill-flip: the “now” dot breathes once as its face arrives. */
+.work-live-dot {
+  animation: work-breathe 900ms cubic-bezier(0.3, 0, 0.2, 1);
+}
+
+@keyframes work-breathe {
+  0% {
+    box-shadow: 0 0 0 0 oklch(0.72 0.15 150 / 0.55);
+  }
+  40% {
+    scale: 1.35;
+  }
+  100% {
+    box-shadow: 0 0 0 5px oklch(0.72 0.15 150 / 0);
+    scale: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .work-live-dot {
+    animation: none;
+  }
+}
+
+/* proof-stack: favicon tiles stacked like avatars, each cutting into the one before. */
+.work-tile {
+  background: #fff;
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.24),
+    0 0 0 0.5px rgb(0 0 0 / 0.12);
+}
+
+.work-tile-cut {
+  box-shadow:
+    0 0 0 1.5px var(--surface-1),
+    0 1px 2px rgb(0 0 0 / 0.24),
+    0 0 0 0.5px rgb(0 0 0 / 0.12);
+}
+
+.work-tile::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.18);
+  pointer-events: none;
+}
+
+:root.dark .work-tile {
+  background: var(--color-neutral-800);
+}
+
+/* A pill washed for a moment when its tile points to it. */
+.work-wash {
+  z-index: -5;
+  background: rgb(0 0 0 / 0.08);
+  opacity: 0;
+  animation: work-wash 600ms ease-out;
+}
+
+:root.dark .work-wash {
+  background: rgb(255 255 255 / 0.14);
+}
+
+@keyframes work-wash {
+  from,
+  25% {
+    opacity: 1;
+  }
+}
+
+/* brand-flood: the brand colour flooding the pill, glassy at its rims. */
+.work-flood {
+  box-shadow:
+    inset 0 1px 0.5px rgb(255 255 255 / 0.35),
+    inset 0 -1px 1px rgb(0 0 0 / 0.12);
+}
+
+/* The Academy's rainbow ring: the six stripes around the rim, swept on by --work-sweep. */
+@property --work-sweep {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.work-stripes {
+  padding: 1px;
+  background: conic-gradient(
+    from 270deg,
+    #61bb46 0deg,
+    #fdb827 calc(var(--work-sweep) * 0.2),
+    #f5821f calc(var(--work-sweep) * 0.4),
+    #e03a3e calc(var(--work-sweep) * 0.6),
+    #963d97 calc(var(--work-sweep) * 0.8),
+    #009ddc var(--work-sweep),
+    transparent var(--work-sweep)
+  );
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  opacity: 0;
+  transition:
+    --work-sweep 0ms linear 220ms,
+    opacity 200ms ease;
+}
+
+.work-stripes-on {
+  --work-sweep: 360deg;
+  opacity: 1;
+  transition:
+    --work-sweep 600ms cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 120ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .work-stripes-on {
+    transition: opacity 150ms ease;
+  }
+}
+
+/* apple-poke: the note writes in a little slower. */
+.work-write-slow {
+  animation-duration: 600ms;
+}
+
+.work-fade-in {
+  animation: work-fade-in 300ms ease-out;
+}
+
+/* pen-sketch: each stroke draws on, then erases along its length as the real pill arrives. */
+.work-sketch {
+  animation-name: work-draw, work-erase;
+  animation-timing-function: cubic-bezier(0.3, 0, 0.4, 1), ease-in;
+  animation-fill-mode: forwards, forwards;
+}
+
+@keyframes work-erase {
+  from {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  99% {
+    opacity: 1;
+  }
+  to {
+    stroke-dashoffset: -1;
+    opacity: 0;
+  }
+}
+
+.work-shipped {
+  animation-name: work-focus-in;
+  animation-fill-mode: both;
+}
+
+@keyframes work-focus-in {
+  from {
+    filter: blur(4px);
+    opacity: 0;
+  }
+}
+
+/* Press-to-tint "wow": the tint lives on a registered colour, so a change crossfades. */
+@property --work-wow-tint {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
+.work-wow {
+  transition: --work-wow-tint 0.3s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .work-wow {
+    transition-duration: 0.15s;
+  }
+}

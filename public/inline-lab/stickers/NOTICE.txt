@@ -1,0 +1,2 @@
+*-sticker.png: die-cut stickers made here from Fluent UI Emoji 3D (MIT, see ../3d/fluent) and Noto waved flags (public domain): artwork at 200px in a 256px canvas, alpha dilated by a 9px disk into a white rim, 22% black shadow blurred 4px offset 3px down (ImageMagick).
+die-cut-filter.svg: the same effect as a live SVG filter (feMorphology dilate + flood + soft offset shadow) around a hand-drawn pin. Original, no licence restrictions.
