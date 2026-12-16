@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 
 import { CopiedDuoIcon, CopyDuoIcon } from '#/components/code-block-icons'
+import { RollingValue } from '#/components/rolling-value'
 import { IconButton } from '#/components/ui/icon-button'
 import { cardFill } from '#/lib/doohickeys'
 import { figuresClass } from '#/lib/figures'
@@ -25,6 +26,13 @@ const collapsedStyle: CSSProperties & { '--fade': number } = {
   '--fade': 0,
 }
 
+/** The toggle's two labels. Both name the same press, so only the last word rolls over. */
+const labels = ['Show more', 'Show less'] as const
+
+/** The label rolls over glyph by glyph on Scritto (as the Gallery's readout does), up as the block
+ *  opens and down as it closes, over `.smooth`'s response, landing with Scritto's own overshoot. */
+const roll = { duration: 500 }
+
 /** Expanding and collapsing land the code in place, so on SwiftUI's `.smooth`, no bounce. */
 const reveal = toMotion(swiftui.smooth)
 
@@ -38,7 +46,8 @@ const reveal = toMotion(swiftui.smooth)
  * button is 32 px round (a 16 px radius), so the block's corners are 16 + 6 = 22 px.
  *
  * It starts collapsed to its first lines, fading out towards the foot, where a button opens it
- * to its full height and closes it again (both on `.smooth`; with reduced motion, it jumps).
+ * to its full height and closes it again (both on `.smooth`; with reduced motion, it jumps), its
+ * label rolling over between Show more and Show less.
  */
 export function CodeBlock({ label, snippet }: { label: string; snippet: HighlightedSnippet }) {
   const [copied, setCopied] = useState(false)
@@ -166,7 +175,12 @@ export function CodeBlock({ label, snippet }: { label: string; snippet: Highligh
             aria-hidden="true"
             className="absolute inset-px -z-10 rounded-[inherit] transition-colors duration-180 group-hover:bg-hover group-active:bg-active"
           />
-          {open ? 'Show less' : 'Show all'}
+          <RollingValue
+            value={open ? 'Show less' : 'Show more'}
+            values={labels}
+            rolling={{ trend: open ? 1 : -1, transition: roll, bounce: true }}
+            className="justify-items-center"
+          />
           <IconChevronDown
             aria-hidden="true"
             size={14}
