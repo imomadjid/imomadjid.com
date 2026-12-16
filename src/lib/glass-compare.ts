@@ -1,6 +1,7 @@
 // The Pseudo Glass essay's comparison (src/components/glass-compare.tsx): Control Center-style
 // modules laid out exactly as tools/glass-compare's SwiftUI fixture lays them out in the iOS 27
-// simulator, so the CSS half's glass lands on the capture's to the point.
+// simulator, so the CSS half's glass lands on the capture's to the point. The sizes follow an
+// iOS 27 Control Center screenshot: 70 pt modules 15 pt apart on a 402 pt wide iPhone.
 
 export type CompareStageName = 'phone' | 'desktop'
 
@@ -15,9 +16,9 @@ export type CompareStage = {
 
 export const compareStages = {
   // The top of the iPhone 18 Pro's wallpaper, captured on an iPhone 18 Pro at 3x.
-  phone: { width: 342, height: 300, unit: 64, gap: 14 },
+  phone: { width: 362, height: 320, unit: 70, gap: 15 },
   // The top right of the MacBook Pro's, captured on a 13-inch iPad Pro at 2x.
-  desktop: { width: 544, height: 340, unit: 72, gap: 16 },
+  desktop: { width: 544, height: 340, unit: 76, gap: 16 },
 } satisfies Record<CompareStageName, CompareStage>
 
 export type CompareModule = { x: number; y: number; width: number; height: number }
