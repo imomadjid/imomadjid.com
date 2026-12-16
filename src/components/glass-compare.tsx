@@ -366,17 +366,21 @@ function CompareStageView({ stage }: { stage: CompareStageName }) {
   )
 }
 
-/** The comparison as a figure in the essay, with its caption. */
+/**
+ * The comparison as a figure in the essay, with its caption: set apart from the text around it by
+ * 24 px more above and below (padding, which doesn't collapse into the block's own margin), and
+ * its caption a step quieter than the essay's text.
+ */
 export function GlassCompare() {
   return (
-    <figure>
+    <figure className="py-6">
       <div className="sm:hidden">
         <CompareStageView stage="phone" />
       </div>
       <div className="hidden sm:block">
         <CompareStageView stage="desktop" />
       </div>
-      <figcaption className="mt-3 px-4 text-sm text-neutral-500 dark:text-neutral-400">
+      <figcaption className="mt-3 px-4 text-sm text-neutral-400 dark:text-neutral-500">
         iOS 27 in the simulator on the left, pseudo glass on the right. Both halves use the same
         wallpaper and SF Symbols, captured from the simulator, so the glass is the only difference.
       </figcaption>
