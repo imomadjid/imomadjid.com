@@ -5,6 +5,9 @@
 
 /** The tokens the snippet is made of, as src/styles.css names them. */
 const tokens = {
+  frost: '--glass-frost',
+  knee: '--glass-knee-dark',
+  kneeShare: '--glass-knee-share-dark',
   fillLight: '--glass-fill-light',
   shadowLight: '--glass-shadow-light',
   fillDark: '--glass-fill-dark',
@@ -62,12 +65,37 @@ export function pseudoGlassSnippet(stylesCss: string): string {
     '/* Static Liquid Glass, fitted to iOS 27.',
     '   Give it a shape, such as rounded-full. */',
     '@utility pseudo-glass {',
-    declaration('background-image', value(tokens.fillLight), '  '),
-    declaration('box-shadow', value(tokens.shadowLight), '  '),
+    '  position: relative;',
+    '  isolation: isolate;',
+    '',
+    '  /* Behind the content: the frost, then the fill. */',
+    '  &::before,',
+    '  &::after {',
+    "    content: '';",
+    '    position: absolute;',
+    '    inset: 0;',
+    '    z-index: -1;',
+    '    border-radius: inherit;',
+    '    pointer-events: none;',
+    '  }',
+    '',
+    '  &::after {',
+    `    backdrop-filter: ${value(tokens.frost)};`,
+    declaration('background-image', value(tokens.fillLight), '    '),
+    declaration('box-shadow', value(tokens.shadowLight), '    '),
+    '  }',
     '',
     '  @variant dark {',
-    declaration('background-image', value(tokens.fillDark), '    '),
-    declaration('box-shadow', value(tokens.shadowDark), '    '),
+    '    /* Brights pulled down past a knee, under the frost. */',
+    '    &::before {',
+    `      backdrop-filter: ${value(tokens.knee)};`,
+    `      opacity: ${value(tokens.kneeShare)};`,
+    '    }',
+    '',
+    '    &::after {',
+    declaration('background-image', value(tokens.fillDark), '      '),
+    declaration('box-shadow', value(tokens.shadowDark), '      '),
+    '    }',
     '  }',
     '}',
     '',
@@ -79,7 +107,7 @@ export function pseudoGlassSnippet(stylesCss: string): string {
  * (Lightning CSS, which Tailwind builds with), in KB to a tenth, and gzipped. The essay quotes it; pseudo-glass.test.ts measures
  * it again from the stylesheet.
  */
-export const snippetSize = { sourceKb: '2.8', kb: '1.4', gzipKb: '0.5' }
+export const snippetSize = { sourceKb: '3.5', kb: '1.6', gzipKb: '0.6' }
 
 /** A highlighted token: its text and its colour, by index into the snippet's palette. */
 export type SnippetToken = [text: string, color: number]

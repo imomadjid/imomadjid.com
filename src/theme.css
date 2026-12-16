@@ -44,7 +44,6 @@
   --color-card: var(--card);
   --color-accent: var(--accent);
   --color-destructive: var(--destructive);
-  --shadow-glass: var(--glass-tinted-shadow, var(--glass-shadow));
   --text-display: var(--fs-display);
   --text-display--line-height: var(--lh-display);
   --text-title: var(--fs-title);
@@ -83,7 +82,7 @@
     var(--glass-tint-shadow);
 }
 
-/* Static glass layers, top first: hover/press overlay and shine (tinted only, gated to zero
+/* Static glass layers (glass-surface's ::after), top first: hover/press overlay and shine (tinted only, gated to zero
    width by --btn-tinted), a card's shade (glass-card, below), the tint color, then the fitted
    --glass-fill. iOS keeps its edge
    shine above the tint and brightens mid-tones while leaving 0 and 255 channels alone, which
@@ -99,18 +98,48 @@
     var(--btn-tint, transparent),
     white calc(var(--glass-tint-lift, 0%) * var(--btn-tinted, 0))
   );
-  background-image:
-    linear-gradient(var(--glass-press), var(--glass-press)), var(--glass-tint-shine),
-    linear-gradient(var(--glass-shade), var(--glass-shade)),
-    linear-gradient(var(--glass-tint), var(--glass-tint)), var(--glass-fill);
-  background-blend-mode: normal, var(--glass-shine-blend, normal), normal, normal, normal;
-  background-repeat: no-repeat;
-  background-size:
-    calc(var(--btn-tinted, 0) * 100%) 100%,
-    calc(var(--btn-tinted, 0) * 100%) 100%,
-    100% 100%,
-    100% 100%,
-    100% 100%;
+
+  /* The surface itself holds only its hover and press color (bg-hover, bg-active); the frost
+     and the layers above it are its ::before and ::after, which paint after it whether or not
+     it forms a stacking context (most surfaces are -z-10). Over a backdrop the frost can't see,
+     inside a filtered or fading ancestor, both come out clear. Their tokens are in styles.css. */
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+
+  /* In dark, the backdrop's brights pulled down past a knee, at a share, before the frost. */
+  &::before {
+    -webkit-backdrop-filter: var(--glass-knee, none);
+    backdrop-filter: var(--glass-knee, none);
+    opacity: var(--glass-knee-share, 0);
+  }
+
+  /* The frost, with the fill and the rims over it. The shadow is drawn here too, or the frost
+     would blur the inset rims. */
+  &::after {
+    --glass-shade: inherit;
+    --glass-press: inherit;
+    -webkit-backdrop-filter: var(--glass-frost, none);
+    backdrop-filter: var(--glass-frost, none);
+    background-image:
+      linear-gradient(var(--glass-press), var(--glass-press)), var(--glass-tint-shine),
+      linear-gradient(var(--glass-shade), var(--glass-shade)),
+      linear-gradient(var(--glass-tint), var(--glass-tint)), var(--glass-fill);
+    background-blend-mode: normal, var(--glass-shine-blend, normal), normal, normal, normal;
+    background-repeat: no-repeat;
+    background-size:
+      calc(var(--btn-tinted, 0) * 100%) 100%,
+      calc(var(--btn-tinted, 0) * 100%) 100%,
+      100% 100%,
+      100% 100%,
+      100% 100%;
+    box-shadow: var(--glass-surface-shadow, var(--glass-tinted-shadow, var(--glass-shadow)));
+  }
 }
 
 /* Glass cards (the Doohickeys cards and the open card's frame): static glass with the card
@@ -120,7 +149,7 @@
    wall with only its rims standing out. Use with glass-surface; the tokens are in styles.css. */
 @utility glass-card {
   --glass-shade: var(--glass-card-shade, transparent);
-  box-shadow: var(--glass-card-shadow, var(--glass-shadow));
+  --glass-surface-shadow: var(--glass-card-shadow, var(--glass-shadow));
 }
 
 /* Labels: the tint's label color when tinted, else the foreground on glass and the background

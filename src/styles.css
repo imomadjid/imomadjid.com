@@ -423,6 +423,19 @@
   --glass-tint-shadow-dark:
     -0.5px 0 0 0 rgb(0 0 0 / 0.85), 0.5px 0 0 0 rgb(0 0 0 / 0.85), 0 5px 6px 0 rgb(0 0 0 / 0.045);
   --glass-tint-lift-dark: 1%;
+  /* The frost (glass-surface's ::before and ::after): what's behind the glass blurred and
+     saturated under the fill, and in dark its brights pulled down past a knee first, as iOS 27's
+     regular glass does over a photo. Fitted to the Photos captures over the Tokyo street
+     (tools/glass-compare), phone stage, scored inside the glass away from its symbols: mean error
+     11.2 to 6.8 levels in light, 29.7 to 5.9 in dark, and on the desktop stage, left out of the
+     fit, 11.0 to 7.2 and 24.2 to 5.7. iOS's dark glass follows its backdrop nearly 1:1 below
+     about 80 and at under half the slope above, which no single filter does, so the knee is its
+     own layer: the backdrop clipped at 80 by two brightness steps (a filter clamps between
+     steps) at 40%, under the frost. Below the knee it changes nothing, so on a flat wall darker
+     than 80, the site's, the glass is as fitted; blur changes nothing on a flat wall either. */
+  --glass-frost: blur(10px) saturate(1.5);
+  --glass-knee-dark: brightness(3.1875) brightness(0.3137);
+  --glass-knee-share-dark: 0.4;
   --glass-fill: var(--glass-fill-light);
   --glass-shadow: var(--glass-shadow-light);
   --glass-tint-ring: var(--glass-tint-ring-light);
@@ -497,6 +510,8 @@
    with the text at the Sunlit crossover instead of on the instant theme class. */
 .dark,
 [data-scene-tone='night'] {
+  --glass-knee: var(--glass-knee-dark);
+  --glass-knee-share: var(--glass-knee-share-dark);
   --glass-fill: var(--glass-fill-dark);
   --glass-shadow: var(--glass-shadow-dark);
   --glass-tint-ring: var(--glass-tint-ring-dark);
@@ -507,6 +522,8 @@
 }
 
 .dark [data-scene-tone='day'] {
+  --glass-knee: none;
+  --glass-knee-share: 0;
   --glass-fill: var(--glass-fill-light);
   --glass-shadow: var(--glass-shadow-light);
   --glass-tint-ring: var(--glass-tint-ring-light);
