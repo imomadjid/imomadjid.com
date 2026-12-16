@@ -1,7 +1,6 @@
 import { play } from 'cuelume'
 import { useReducedMotion } from 'motion/react'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
-import type { PointerEvent as ReactPointerEvent } from 'react'
 
 import { springOf, stepSprings } from '#/lib/flight-springs'
 import type { Spring, SpringState } from '#/lib/flight-springs'
@@ -14,11 +13,11 @@ import type { DeviceSymbolName, SymbolRect } from '../scout/device-symbols'
 import { useBeat, useLive } from './ambient'
 import { Chip, Chips, useCanHover } from './shared'
 
-// One device after "web and mobile" that is an iPhone 18 Pro, then an iPhone Duo (closed), an
-// iPad Pro and a MacBook Pro, and an iPhone again: the same seven rounded boxes (base, scoop,
-// frame, hinge, bezel, screen, cutout) reshaped into each, to proportions measured off Apple's
-// product images, with that device's default wallpaper on its screen. A second look draws the
-// same four as line symbols in the manner of SF Symbols.
+// One device between "Apple" and "ecosystem" that is an iPhone 18 Pro, then an iPhone Duo
+// (closed), an iPad Pro and a MacBook Pro, and an iPhone again: the same seven rounded boxes
+// (base, scoop, frame, hinge, bezel, screen, cutout) reshaped into each, to proportions measured
+// off Apple's product images, with that device's default wallpaper on its screen. A second look
+// draws the same four as line symbols in the manner of SF Symbols.
 
 // ---------------------------------------------------------------------------------------------
 // Values on springs
@@ -278,9 +277,7 @@ function macbook(): Device {
 }
 
 // Smallest to largest, so the loop reads phone, foldable, tablet, laptop: mobile to web.
-const devices = [iphone(), duo(), ipad(), macbook()]
-const PHONE = 0
-const LAPTOP = 3
+export const devices = [iphone(), duo(), ipad(), macbook()]
 
 // A device as one row of numbers: its boxes, its metal, what shows, then each wallpaper's share.
 const boxAt = (part: Part) => parts.indexOf(part) * 8
@@ -470,66 +467,56 @@ function WebMobileMorph() {
   const live = useLive(button)
   const [look, setLook] = useState<Look>('real')
   const [index, setIndex] = useState(0)
-  // What a pointer holds it on: a word's device, or whichever it shows under the pointer itself.
-  const [held, setHeld] = useState<'web' | 'mobile' | 'glyph' | null>(null)
+  // A pointer resting on the device holds it on the one it shows.
+  const [held, setHeld] = useState(false)
 
   // Left alone it becomes the next device every three and a half seconds.
   useBeat(live && !held, 3500, () => setIndex((current) => (current + 1) % devices.length), 1800)
-
-  const word = (which: 'web' | 'mobile') => ({
-    onPointerEnter: (event: ReactPointerEvent) => {
-      if (event.pointerType !== 'mouse' || !canHover) return
-      setHeld(which)
-      setIndex(which === 'web' ? LAPTOP : PHONE)
-    },
-    onPointerLeave: () => setHeld(null),
-    className: cn(
-      'cursor-default transition-colors duration-200',
-      held === which && 'text-neutral-900 dark:text-neutral-100',
-    ),
-  })
 
   const device = devices[index]
   return (
     <>
       <Para>
-        I’m a software engineer at DocDraft, building experiences that help Americans through
-        high-stress, anxious legal situations. Before that, I was a UX engineer at Meeting.ai, where
-        I designed and built apps across <span {...word('web')}>web</span> and{' '}
-        <span {...word('mobile')}>mobile</span>
-        <button
-          ref={button}
-          type="button"
-          aria-label={`${device?.name ?? 'Device'}; show the next device`}
-          onPointerEnter={(event) => {
-            if (event.pointerType === 'mouse' && canHover) setHeld('glyph')
-          }}
-          onPointerLeave={() => setHeld(null)}
-          onClick={() => {
-            play('select', { emphasis: 'subtle' })
-            setIndex((current) => (current + 1) % devices.length)
-          }}
-          className={cn(
-            'relative -my-2 inline-block h-[1.3em] cursor-pointer touch-manipulation rounded-md p-0 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring',
-            look === 'real'
-              ? 'mx-[0.18em] w-[1.6em] align-[-0.32em]'
-              : 'mx-[0.12em] w-[1.3em] align-[-0.3em]',
-          )}
-        >
-          <span
+        I was selected for the Apple Developer Academy, where I learned to build native experiences
+        for the{' '}
+        {/* "Apple", the device and "ecosystem" stay on one line, so the device never starts or
+            ends one by itself. Real spaces either side keep the words apart when copied. */}
+        <span className="whitespace-nowrap">
+          Apple{' '}
+          <button
+            ref={button}
+            type="button"
+            aria-label={`${device?.name ?? 'Device'}; show the next device`}
+            onPointerEnter={(event) => {
+              if (event.pointerType === 'mouse' && canHover) setHeld(true)
+            }}
+            onPointerLeave={() => setHeld(false)}
+            onClick={() => {
+              play('select', { emphasis: 'subtle' })
+              setIndex((current) => (current + 1) % devices.length)
+            }}
             className={cn(
-              'block size-full transition-[scale] duration-300 ease-out',
-              held === 'glyph' && 'scale-[1.14]',
+              'relative -my-2 inline-block h-[1.3em] cursor-pointer touch-manipulation rounded-md p-0 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring',
+              look === 'real' ? 'w-[1.6em] align-[-0.32em]' : 'w-[1.3em] align-[-0.3em]',
             )}
           >
-            {look === 'real' ? (
-              <RealDevices index={index} still={reduce} />
-            ) : (
-              <SymbolDevices index={index} still={reduce} />
-            )}
-          </span>
-        </button>
-        that use AI before, during, and after meetings.
+            <span
+              className={cn(
+                'block size-full transition-[scale] duration-300 ease-out',
+                held && 'scale-[1.14]',
+              )}
+            >
+              {look === 'real' ? (
+                <RealDevices index={index} still={reduce} />
+              ) : (
+                <SymbolDevices index={index} still={reduce} />
+              )}
+            </span>
+          </button>{' '}
+          ecosystem
+        </span>{' '}
+        alongside world-class developers and mentors, in an environment Steve Jobs would call
+        “insanely great.”
       </Para>
       <Chips>
         <Chip on={look === 'real'} onToggle={() => setLook('real')}>

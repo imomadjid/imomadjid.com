@@ -169,32 +169,3 @@ export function earthOpacity(view: EarthView, frame: EarthRect) {
   const t = Math.min(1, Math.max(0, (share - 0.3) / (0.62 - 0.3)))
   return t * t * (3 - 2 * t)
 }
-
-/**
- * The whole world, for a globe above the widest view: one equirectangular texture (longitude
- * across from 180 W, latitude down from the north pole), graded to sit with the flat views.
- */
-export const earthGlobe = {
-  day: 'earth-globe.webp',
-  night: 'earth-globe-night.webp',
-  width: 1536,
-  height: 768,
-  /** Where `jakartaPlace` falls in the texture, as fractions from its top left. */
-  jakarta: { u: 0.7968, v: 0.5345 },
-}
-
-/** A place in the globe's texture, as fractions from its top left. */
-export function earthGlobeUv(lon: number, lat: number) {
-  return { u: (lon + 180) / 360, v: (90 - lat) / 180 }
-}
-
-/**
- * The radius, in the box's units, of a globe whose middle is at the scale of a box `boxWidth`
- * wide showing `frame`: hand over between the flat map and a globe turned to the frame's
- * middle at this size and the land holds still under the crossfade. For Indonesia's view it
- * is about 0.99 of the box's width, so the globe is twice as wide as the map. Only near the
- * equator: this far south of it the two projections differ by under a hundredth.
- */
-export function earthGlobeRadius(frame: EarthRect, boxWidth: number) {
-  return boxWidth / (frame.width * 2 * Math.PI)
-}

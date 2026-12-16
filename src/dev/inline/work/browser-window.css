@@ -1,0 +1,91 @@
+/* browser-window.tsx: the preview window's toolbar. The window's box, page and lights are
+   `work-win*` in work.css. Every class here is prefixed work-bwin-. */
+
+/* Three columns: the lights, the field, and Safari's buttons in a slot as wide as the lights, so
+   the field stands in the middle of the window. The lights' first centre is 16px in and 16px
+   down, on the corner's own centre, and the buttons' last centre mirrors it. */
+.work-bwin-bar {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 37px minmax(0, 1fr) 37px;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  padding: 0 11.5px;
+  color: var(--win-ink);
+}
+
+/* The address field: a glass capsule, as work-win-address draws it. */
+.work-bwin-address {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.75);
+  box-shadow:
+    inset 0 0 0 0.5px rgb(0 0 0 / 0.06),
+    inset 0 0.5px 0 #fff,
+    0 0.5px 1.5px rgb(0 0 0 / 0.08);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+:root.dark .work-bwin-address {
+  background: #2a2a2e;
+  box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.1);
+}
+
+.work-bwin-address > svg {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  opacity: 0.45;
+}
+
+/* The host, centred while it fits. Too long, it starts at the field's start and fades out over
+   its last 18px instead of ending in an ellipsis. */
+.work-bwin-host {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.work-bwin-host > span {
+  flex: none;
+  animation: work-fade-in 160ms ease-out;
+}
+
+.work-bwin-host[data-long] {
+  justify-content: flex-start;
+  mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent);
+}
+
+/* Share, new tab and tab overview, the glyphs drawn as the field's are, a little stronger as
+   they stand on the toolbar rather than in the field. */
+.work-bwin-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.work-bwin-tools > svg {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  opacity: 0.55;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .work-bwin-host > span {
+    animation: none;
+  }
+}

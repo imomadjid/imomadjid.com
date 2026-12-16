@@ -80,20 +80,6 @@
   scale: 2.9;
 }
 
-/* Design, engineering and product set apart: the one accent every variation spends, and where
-   an underline runs, a little under the baseline of the line its word is on. */
-.type-disc {
-  --disc-accent: oklch(0.57 0.21 32);
-}
-
-:root.dark .type-disc {
-  --disc-accent: oklch(0.76 0.17 45);
-}
-
-.type-disc-rule {
-  top: calc(0.5lh + 0.39em);
-}
-
 /* Figma's selection on “how”: a face rolls in as the last one rolls out, a letter at a time. */
 .type-roll-in {
   animation: type-roll-in var(--roll-duration, 0.5s) var(--roll-ease, ease) backwards;

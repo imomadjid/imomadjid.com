@@ -5,22 +5,22 @@ import type { ReactNode } from 'react'
 
 import { spring, swiftui, toMotion } from '#/lib/transition'
 
-import { ClarusSticker, HelloSticker } from '../stickers/apple-stickers'
-import { useOnScreen } from '../stickers/on-screen'
 import { useFinePointer } from '../stickers/shared'
+import { HelloooSticker, PixelClarusSticker } from '../stickers/wwdc25-stickers'
 
-// `.stickers-b-cut` and the film's hover, which the stickers wear.
+// `.stickers-b-cut`, the die-cut edge the stickers wear.
 import '../stickers/b.css'
 
-// “hello” and Clarus on the Academy pill's corner (stickers-academy-corner), round whatever pill
-// it is given. The concept's own component holds its whole paragraph and the homepage's pill, so
-// this is its two stickers with both taken off: they land once `land` says the pill is there.
+// WWDC25's “hellllllo” and pixel Clarus on the Academy pill's corner (stickers-academy-corner),
+// round whatever pill it is given. The concept's own component holds its whole paragraph and the
+// homepage's pill, so this is its two stickers, the concept's own drawings, with both taken off:
+// they land once `land` says the pill is there, and sit where the concept sets them.
 
 const HELLO_REST = -7
 const CLARUS_REST = 8
-const HELLO_WIDTH = 3.2
-const CLARUS_WIDTH = 1.95
-const writeHello = { duration: 1.25, ease: [0.45, 0, 0.25, 1] } as const
+const HELLO_WIDTH = 5
+const CLARUS_WIDTH = 2.3
+const writeHello = { duration: 1.6, ease: [0.45, 0, 0.25, 1] } as const
 
 /** True `ms` after `on` turns true. */
 function useAfterOn(on: boolean, ms: number) {
@@ -46,8 +46,6 @@ export function AcademyStickers({
 }) {
   const reduced = useReducedMotion() ?? false
   const fine = useFinePointer()
-  const root = useRef<HTMLSpanElement>(null)
-  const onScreen = useOnScreen(root)
   const landed = useAfterOn(land, after)
   const clarusIn = useAfterOn(land, after + 240)
   const [fanned, setFanned] = useState(false)
@@ -81,14 +79,13 @@ export function AcademyStickers({
     // The concept leaves 0.45em after the pill for Clarus, which set the comma off by a space;
     // she overhangs above the line, where a comma never reaches, so here it is a hair.
     <span
-      ref={root}
       className="relative mr-[0.14em] inline-block"
       onPointerEnter={() => fine && setFanned(true)}
       onPointerLeave={() => setFanned(false)}
     >
       {children}
       <motion.span
-        className="absolute -top-[0.98em] right-[1.42em]"
+        className="absolute -top-[1.12em] right-[1.55em]"
         initial={{ ...shown(false), rotate: HELLO_REST }}
         animate={{
           ...shown(landed),
@@ -101,7 +98,7 @@ export function AcademyStickers({
         <motion.button
           type="button"
           aria-label="hello, written again"
-          className="stickers-b-film-host block cursor-pointer rounded-md focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring"
+          className="block cursor-pointer rounded-md focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring"
           whileHover={lift}
           whileTap={press}
           onClick={() => {
@@ -109,17 +106,15 @@ export function AcademyStickers({
             if (!reduced) write()
           }}
         >
-          <HelloSticker
+          <HelloooSticker
             width={HELLO_WIDTH}
             drawn={drawn}
-            still={reduced}
-            resting={!onScreen}
             className="stickers-b-cut block h-auto"
           />
         </motion.button>
       </motion.span>
       <motion.span
-        className="absolute -top-[1.12em] -right-[0.82em]"
+        className="absolute -top-[1.2em] -right-[0.85em]"
         initial={{ ...shown(false), rotate: CLARUS_REST }}
         animate={{
           ...shown(clarusIn),
@@ -148,7 +143,7 @@ export function AcademyStickers({
             animate={{ scaleX: flipped ? -1 : 1 }}
             transition={reduced ? { duration: 0 } : toMotion(swiftui.snappy)}
           >
-            <ClarusSticker width={CLARUS_WIDTH} className="stickers-b-cut block h-auto" />
+            <PixelClarusSticker width={CLARUS_WIDTH} className="stickers-b-cut block h-auto" />
           </motion.span>
         </motion.button>
       </motion.span>

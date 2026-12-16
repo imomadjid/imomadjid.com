@@ -1,5 +1,6 @@
-// Highlights the Pseudo Glass doohickey's snippet (src/lib/pseudo-glass.ts) with Shiki, in a light
-// and a dark theme, into src/lib/pseudo-glass-snippet.json, so the page ships colours rather than
+// Highlights the Pseudo Glass doohickey's snippet (src/lib/pseudo-glass.ts) with Shiki, in Keksi's
+// IDX Monospace theme's light and dark (themes/, MIT, from the VS Code extension
+// keksiqc.idx-monospace-theme 1.5.0, github.com/keksiqc/monospace-theme), into src/lib/pseudo-glass-snippet.json, so the page ships colours rather than
 // a highlighter. Run it after changing the static glass in src/styles.css:
 //   bun tools/pseudo-glass/highlight.ts
 // src/lib/pseudo-glass.test.ts fails until it has been.
@@ -10,21 +11,25 @@ import { codeToTokens } from 'shiki'
 import { type HighlightedSnippet, pseudoGlassSnippet } from '../../src/lib/pseudo-glass.ts'
 
 const root = new URL('../../', import.meta.url)
+const theme = (name: string) =>
+  JSON.parse(readFileSync(new URL(`themes/${name}.json`, import.meta.url), 'utf8'))
 const code = pseudoGlassSnippet(readFileSync(new URL('src/styles.css', root), 'utf8'))
 
 const { tokens, fg } = await codeToTokens(code.trimEnd(), {
   lang: 'css',
-  themes: { light: 'vitesse-light', dark: 'vitesse-dark' },
+  themes: { light: theme('monospace-light'), dark: theme('monospace-dark') },
   defaultColor: false,
 })
 
 // The text's own colour first, as `fg` names it: --shiki-light:#...;--shiki-dark:#...
 const own = /--shiki-light:([^;]+);--shiki-dark:([^;]+)/.exec(fg ?? '')
 if (!own) throw new Error(`no foreground in ${fg}`)
-const palette: HighlightedSnippet['palette'] = [[own[1].toLowerCase(), own[2].toLowerCase()]]
+// The themes write every colour with its alpha, so an opaque one drops its `ff`.
+const hex = (color: string) => color.toLowerCase().replace(/^(#[0-9a-f]{6})ff$/, '$1')
+const palette: HighlightedSnippet['palette'] = [[hex(own[1]), hex(own[2])]]
 const colorOf = (style: Record<string, string> | undefined): number => {
-  const light = (style?.['--shiki-light'] ?? palette[0][0]).toLowerCase()
-  const dark = (style?.['--shiki-dark'] ?? palette[0][1]).toLowerCase()
+  const light = hex(style?.['--shiki-light'] ?? palette[0][0])
+  const dark = hex(style?.['--shiki-dark'] ?? palette[0][1])
   // Whitespace takes the text's colour, so it merges with whatever it sits beside.
   const found = palette.findIndex(([l, d]) => l === light && d === dark)
   if (found !== -1) return found
