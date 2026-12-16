@@ -6,8 +6,6 @@ import type { TransitionConfig } from '#/lib/transition'
 import { tw } from '#/lib/tw'
 import { cn } from '#/lib/utils'
 
-import './type.css'
-
 /** When an accent moves: the lab's "after the paragraph has come in". */
 export const LAND_AT = 700
 

@@ -22,8 +22,9 @@ import {
 import './type-a.css'
 
 // Figma's selection on “how”: the word always sits in Figma's blue frame, handles at its corners,
-// as if someone had it selected. Hovering or focusing it brings the face's name tab and a glass
-// toolbar; a click, the arrow keys or the toolbar roll through eight faces. The word's place in
+// as if someone had it selected. Hovering or focusing it brings the face's name on the frame's
+// blue tab and a small glass toolbar of buttons alone (the tab already names the face); a click,
+// the arrow keys or the toolbar roll through eight faces. The word's place in
 // the sentence is as wide as its widest face, so changing face moves nothing around it.
 
 type Face = {
@@ -181,6 +182,25 @@ export function FigmaHow() {
   const place = widths ? Math.ceil(Math.max(...widths)) : undefined
   const hug = widths?.[cuts.findIndex((cut) => cut.index === index && cut.weight === weight)]
 
+  // The name's tab hangs off the frame's left corner. Where the word sits too near the page's
+  // right edge for it, as at a line's end in a phone's column, it hangs off the right corner
+  // instead: unseen or not, a tab past the edge would let the page scroll sideways.
+  const tab = useRef<HTMLSpanElement>(null)
+  const [tabFlips, setTabFlips] = useState(false)
+  useLayoutEffect(() => {
+    const el = tab.current
+    const frame = el?.parentElement
+    if (!el || !frame) return
+    const measure = () => {
+      const left = frame.getBoundingClientRect().left
+      setTabFlips(left + el.offsetWidth > document.documentElement.clientWidth)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(document.documentElement)
+    return () => observer.disconnect()
+  }, [face.name, hug])
+
   const step = (direction: 1 | -1) => {
     setRoll(direction)
     setFace(String((index + direction + faces.length) % faces.length))
@@ -277,8 +297,10 @@ export function FigmaHow() {
           ))}
           {/* The face's name, as a selected layer's tab: with the pointer or focus. */}
           <span
+            ref={tab}
             className={cn(
-              'absolute bottom-full -left-px mb-[3px] origin-bottom-left rounded-[2px] bg-[var(--select)] px-1 py-px text-left text-[11px] leading-[13px] whitespace-nowrap text-white',
+              'absolute bottom-full mb-[3px] rounded-[2px] bg-[var(--select)] px-1 py-px text-left text-[11px] leading-[13px] whitespace-nowrap text-white',
+              tabFlips ? '-right-px origin-bottom-right' : '-left-px origin-bottom-left',
               chrome,
             )}
             style={{ ...chromeStyle, fontFamily: "'Departure Mono', monospace" }}
@@ -314,9 +336,6 @@ export function FigmaHow() {
             >
               ‹
             </button>
-            <span className="min-w-[10.5rem] px-1 text-center text-neutral-800 dark:text-neutral-100">
-              {face.name}
-            </span>
             <button
               type="button"
               aria-label="Next typeface"

@@ -6,14 +6,13 @@ import { BrowserPreview } from '../work/browser-preview'
 export const concepts: InlineConcept[] = [
   {
     id: 'work-browser-preview',
-    name: 'Pill grows a browser-window preview',
+    name: 'Pill opens a browser window that follows the cursor',
     lens: 'Work & proof',
-    note: 'Each pill carries a tiny browser window of the company’s site, three lights over a page that scrolls slowly by. Hover (or tab to) a pill and that window grows into a real one: the address, which is the link, over the page. Slide to the next pill and the same window moves over. On touch, tap a pill to open it and tap the address to visit.',
+    note: 'The pills are the homepage’s own, with nothing added at rest. Rest the pointer on one and a small Safari window of the company’s site opens by the cursor, drawn after macOS 27: glassy traffic lights, no toolbar divider, and an address field that shows the host alone. Move across the pill and the window follows the cursor on a spring with a little give, leaning into the move. Tab to a pill, or tap one on a touch screen, and the window stands above the pill instead; a second tap follows the link.',
     changed:
-      'The captions under the preview are gone: it is only the address and the page now. The window is also on the pill at rest, small, with its page scrolling, and the big one grows out of it.',
+      'The little windows inside the pills are gone: the window shows only on hover, focus or tap, and it now follows the cursor with a slight elasticity. It is redrawn after macOS 27’s Safari with the host alone in the address field, the DocDraft and Meeting.ai pages are fresh stills of each page’s top (Meeting.ai’s dark page in dark mode), and the Academy pill points at the BINUS site.',
     needs:
-      'Imo’s own screenshots: the three pages shown are captures of the public homepages (docdraft.ai, meeting.ai, developer.apple.com/academies) taken on 15 December 2026 as stand-ins.',
-    credits: 'Departure Mono (OFL).',
+      'A screenshot of developeracademy.apps.binus.ac.id: the site asks visitors to confirm they are human, so it was not captured, and its window shows the bones of a blank page for now. Whether the homepage’s Academy pill should link there too (it links to developer.apple.com/academies). The DocDraft and Meeting.ai pages are captures from 16 December 2026, stand-ins until Imo picks his own.',
     Demo: BrowserPreview,
   },
 ]

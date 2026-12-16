@@ -196,8 +196,6 @@ export const concepts: InlineConcept[] = [
     name: 'Boiling squiggle under “messy”',
     lens: 'Hand-drawn',
     note: 'A violet pen squiggle under “messy” that never sits still: it is redrawn a couple of times a second, like the line boil in hand-drawn animation. Three blue speed lines streak off “fast-paced”. Hover “messy” and it boils over, faster and wilder; hover “fast-paced” and it leans into its run.',
-    changed:
-      'The marks are in colour and move at rest now (a slow boil and slow streaks, paused off screen), where they were grey and still. Hover no longer redraws them: it turns the boil up, and leans “fast-paced” forward.',
     Demo: SquiggleMessy,
   },
 ]

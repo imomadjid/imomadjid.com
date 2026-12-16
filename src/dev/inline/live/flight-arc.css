@@ -1,0 +1,17 @@
+/* The flight's plane has a die-cut sticker's white rim (round 3). live-a.css holds the rest of
+   the flight's styles; this sheet is imported after it. */
+.livea-flight-rim {
+  fill: #fff;
+  stroke: #fff;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  /* On a light page a white rim needs its own faint shadow to show at all. */
+  filter: drop-shadow(0 0.2px 0.35px rgb(0 0 0 / 0.4));
+}
+:root.dark .livea-flight-rim {
+  filter: drop-shadow(0 0.2px 0.4px rgb(0 0 0 / 0.6));
+}
+/* A white plane has no rim to show, so in dark mode the plane is the page's dark inside it. */
+:root.dark .livea-flight .livea-flight-plane {
+  fill: var(--color-neutral-900);
+}

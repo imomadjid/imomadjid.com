@@ -1,13 +1,18 @@
+import { play } from 'cuelume'
 import { Fragment, useEffect, useRef, useState } from 'react'
 
+import { toggleScheme } from '#/lib/theme'
+
 import { Para, aboutCopy } from '../kit'
+import { PressTip } from './glow-tip'
 import { useReduced } from './round2'
-import { Chip, ChipRow, LAND_AT, cssVars, useCanHover, useDark } from './shared'
+import { Chip, ChipRow, LAND_AT, cssVars, useDark } from './shared'
 
 import './type-c.css'
 
-// Charging is quick at first and then a trickle, as a phone's is: half full in about four
-// seconds, four fifths in ten. In the dark the glow halves every twelve.
+// The ink charges in the light and spends its glow in the dark. Charging is quick at first and
+// then a trickle, as a phone's is: half full in about four seconds, four fifths in ten. In the
+// dark the glow halves every twelve.
 const CHARGE_TAU = 6
 const GLOW_HALF_LIFE = 12
 // The glow never dies out: a faint charge stays, so the phrase is never duller than the text round it.
@@ -60,24 +65,28 @@ function NoteArrow() {
   )
 }
 
+// The theme toggle's cue, played from here because on a touch screen the first tap only opens
+// the card: whether a tap is a press is the card's call.
+const switchTheme = () => {
+  play('toggle')
+  toggleScheme()
+}
+
 export function GlowImpression() {
   const reduced = useReduced()
   const dark = useDark()
-  const canHover = useCanHover()
   const wrap = useRef<HTMLDivElement>(null)
   const phrase = useRef<HTMLButtonElement>(null)
-  const [hovered, setHovered] = useState(false)
-  const [held, setHeld] = useState(false)
   const [landed, setLanded] = useState(false)
-  // Where the bar stands as the demo mounts: Replay keeps the charge.
+  // Where the charge stands as the demo mounts: Replay keeps it.
   const [arrivedAt] = useState(() => chargeAt(performance.now()))
-  const lit = hovered || held
 
   // The clock notes which way the charge runs whenever the theme changes.
   useEffect(() => setCharge(), [dark])
 
-  // The bar follows the charge while its card is on screen, easing over a jump (a theme change,
-  // a chip) instead of snapping. With reduced motion the ink is simply full.
+  // The words follow the charge while their card is on screen, easing over a jump (a theme
+  // change, a chip) instead of snapping: in the light it is how far the green has filled them,
+  // in the dark how bright they glow (type-c.css). With reduced motion the ink is simply full.
   useEffect(() => {
     const el = phrase.current
     if (!el) return
@@ -156,25 +165,22 @@ export function GlowImpression() {
   }, [reduced])
   const noted = landed || reduced
 
+  const tip = dark ? 'Recharge in light mode' : 'Try switching to dark mode'
   const [before, after] = split(aboutCopy.taste, PHRASE)
   return (
     <div>
+      <PressTip target={phrase} onPress={switchTheme}>
+        {tip}
+      </PressTip>
       <div ref={wrap} className="relative max-[999px]:mb-9">
         <Para>
           {before}
+          {/* A press switches the theme, as the wand does, and the glass card says so. */}
           <button
             ref={phrase}
             type="button"
-            aria-pressed={held}
-            data-lit={lit ? '' : undefined}
             className="type-glow"
             style={cssVars({ '--glow-level': arrivedAt.toFixed(4) })}
-            onPointerEnter={(event) => {
-              if (canHover && event.pointerType === 'mouse') setHovered(true)
-            }}
-            onPointerLeave={() => setHovered(false)}
-            onBlur={() => setHeld(false)}
-            onClick={() => setHeld((on) => !on)}
           >
             {words.map((word, index) => (
               <Fragment key={word}>
@@ -187,6 +193,7 @@ export function GlowImpression() {
                 </span>
               </Fragment>
             ))}
+            <span className="sr-only">. {tip}</span>
           </button>
           {after}
         </Para>

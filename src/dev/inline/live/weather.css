@@ -1,0 +1,340 @@
+/* Jakarta's weather, on the word (src/dev/inline/live/weather.tsx). Every class and keyframe is
+   prefixed `wx-`. The art is Fluent UI Emoji 3D, in layers (public/inline-lab/weather/), each a
+   128 px canvas, so a cloud, its drops and its bolt can move apart. */
+
+/* The word's two colours cross-fade as the weather changes. */
+@property --wx-a {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #000;
+}
+@property --wx-b {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #000;
+}
+
+.wx {
+  /* Where the cloud's middle sits along the word, and how wide its canvas is. */
+  --wx-cx: 55%;
+  --wx-c: 1.5em;
+  /* The cloud's base above the word's baseline: resting on the capitals, so with the cloud above
+     it the whole scene stays under the line before. */
+  --wx-base: 0.64em;
+  transition:
+    --wx-a 700ms ease,
+    --wx-b 700ms ease;
+}
+.wx[data-ambient='off'] * {
+  animation-play-state: paused !important;
+}
+
+/* The word in the weather's colour, taken from the art: the sun's amber, a pale cloud's slate
+   violet, the drops' blue, a storm cloud's indigo. */
+.wx[data-sky] .wx-word {
+  background-image: linear-gradient(100deg, var(--wx-a), var(--wx-b));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.wx-word {
+  transition: font-weight 900ms cubic-bezier(0.4, 0, 0.6, 1);
+}
+.wx[data-sky='clear'] {
+  --wx-a: #d97706;
+  --wx-b: #ea580c;
+}
+.wx[data-sky='partly cloudy'] {
+  --wx-a: #c98a12;
+  --wx-b: #ea6a0c;
+}
+.wx[data-sky='overcast'] {
+  --wx-a: #5d5a9c;
+  --wx-b: #7a76c2;
+}
+.wx[data-sky='haze'] {
+  --wx-a: #6f6c9e;
+  --wx-b: #8f8bc4;
+}
+.wx[data-sky='drizzle'],
+.wx[data-sky='rain'] {
+  --wx-a: #3a37ee;
+  --wx-b: #2f6bf2;
+}
+.wx[data-sky='heavy rain'] {
+  --wx-a: #3a2fd6;
+  --wx-b: #3331f5;
+}
+.wx[data-sky='storm'] {
+  --wx-a: #4a2bc8;
+  --wx-b: #3a37ee;
+}
+:root.dark .wx[data-sky='clear'] {
+  --wx-a: #fcd34d;
+  --wx-b: #fb923c;
+}
+:root.dark .wx[data-sky='partly cloudy'] {
+  --wx-a: #f5d77a;
+  --wx-b: #fba24a;
+}
+:root.dark .wx[data-sky='overcast'] {
+  --wx-a: #cfccf5;
+  --wx-b: #aeaae6;
+}
+:root.dark .wx[data-sky='haze'] {
+  --wx-a: #d9d6f7;
+  --wx-b: #bbb7ea;
+}
+:root.dark .wx[data-sky='drizzle'],
+:root.dark .wx[data-sky='rain'] {
+  --wx-a: #9ea4ff;
+  --wx-b: #7fb1ff;
+}
+:root.dark .wx[data-sky='heavy rain'] {
+  --wx-a: #a99dff;
+  --wx-b: #8f9bff;
+}
+:root.dark .wx[data-sky='storm'] {
+  --wx-a: #b7a6ff;
+  --wx-b: #949dff;
+}
+
+/* The sky: a line along the word's baseline (0.55em above the line box's foot, measured), which
+   everything in it is placed up from. Nothing in it takes room in the line. */
+.wx-sky {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0.55em;
+  height: 0;
+  display: block;
+  pointer-events: none;
+  animation: wx-in 600ms ease both;
+}
+@keyframes wx-in {
+  from {
+    opacity: 0;
+  }
+}
+.wx-sky img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  user-select: none;
+}
+
+/* A pale cloud wants an edge on a white page, and a little more colour than the art has, or it
+   is a smudge at this size; on a dark page, only a little depth. */
+.wx-art {
+  position: absolute;
+  filter: drop-shadow(0 0.5px 0.5px rgb(49 46 129 / 0.45))
+    drop-shadow(0 1.5px 2.5px rgb(49 46 129 / 0.22));
+}
+.wx-pale {
+  filter: saturate(1.5) brightness(0.955) drop-shadow(0 0.5px 0.5px rgb(49 46 129 / 0.6))
+    drop-shadow(0 1.5px 2.5px rgb(49 46 129 / 0.26));
+}
+:root.dark .wx-art {
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.6));
+}
+
+/* The sun, over the word's far corner: its rays turn, slowly, behind a disc that holds still, so
+   the light on it never turns with them. */
+.wx-sun {
+  --wx-s: 1.02em;
+  left: calc(100% - 0.44em);
+  bottom: 0.54em;
+  width: var(--wx-s);
+  height: var(--wx-s);
+  animation: wx-bob 7s ease-in-out infinite alternate;
+}
+.wx-sun img {
+  position: absolute;
+  inset: 0;
+}
+.wx-sun-rays {
+  animation: wx-turn 48s linear infinite;
+}
+/* The disc is 44 of the canvas's 128 px in radius. */
+.wx-sun-disc {
+  clip-path: circle(34.2%);
+}
+@keyframes wx-turn {
+  to {
+    rotate: 1turn;
+  }
+}
+/* Behind a cloud it is smaller, and looks over the cloud's shoulder. */
+.wx[data-sky='partly cloudy'] .wx-sun {
+  --wx-s: 0.9em;
+  left: calc(var(--wx-cx) - 0.04em);
+  bottom: calc(var(--wx-base) + 0.24em);
+}
+
+/* A cloud: it drifts along the word and bobs, each on its own beat. */
+.wx-cloud {
+  left: calc(var(--wx-cx) - var(--wx-c) / 2);
+  /* The cloud's base is 28 px above its canvas's foot. */
+  bottom: calc(var(--wx-base) - var(--wx-c) * 0.219);
+  width: var(--wx-c);
+  height: var(--wx-c);
+  animation:
+    wx-drift 13s ease-in-out infinite alternate,
+    wx-bob 5.5s ease-in-out infinite alternate;
+}
+@keyframes wx-drift {
+  from {
+    translate: -0.07em 0;
+  }
+  to {
+    translate: 0.07em 0;
+  }
+}
+@keyframes wx-bob {
+  from {
+    transform: translateY(0.025em);
+  }
+  to {
+    transform: translateY(-0.025em);
+  }
+}
+/* Overcast: a darker cloud behind the pale one, a little up and across, drifting the other way. */
+.wx[data-sky='overcast'] {
+  --wx-c: 1.4em;
+  --wx-cx: 50%;
+}
+.wx-cloud-behind {
+  left: calc(var(--wx-cx) - var(--wx-c) / 2 + 0.27em);
+  bottom: calc(var(--wx-base) + 0.12em - var(--wx-c) * 0.219);
+  animation-direction: alternate-reverse, alternate;
+  animation-duration: 17s, 6.5s;
+}
+.wx[data-sky='partly cloudy'] .wx-cloud {
+  --wx-c: 1.32em;
+  left: calc(var(--wx-cx) - 0.98em);
+}
+
+/* Rain: fine streaks in the art's blue, each with a round head and a tail that fades, leaning as
+   the art's drops do. They come out from under the cloud, fall behind the letters and fade a
+   little past the baseline, where the line has room (Jakarta has no descenders). Finer than a
+   letter's stroke, so none reads as part of a letter: the art's own fat drops, at this size,
+   looked like accents and commas on the word. */
+.wx {
+  --wx-rain: rgb(52 50 255 / 0.9);
+  /* How far below the baseline a drop gets, and so how far it falls in all. */
+  --wx-below: 0.2em;
+  --wx-fall: calc(var(--wx-base) + var(--wx-below));
+  /* A drop leans 17 degrees, and slides along the word by that much as it falls. */
+  --wx-slide: calc(var(--wx-fall) * -0.3);
+}
+:root.dark .wx {
+  --wx-rain: rgb(190 198 255 / 1);
+}
+.wx-drop {
+  position: absolute;
+  left: calc(var(--wx-cx) + var(--x));
+  bottom: var(--wx-base);
+  width: 1.5px;
+  height: var(--length);
+  border-radius: 0 0 1px 1px;
+  background: linear-gradient(transparent, var(--wx-rain) 60%);
+  rotate: 17deg;
+  animation: wx-fall var(--duration) linear var(--delay) infinite;
+}
+@keyframes wx-fall {
+  0% {
+    translate: 0 0;
+    opacity: 1;
+  }
+  84% {
+    opacity: 1;
+  }
+  100% {
+    translate: var(--wx-slide) var(--wx-fall);
+    opacity: 0;
+  }
+}
+
+/* Lightning: the bolt hangs from the cloud all the time, and flashes twice every few seconds. */
+.wx-bolt {
+  left: calc(var(--wx-cx) - var(--wx-c) / 2);
+  /* In the art the bolt's canvas sits 19.5 px lower than its cloud's. */
+  bottom: calc(var(--wx-base) - var(--wx-c) * (0.219 + 0.152));
+  width: var(--wx-c);
+  height: var(--wx-c);
+  filter: none;
+  animation: wx-flash 6.5s linear infinite;
+}
+:root.dark .wx-bolt {
+  filter: none;
+}
+@keyframes wx-flash {
+  0%,
+  86%,
+  100% {
+    filter: brightness(1);
+    scale: 1;
+  }
+  88% {
+    filter: brightness(1.5) drop-shadow(0 0 0.14em rgb(255 190 80 / 0.9));
+    scale: 1.06;
+  }
+  90% {
+    filter: brightness(1.05);
+    scale: 1;
+  }
+  92% {
+    filter: brightness(1.5) drop-shadow(0 0 0.14em rgb(255 190 80 / 0.9));
+    scale: 1.06;
+  }
+}
+
+/* Fog: the art's bars of mist, lying across the foot of the cloud, one past each side, sliding
+   past each other. Above the word, so they never read as a rule through it. */
+.wx-mist {
+  position: absolute;
+  left: calc(var(--wx-cx) + var(--x));
+  bottom: calc(var(--wx-base) + var(--y));
+  width: var(--w);
+  height: 0.125em;
+  border-radius: 999px;
+  background: linear-gradient(#d3cdfc, #b4acef);
+  box-shadow:
+    inset 0 0.5px 0 rgb(255 255 255 / 0.55),
+    0 0.5px 1px rgb(49 46 129 / 0.4);
+  animation: wx-mist var(--duration) ease-in-out var(--delay) infinite alternate;
+}
+:root.dark .wx-mist {
+  box-shadow:
+    inset 0 0.5px 0 rgb(255 255 255 / 0.55),
+    0 0.5px 1.5px rgb(0 0 0 / 0.5);
+}
+@keyframes wx-mist {
+  from {
+    translate: -0.09em 0;
+  }
+  to {
+    translate: 0.09em 0;
+  }
+}
+
+/* Reduced motion: every sky holds still, and still shows what it is. */
+@media (prefers-reduced-motion: reduce) {
+  .wx-sky,
+  .wx-sun,
+  .wx-sun-rays,
+  .wx-cloud,
+  .wx-bolt,
+  .wx-mist {
+    animation: none;
+  }
+  .wx-drop {
+    animation: none;
+    translate: calc(var(--still) * var(--wx-slide)) calc(var(--still) * var(--wx-fall));
+  }
+  .wx,
+  .wx-word {
+    transition: none;
+  }
+}

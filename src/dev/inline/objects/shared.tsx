@@ -5,8 +5,6 @@ import { useMediaQuery } from '#/lib/media-query'
 import { tw } from '#/lib/tw'
 import { cn } from '#/lib/utils'
 
-import './objects.css'
-
 // Shared pieces for the "objects" batch: its stylesheet, Jakarta's clock, the floating label and
 // the small labelled chips a demo offers.
 

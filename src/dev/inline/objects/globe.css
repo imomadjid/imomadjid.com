@@ -1,0 +1,106 @@
+/* The Earth after "Jakarta" and the round window it dives into (src/dev/inline/objects/globe.tsx).
+   Every class and keyframe is prefixed `objects-earth`. */
+
+/* The globe in the line: a hairline and a short shadow ground it on the page, and the planet's
+   own air glows a little past its edge. */
+.objects-earth {
+  box-shadow:
+    0 0 0 0.5px rgb(0 20 60 / 0.25),
+    0 1px 2.5px rgb(0 20 60 / 0.28),
+    0 0 0.34em -0.04em rgb(64 150 255 / 0.5);
+}
+.objects-earth.night {
+  box-shadow:
+    0 0 0 0.5px rgb(0 10 40 / 0.5),
+    0 1px 2.5px rgb(0 10 40 / 0.3),
+    0 0 0.34em -0.04em rgb(40 90 200 / 0.55);
+}
+.dark .objects-earth {
+  box-shadow:
+    0 0 0 0.5px rgb(140 190 255 / 0.3),
+    0 0 0.4em -0.04em rgb(64 150 255 / 0.6);
+}
+.dark .objects-earth.night {
+  box-shadow:
+    0 0 0 0.5px rgb(120 160 255 / 0.4),
+    0 0 0.4em -0.04em rgb(60 110 230 / 0.7);
+}
+/* What shows before the planet is drawn, and where WebGL 2 isn't there: the sea. */
+.objects-earth-still {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 34%, #3f8fe6, #1c5cb8 62%, #154a9c);
+  transition: opacity 0.2s;
+}
+.objects-earth.night .objects-earth-still {
+  background: radial-gradient(circle at 40% 34%, #1c3470, #0c1a44 62%, #081233);
+}
+
+/* The window the globe grows into. --shown is how much of its full size the window has reached,
+   --grown the same from 0 in the line to 1 landed, --pin-x and --pin-y Jakarta's place from
+   its middle, --pinned whether Jakarta is in it. */
+.objects-earth-panel {
+  will-change: transform;
+  transition: opacity 0.18s linear;
+}
+/* The window's edge: a hairline of light inside it and a shadow that comes in as it lifts. */
+.objects-earth-rim {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  scale: var(--shown, 1);
+  box-shadow:
+    0 0 0 0.5px rgb(0 20 60 / 0.3),
+    0 calc(var(--grown, 0) * 18px) calc(var(--grown, 0) * 44px) calc(var(--grown, 0) * -12px)
+      rgb(0 16 50 / 0.45),
+    0 0 calc(var(--grown, 0) * 22px) rgb(64 150 255 / 0.22);
+}
+.dark .objects-earth-rim {
+  box-shadow:
+    0 0 0 0.5px rgb(140 190 255 / 0.3),
+    0 calc(var(--grown, 0) * 18px) calc(var(--grown, 0) * 48px) calc(var(--grown, 0) * -12px)
+      rgb(0 0 0 / 0.7),
+    0 0 calc(var(--grown, 0) * 26px) rgb(64 150 255 / 0.28);
+}
+/* Jakarta's ring and label ride its dot: the ring once the window has opened, the label once
+   the camera is still. */
+.objects-earth-label {
+  top: calc(50% + var(--pin-y, 0px) + 12px);
+  left: calc(50% + var(--pin-x, 0px));
+  translate: -50% 0;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.objects-earth-panel[data-still] .objects-earth-label {
+  opacity: var(--pinned, 1);
+}
+.objects-earth-pulse {
+  position: absolute;
+  top: calc(50% + var(--pin-y, 0px));
+  left: calc(50% + var(--pin-x, 0px));
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border: 1.5px solid #fff;
+  border-radius: 50%;
+  filter: opacity(calc(var(--pinned, 1) * clamp(0, (var(--grown, 0) - 0.9) * 10, 1)));
+  animation: objects-earth-pulse 3.2s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
+}
+@keyframes objects-earth-pulse {
+  from {
+    opacity: 0.9;
+    scale: 1;
+  }
+  55%,
+  to {
+    opacity: 0;
+    scale: 2.6;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .objects-earth-pulse {
+    animation: none;
+    opacity: 0;
+  }
+}

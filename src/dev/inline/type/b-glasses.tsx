@@ -1,59 +1,30 @@
-import { useId } from 'react'
 import type { CSSProperties } from 'react'
 
 /**
- * Steve Jobs's round rimless glasses, after the visual scout's `RoundGlasses`: two true circles
- * with no frame round them, a thin arched bridge joining them high up, short end pieces at the
- * same height and a screw dot where metal meets glass. The metal is `currentColor`; the lenses
- * take `--lens` and their rim `--lens-rim`, so each theme tints them its own way, and a soft bar
- * of light crosses both now and then (`type-b-glint` in type-b.css). 64 by 26.
+ * Steve Jobs's round rimless glasses as a line icon, drawn for this in Tabler's manner (a 24 unit
+ * grid, a 2 unit stroke, round caps and joins, no fill) but not one of Tabler's: seen from the
+ * front, two round lenses, the high arched bridge between them and the stub of an end piece
+ * either side. Only the rows of the grid it draws in are shown (6 to 20), and at this size a lens
+ * is as tall as the text's x-height and stands on the baseline, as an "o" would.
  */
 export function SteveGlasses({ className, style }: { className?: string; style?: CSSProperties }) {
-  const id = useId().replaceAll(':', '')
-  const lenses = `type-b-lenses-${id}`
-  const tint = `type-b-tint-${id}`
   return (
     <svg
       aria-hidden="true"
-      viewBox="0 0 64 26"
+      viewBox="0 6 24 14"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
       className={className}
-      style={{ height: '0.74em', width: '1.82em', overflow: 'visible', ...style }}
+      style={{ width: '1.3em', height: '0.758em', overflow: 'visible', ...style }}
     >
-      <defs>
-        <clipPath id={lenses}>
-          <circle cx="16" cy="14" r="10.5" />
-          <circle cx="48" cy="14" r="10.5" />
-        </clipPath>
-        <linearGradient id={tint} x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor="var(--lens-top)" />
-          <stop offset="1" stopColor="var(--lens)" />
-        </linearGradient>
-      </defs>
-      <g fill={`url(#${tint})`} stroke="var(--lens-rim)" strokeWidth="1.1">
-        <circle cx="16" cy="14" r="10.5" />
-        <circle cx="48" cy="14" r="10.5" />
-      </g>
-      {/* The reflection each lens always carries, and the light that crosses them. */}
-      <g clipPath={`url(#${lenses})`}>
-        <g fill="none" stroke="#fff" strokeOpacity=".9" strokeWidth="1.5" strokeLinecap="round">
-          <path d="M9.5 10.5Q11.5 6.8 15.5 6.2" />
-          <path d="M41.5 10.5Q43.5 6.8 47.5 6.2" />
-        </g>
-        <g className="type-b-glint" fill="#fff" fillOpacity=".7">
-          <path d="M12 1 17 1 9 27 4 27Z" />
-          <path d="M44 1 49 1 41 27 36 27Z" />
-        </g>
-      </g>
-      <g fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
-        <path d="M25.6 10.2C28.5 6.6 35.5 6.6 38.4 10.2" />
-        <path d="M5.9 10.6 1.2 9.4M58.1 10.6l4.7-1.2" />
-      </g>
-      <g fill="currentColor">
-        <circle cx="26.2" cy="10.6" r="1.2" />
-        <circle cx="37.8" cy="10.6" r="1.2" />
-        <circle cx="6" cy="10.7" r="1.2" />
-        <circle cx="58" cy="10.7" r="1.2" />
-      </g>
+      <circle cx="6.5" cy="13" r="4" />
+      <circle cx="17.5" cy="13" r="4" />
+      <path d="M10 11c.9-1.5 3.1-1.5 4 0" />
+      <path d="M2.6 12.2H1.5" />
+      <path d="M21.4 12.2h1.1" />
     </svg>
   )
 }

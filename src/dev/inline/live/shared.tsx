@@ -11,8 +11,6 @@ import { cn } from '#/lib/utils'
 
 import { labAsset, useFontFace } from '../kit'
 
-import './live.css'
-
 // Shared pieces for the "live" batch: Jakarta's clock and sun, Imo's Sleep Focus, the visitor's
 // stamp, the lab's preview chips, a static-glass card and the fonts the batch sets data in.
 

@@ -1,139 +1,311 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { FocusEvent, MouseEvent, PointerEvent as ReactPointerEvent } from 'react'
+
+import { springOf, stepSprings } from '#/lib/flight-springs'
+import type { SpringState } from '#/lib/flight-springs'
+import { spring } from '#/lib/transition'
 
 import { labAsset } from '../kit'
 import { AcademyPara, WorkPara } from './copy'
-import { useLive } from './live'
-import { GrowCard, Pill, companies, mono, useCalm, useHoverCard, useMono } from './shared'
+import { useCalm } from './live'
+import { SafariWindow, WINDOW } from './safari-window'
+import type { Site } from './safari-window'
+import { Pill } from './shared'
 import type { CompanyKey } from './shared'
 
-// Each pill carries a tiny browser window of the company's site, its page scrolling slowly by.
-// Hovering the pill grows that window into a real one: an address bar over the page.
+// The pills are the homepage's own at rest. Resting the pointer on one opens a small Safari
+// window of the company's site by the cursor, and the window follows the cursor over the pill on
+// a spring with a little give, leaning into its move as something carried does. From the
+// keyboard, or a tap, it stands over the pill.
 
-const sites = {
-  docdraft: { address: 'docdraft.ai', shot: labAsset('work/docdraft.webp') },
-  meetingAi: { address: 'meeting.ai', shot: labAsset('work/meeting-ai.webp') },
-  apple: { address: 'developer.apple.com/academies', shot: labAsset('work/academy.webp') },
-} satisfies Record<CompanyKey, { address: string; shot: string }>
+const sites: readonly (Site<CompanyKey> & { href?: string })[] = [
+  { key: 'docdraft', host: 'docdraft.ai', shot: { light: labAsset('work/docdraft.webp') } },
+  {
+    key: 'meetingAi',
+    host: 'meeting.ai',
+    shot: {
+      light: labAsset('work/meeting-ai.webp'),
+      dark: labAsset('work/meeting-ai-dark.webp'),
+    },
+  },
+  {
+    key: 'apple',
+    host: 'developeracademy.apps.binus.ac.id',
+    href: 'https://developeracademy.apps.binus.ac.id/',
+    shot: null,
+  },
+]
+const hrefOf = (company: CompanyKey) => sites.find((site) => site.key === company)?.href
 
-const CARD = { w: 260, h: 187 }
-// How far the window must have grown before the little one it grew out of is taken away.
-const TAKEN = 0.3
+// How long the pointer rests on a pill before its window opens, and how long after leaving it
+// goes: long enough that crossing a pill on the way elsewhere opens nothing.
+const OPEN_AFTER = 110
+const CLOSE_AFTER = 90
+// The window's foot stands this far above the pill, or below it where there is no room above.
+// By the pointer it rides between NEAR and FAR as the pointer goes from the pill's foot to its
+// top, a part of the pointer's own rise.
+const GAP = 10
+const NEAR = 6
+const FAR = 16
+/** Kept clear of the viewport's edges. */
+const EDGE = 8
+// Under the pointer the window has to clear the cursor's arrow as well.
+const CURSOR = 22
+// Following: a spring with a little bounce, so the window trails the pointer and gives as it
+// stops. Arriving and leaving: no bounce, as anything that lands in place (DESIGN.md).
+const follow = springOf(spring(0.4, 0.3))
+const arrive = springOf(spring(0.26))
+const leave = springOf(spring(0.2))
+/** Degrees the window leans per px/s it is carried at, and the most it leans. */
+const LEAN = 0.0042
+const MOST_LEAN = 3.5
+/** The size it grows from. */
+const FROM = 0.9
 
-const lights = ['#ff5f57', '#febc2e', '#28c840']
+const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value))
 
-/** The window on the pill: three lights over the page, about as tall as the pill's text. */
-function MiniWindow({
-  company,
-  ref,
-}: {
-  company: CompanyKey
-  ref: (el: HTMLSpanElement | null) => void
-}) {
-  return (
-    <span ref={ref} aria-hidden="true" className="work-mini">
-      <span className="work-mini-bar">
-        {lights.map((light) => (
-          <span key={light} style={{ background: light }} />
-        ))}
-      </span>
-      <span
-        className="work-mini-page work-pan"
-        style={{ backgroundImage: `url(${sites[company].shot})` }}
-      />
-    </span>
-  )
+type Point = { x: number; y: number }
+type Aim = Point & { originX: number; originY: number }
+type Motion = {
+  place: SpringState
+  presence: SpringState
+  aim: Aim
+  open: boolean
+  key: CompanyKey | null
+  raf: number
+  last: number
 }
-
-function Window({ company }: { company: CompanyKey }) {
-  const site = sites[company]
-  return (
-    <div className="flex size-full flex-col p-1.5 pt-0">
-      {/* Title bar: the three lights and the address, which is the link. */}
-      <div className="relative flex h-[26px] shrink-0 items-center">
-        <span aria-hidden="true" className="flex gap-[5px] pl-1.5">
-          {lights.map((light) => (
-            <span key={light} className="size-[7px] rounded-full" style={{ background: light }} />
-          ))}
-        </span>
-        <a
-          href={companies[company].href}
-          className={`${mono} absolute left-1/2 max-w-[168px] -translate-x-1/2 truncate rounded-full bg-neutral-500/10 px-2 py-[3px] text-[11px] leading-none text-neutral-600 transition-colors outline-none hover:bg-neutral-500/16 hover:text-neutral-900 focus-visible:outline-1 focus-visible:outline-focus-ring dark:bg-white/8 dark:text-neutral-300 dark:hover:text-neutral-50`}
-        >
-          {site.address}
-        </a>
-      </div>
-      {/* The page, scrolling slowly by (a stand-in capture until Imo picks his own shots). The
-          address above names it. */}
-      <div
-        aria-hidden="true"
-        className="work-page work-pan min-h-0 w-full flex-1 rounded-[10px] ring-[0.5px] ring-black/10 dark:ring-white/10"
-        style={{ backgroundImage: `url(${site.shot})` }}
-      />
-    </div>
-  )
-}
-
-type Minis = Partial<Record<CompanyKey, HTMLElement>>
 
 export function BrowserPreview() {
-  useMono()
   const calm = useCalm()
   const frame = useRef<HTMLDivElement>(null)
-  const live = useLive(frame)
-  const hover = useHoverCard<CompanyKey>()
-  const [minis, setMinis] = useState<Minis>({})
-  const minisRef = useRef<Minis>({})
-  const grownRef = useRef(0)
-  const openKey = hover.open ? hover.key : null
+  const win = useRef<HTMLDivElement>(null)
+  const pills = useRef(new Map<CompanyKey, HTMLElement>())
+  const [current, setCurrent] = useState<CompanyKey | null>(null)
 
-  // One ref callback a pill for good: a new one each render would unset and set it again.
-  const miniRefs = useMemo(() => {
-    const refOf = (company: CompanyKey) => (el: HTMLSpanElement | null) => {
-      if (minisRef.current[company] === (el ?? undefined)) return
-      minisRef.current = { ...minisRef.current, [company]: el ?? undefined }
-      setMinis(minisRef.current)
+  // What the loop reads: where the window is and is going, and whether it is open.
+  const motion = useRef<Motion>({
+    place: { values: [0, 0], velocities: [0, 0] },
+    presence: { values: [0], velocities: [0] },
+    aim: { x: 0, y: 0, originX: WINDOW.w / 2, originY: WINDOW.h },
+    open: false,
+    key: null,
+    raf: 0,
+    last: 0,
+  })
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  // Where the pointer has got to while a window waits to open.
+  const waiting = useRef<Point | null>(null)
+  const lastPointer = useRef('mouse')
+  const calmRef = useRef(calm)
+  useLayoutEffect(() => {
+    calmRef.current = calm
+  })
+
+  /** Where the window goes for `key`'s pill: by `pointer`, or over the pill's middle. */
+  const aimAt = useCallback((key: CompanyKey, pointer: Point | null): Aim => {
+    const frameEl = frame.current
+    const pill = pills.current.get(key)
+    if (!frameEl || !pill) return motion.current.aim
+    const box = frameEl.getBoundingClientRect()
+    const at = pill.getBoundingClientRect()
+    const middle = pointer ? pointer.x : at.left + at.width / 2
+    const lift = pointer
+      ? NEAR + (FAR - NEAR) * clamp(1 - (pointer.y - at.top) / at.height, 0, 1)
+      : GAP
+    const above = at.top - FAR - WINDOW.h >= EDGE
+    const left = clamp(
+      middle - WINDOW.w / 2,
+      EDGE,
+      Math.max(EDGE, document.documentElement.clientWidth - EDGE - WINDOW.w),
+    )
+    const top = above
+      ? at.top - lift - WINDOW.h
+      : Math.max(at.bottom + lift, pointer ? pointer.y + CURSOR : 0)
+    return {
+      // Whole pixels, so it rests sharp.
+      x: Math.round(left - box.left),
+      y: Math.round(top - box.top),
+      // It grows out of, and leans about, the point it hangs by.
+      originX: clamp(middle - left, 24, WINDOW.w - 24),
+      originY: above ? WINDOW.h + lift : -lift,
     }
-    return { docdraft: refOf('docdraft'), meetingAi: refOf('meetingAi'), apple: refOf('apple') }
   }, [])
 
-  // The little window is the big one: it leaves its pill once the big one has grown over it, and
-  // is back in place as the big one shrinks home.
-  const take = useCallback((key: CompanyKey | null, grown: number) => {
-    for (const [company, el] of Object.entries(minisRef.current))
-      el?.toggleAttribute('data-taken', company === key && grown > TAKEN)
+  const paint = useCallback(() => {
+    const el = win.current
+    if (!el) return
+    const { place, presence, aim } = motion.current
+    const there = clamp(presence.values[0], 0, 1)
+    const lean =
+      clamp(-place.velocities[0] * LEAN, -MOST_LEAN, MOST_LEAN) * (aim.originY > 0 ? 1 : -1)
+    el.style.transformOrigin = `${aim.originX}px ${aim.originY}px`
+    el.style.transform = `translate3d(${place.values[0]}px, ${place.values[1]}px, 0) rotate(${lean}deg) scale(${FROM + (1 - FROM) * presence.values[0]})`
+    el.style.opacity = String(clamp(there / 0.6, 0, 1))
+    el.toggleAttribute('data-shown', there > 0)
   }, [])
-  const keyRef = useRef<CompanyKey | null>(null)
+
+  const run = useCallback(() => {
+    const state = motion.current
+    if (state.raf) return
+    state.last = performance.now()
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - state.last) / 1000)
+      state.last = now
+      const placed = stepSprings(
+        state.place,
+        [state.aim.x, state.aim.y],
+        [follow, follow],
+        [0.05, 0.05],
+        dt,
+      )
+      const settled = stepSprings(
+        state.presence,
+        [state.open ? 1 : 0],
+        [state.open ? arrive : leave],
+        [0.002],
+        dt,
+      )
+      paint()
+      // Gone, it has nowhere to be: it will start from wherever it is next wanted.
+      state.raf = (state.open ? placed && settled : settled) ? 0 : requestAnimationFrame(tick)
+    }
+    state.raf = requestAnimationFrame(tick)
+  }, [paint])
+
+  const show = useCallback(
+    (key: CompanyKey, pointer: Point | null) => {
+      clearTimeout(timer.current)
+      const state = motion.current
+      const el = win.current
+      // Without motion it stands over the pill, wherever the pointer is.
+      state.aim = aimAt(key, calmRef.current ? null : pointer)
+      state.key = key
+      state.open = true
+      setCurrent(key)
+      if (calmRef.current) {
+        if (!el) return
+        el.style.transform = `translate3d(${state.aim.x}px, ${state.aim.y}px, 0)`
+        el.toggleAttribute('data-open', true)
+        return
+      }
+      // Out of sight, it opens where it is wanted rather than flying there.
+      if (state.presence.values[0] <= 0) {
+        state.place.values = [state.aim.x, state.aim.y]
+        state.place.velocities = [0, 0]
+      }
+      run()
+    },
+    [aimAt, run],
+  )
+
+  const hide = useCallback(() => {
+    clearTimeout(timer.current)
+    const state = motion.current
+    state.open = false
+    if (calmRef.current) win.current?.toggleAttribute('data-open', false)
+    else run()
+  }, [run])
+
+  const later = (act: () => void, ms: number) => {
+    clearTimeout(timer.current)
+    timer.current = setTimeout(act, ms)
+  }
+
   useEffect(() => {
-    keyRef.current = hover.key
-    // Without motion the window only fades, so the little one goes and comes with it.
-    take(hover.key, calm ? (openKey ? 1 : 0) : grownRef.current)
-  }, [hover.key, openKey, calm, take])
+    const state = motion.current
+    return () => {
+      clearTimeout(timer.current)
+      cancelAnimationFrame(state.raf)
+      state.raf = 0
+    }
+  }, [])
+
+  // Switching reduced motion on or off starts the window afresh, shut.
+  useEffect(() => {
+    const state = motion.current
+    const el = win.current
+    cancelAnimationFrame(state.raf)
+    state.raf = 0
+    state.open = false
+    state.presence = { values: [0], velocities: [0] }
+    if (!el) return
+    el.toggleAttribute('data-calm', calm)
+    el.removeAttribute('data-open')
+    el.removeAttribute('data-shown')
+    el.style.opacity = ''
+    el.style.transformOrigin = ''
+  }, [calm])
+
+  // A tap anywhere but a pill shuts a window a tap opened.
+  useEffect(() => {
+    const away = (event: PointerEvent) => {
+      if (event.pointerType === 'mouse' || !motion.current.open) return
+      const target = event.target
+      if (!(target instanceof Node)) return
+      for (const pill of pills.current.values()) if (pill.contains(target)) return
+      hide()
+    }
+    document.addEventListener('pointerdown', away)
+    return () => document.removeEventListener('pointerdown', away)
+  }, [hide])
 
   const pill = (company: CompanyKey) => (
-    <Pill company={company} className="pr-[42px]" {...hover.anchor(company)}>
-      <MiniWindow company={company} ref={miniRefs[company]} />
-    </Pill>
+    <Pill
+      company={company}
+      href={hrefOf(company)}
+      ref={(el) => {
+        if (el) pills.current.set(company, el)
+        else pills.current.delete(company)
+      }}
+      onPointerDown={(event: ReactPointerEvent) => {
+        lastPointer.current = event.pointerType
+      }}
+      onPointerEnter={(event: ReactPointerEvent) => {
+        if (event.pointerType !== 'mouse') return
+        const pointer = { x: event.clientX, y: event.clientY }
+        if (motion.current.open) show(company, pointer)
+        else {
+          // It opens where the pointer has got to by then.
+          waiting.current = pointer
+          later(() => show(company, waiting.current), OPEN_AFTER)
+        }
+      }}
+      onPointerMove={(event: ReactPointerEvent) => {
+        if (event.pointerType !== 'mouse') return
+        const pointer = { x: event.clientX, y: event.clientY }
+        const state = motion.current
+        waiting.current = pointer
+        if (!state.open || state.key !== company || calmRef.current) return
+        state.aim = aimAt(company, pointer)
+        run()
+      }}
+      onPointerLeave={(event: ReactPointerEvent) => {
+        if (event.pointerType !== 'mouse') return
+        if (motion.current.open) later(hide, CLOSE_AFTER)
+        else clearTimeout(timer.current)
+      }}
+      onFocus={(event: FocusEvent<HTMLElement>) => {
+        if (event.currentTarget.matches(':focus-visible')) show(company, null)
+      }}
+      onBlur={() => later(hide, CLOSE_AFTER)}
+      onClick={(event: MouseEvent) => {
+        // A touch's first tap opens the window; the second follows the link.
+        if (lastPointer.current === 'mouse') return
+        if (motion.current.open && motion.current.key === company) return
+        event.preventDefault()
+        show(company, null)
+      }}
+    />
   )
 
   return (
-    <div ref={frame} data-live={live} className="relative space-y-8">
-      <WorkPara pill={pill} />
-      <AcademyPara pill={pill} />
-      <GrowCard
-        frame={frame}
-        anchor={(hover.key && minis[hover.key]) || null}
-        open={hover.open}
-        size={CARD}
-        radius={14}
-        contentKey={hover.key ?? undefined}
-        cardProps={hover.card}
-        onProgress={(grown) => {
-          grownRef.current = grown
-          if (!calm) take(keyRef.current, grown)
-        }}
-      >
-        {hover.key && <Window company={hover.key} />}
-      </GrowCard>
+    <div ref={frame} className="relative">
+      <div className="space-y-8">
+        <WorkPara pill={pill} />
+        <AcademyPara pill={pill} />
+      </div>
+      <SafariWindow ref={win} sites={sites} current={current} />
     </div>
   )
 }

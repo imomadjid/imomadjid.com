@@ -13,17 +13,7 @@ then downscaled.
 
 File                               Device / OS                          Source
 iphone-18-pro-burgundy.webp        iPhone 18 Pro, Burgundy (Lock Screen) iclarified.com/102105
-iphone-18-pro-black.webp           iPhone 18 Pro, Black                  iclarified.com/102105
-iphone-18-pro-glacier.webp         iPhone 18 Pro, Glacier                iclarified.com/102105
-iphone-18-pro-silver.webp          iPhone 18 Pro, Silver                 iclarified.com/102105
 iphone-duo-outer-light.webp        iPhone Duo outer display, light       iclarified.com/102102
 iphone-duo-outer-dark.webp         iPhone Duo outer display, dark        iclarified.com/102102
-iphone-duo-inner-light.webp        iPhone Duo inner display, light       iclarified.com/102102
-iphone-duo-inner-dark.webp         iPhone Duo inner display, dark        iclarified.com/102102
 ipad-pro-landscape.webp            iPad Pro (M4 and M5), landscape       iclarified.com/93538
-ipad-pro-portrait.webp             iPad Pro (M4 and M5), portrait        iclarified.com/93538
-ipados-27-light.webp               iPadOS 27 default, light              iclarified.com/101092
-ipados-27-dark.webp                iPadOS 27 default, dark               iclarified.com/101092
 macbook-pro-proled.webp            MacBook Pro with PROLED XDR Display   iclarified.com/103161
-macos-27-golden-gate-light.webp    macOS 27 Golden Gate default, light   9to5mac.com (8 June 2026)
-macos-27-golden-gate-dark.webp     macOS 27 Golden Gate default, dark    9to5mac.com (8 June 2026)

@@ -1,12 +1,6 @@
-/* Round 2's CSS for the concepts in stickers-a.tsx and stickers-c.tsx: the holographic palette,
-   the foil word, the rainbow on "wow.", the fridge magnets' colours and how they stick on, and
-   the stickers that rock at rest. Every class, keyframe and property is prefixed `stickers-`. */
+/* CSS for the concepts in stickers-a.tsx and stickers-c.tsx: the spectrum, the rainbow on "wow."
+   and the stickers that rock at rest. Every class, keyframe and property is prefixed `stickers-`. */
 
-@property --stickers-holo-drift {
-  syntax: '<percentage>';
-  inherits: false;
-  initial-value: 0%;
-}
 @property --stickers-rainbow-angle {
   syntax: '<angle>';
   inherits: false;
@@ -15,7 +9,6 @@
 
 /* The spectrum. On the light page it is saturated mid-tones, bright enough not to read as mud and
    deep enough to hold as text; at night the same hues lift without washing out to pastel. */
-.stickers-holo,
 .stickers-rainbow {
   --stickers-holo-1: oklch(0.62 0.26 2);
   --stickers-holo-2: oklch(0.67 0.23 40);
@@ -24,10 +17,7 @@
   --stickers-holo-5: oklch(0.67 0.15 215);
   --stickers-holo-6: oklch(0.56 0.24 265);
   --stickers-holo-7: oklch(0.57 0.27 305);
-  --stickers-holo-glint: rgb(255 255 255 / 0.55);
 }
-/* With a die-cut rim the foil is printed on white vinyl, so it keeps the day's spectrum. */
-:root.dark .stickers-holo:not([data-rim]),
 :root.dark .stickers-rainbow {
   --stickers-holo-1: oklch(0.72 0.25 355);
   --stickers-holo-2: oklch(0.76 0.2 45);
@@ -36,62 +26,6 @@
   --stickers-holo-5: oklch(0.82 0.15 205);
   --stickers-holo-6: oklch(0.69 0.21 262);
   --stickers-holo-7: oklch(0.7 0.26 305);
-  --stickers-holo-glint: rgb(255 255 255 / 0.95);
-}
-
-/* Holographic foil: two thirds of the spectrum across the phrase at a time, drifting slowly past,
-   under a narrow specular band. `--stickers-holo-turn` shifts it for a pointer or a press. */
-@keyframes stickers-holo-drift {
-  to {
-    --stickers-holo-drift: 300%;
-  }
-}
-.stickers-holo {
-  --stickers-holo-band: linear-gradient(
-    100deg,
-    transparent calc(var(--stickers-holo-x, -30%) - 9%),
-    var(--stickers-holo-glint) var(--stickers-holo-x, -30%),
-    transparent calc(var(--stickers-holo-x, -30%) + 9%)
-  );
-  /* Without `in oklch` first, for a browser that drops the whole declaration over it. */
-  background-image:
-    var(--stickers-holo-band),
-    linear-gradient(
-      100deg,
-      var(--stickers-holo-1),
-      var(--stickers-holo-2),
-      var(--stickers-holo-3),
-      var(--stickers-holo-4),
-      var(--stickers-holo-5),
-      var(--stickers-holo-6),
-      var(--stickers-holo-7),
-      var(--stickers-holo-1)
-    );
-  background-image:
-    var(--stickers-holo-band),
-    linear-gradient(
-      100deg in oklch,
-      var(--stickers-holo-1),
-      var(--stickers-holo-2),
-      var(--stickers-holo-3),
-      var(--stickers-holo-4),
-      var(--stickers-holo-5),
-      var(--stickers-holo-6),
-      var(--stickers-holo-7),
-      var(--stickers-holo-1)
-    );
-  background-size:
-    100% 100%,
-    150% 100%;
-  background-repeat: no-repeat, repeat-x;
-  /* A position of 300% moves a layer half as wide again as the box by one whole spectrum. */
-  background-position:
-    0 0,
-    calc(var(--stickers-holo-drift) + var(--stickers-holo-turn, 0%)) 0;
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  animation: stickers-holo-drift 20s linear infinite;
 }
 
 /* The rainbow on "wow.": the spectrum round the word's middle, turning slowly.
@@ -122,83 +56,8 @@
   animation: stickers-rainbow-turn 18s linear infinite;
 }
 
-.stickers-holo[data-resting],
 .stickers-rainbow[data-resting] {
   animation-play-state: paused;
-}
-
-/* Fridge magnets as they come in a tub: primary colours, the same day and night. */
-.stickers-magnet-red {
-  --stickers-hue: oklch(0.64 0.24 27);
-  --stickers-hue-deep: oklch(0.5 0.2 27);
-}
-.stickers-magnet-yellow {
-  --stickers-hue: oklch(0.84 0.175 86);
-  --stickers-hue-deep: oklch(0.68 0.16 68);
-}
-.stickers-magnet-cobalt {
-  --stickers-hue: oklch(0.6 0.21 258);
-  --stickers-hue-deep: oklch(0.45 0.19 262);
-}
-:root.dark .stickers-magnet-red {
-  --stickers-hue: oklch(0.67 0.24 27);
-  --stickers-hue-deep: oklch(0.5 0.2 27);
-}
-:root.dark .stickers-magnet-yellow {
-  --stickers-hue: oklch(0.87 0.18 90);
-  --stickers-hue-deep: oklch(0.68 0.16 70);
-}
-:root.dark .stickers-magnet-cobalt {
-  --stickers-hue: oklch(0.65 0.21 258);
-  --stickers-hue-deep: oklch(0.47 0.19 262);
-}
-
-/* A magnet stuck on: held off the door, a touch large and askew, it is pulled in faster and
-   faster, clacks flat and rocks once. Its shadow falls far while it's off the door. */
-@keyframes stickers-magnet-stick {
-  0% {
-    opacity: 0;
-    translate: var(--stickers-from-x, 0) var(--stickers-from-y, -1em);
-    rotate: var(--stickers-from-turn, 16deg);
-    scale: 1.5;
-    filter: drop-shadow(0 0.7em 0.35em rgb(0 0 0 / 0.22));
-    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.4);
-  }
-  18% {
-    opacity: 1;
-  }
-  52% {
-    opacity: 1;
-    translate: 0 0;
-    rotate: calc(var(--stickers-from-turn, 16deg) * -0.22);
-    scale: 0.94;
-    filter: drop-shadow(0 0 0 rgb(0 0 0 / 0));
-    animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1);
-  }
-  72% {
-    rotate: calc(var(--stickers-from-turn, 16deg) * 0.08);
-    scale: 1.03;
-    animation-timing-function: ease-in-out;
-  }
-  100% {
-    opacity: 1;
-    translate: 0 0;
-    rotate: 0deg;
-    scale: 1;
-    filter: drop-shadow(0 0 0 rgb(0 0 0 / 0));
-  }
-}
-.stickers-magnet-stick {
-  animation: stickers-magnet-stick var(--stickers-stick-for, 520ms) var(--stickers-stick-delay, 0ms)
-    both;
-}
-
-/* A magnet picked up comes a little off the door. */
-.stickers-magnet-lift {
-  transition: translate 180ms cubic-bezier(0.2, 0, 0, 1);
-}
-.stickers-magnet-lift[data-lifted] {
-  translate: 0 -0.14em;
 }
 
 /* A sticker rocking a little where it's stuck, each at its own pace. */
@@ -218,13 +77,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .stickers-holo,
   .stickers-rainbow,
-  .stickers-magnet-stick,
   .stickers-rock {
     animation: none;
-  }
-  .stickers-magnet-lift {
-    transition: none;
   }
 }

@@ -1,55 +1,35 @@
 import type { InlineConcept } from '../kit'
-import { CoordinatesDemo } from '../live/coords'
+import { EarthZoomDemo } from '../live/earth-zoom'
 import { FlightArcDemo } from '../live/flight-arc'
-import { JavaZoomDemo } from '../live/java-zoom'
-import { MapPillDemo } from '../live/map-pill'
 
 // The "live" batch, part one: places and maps.
 
+const earthCredits =
+  'Sentinel-2 cloudless 2016 by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016), CC BY 4.0, s2maps.eu; contains modified Copernicus Sentinel data 2024-2026; NASA Earth Observatory, Blue Marble: Next Generation and Black Marble (Suomi NPP VIIRS), public domain; relief and sea depth from Mapzen/AWS Terrain Tiles.'
+
 export const concepts: InlineConcept[] = [
   {
-    id: 'live-map-card',
-    name: 'A little map of Jakarta’s bay, leading the city',
-    lens: 'Places & live',
-    note: 'A pill-shaped map before “Jakarta”, die-cut like a sticker: the bay’s blue water above, the coast, the reclaimed islands and the motorways below, with no marker and no labels, drawn from OpenStreetMap in Apple Maps’ colours for light and dark. A ferry crosses the bay, slowly. Hover, focus or press the pill or the word and a copy lifts out and grows into the whole bay, the map zooming out inside it; Escape, a press outside or leaving puts it back.',
-    changed:
-      'The clay pin and the glass card over a grey tile are gone: the map itself is now the inline element, in colour at rest in both themes. What opens is the same map zoomed out to the whole bay, not a separate card.',
-    needs:
-      'Where the “© OpenStreetMap contributors” credit goes on the site: the licence asks for one wherever the map is shown.',
-    credits:
-      'Map data © OpenStreetMap contributors (ODbL), by way of OpenFreeMap’s vector tiles; colours chosen after Apple Maps, not sampled from it.',
-    Demo: MapPillDemo,
-  },
-  {
     id: 'live-java-zoom',
-    name: 'Java, die-cut, that zooms out to the archipelago',
+    name: 'Jakarta from above, zooming out to Indonesia',
     lens: 'Places & live',
-    note: 'Java sits before “Jakarta” as a small green die-cut island with a white rim, Jakarta a red dot that sends out a slow ring every few seconds. Hover or focus the island or the word (or tap it): the same little box zooms out to all of Indonesia, the other islands focusing in west to east.',
+    note: 'A small satellite view of Jakarta sits before the word: the bay’s blue above, the city below, a red dot on it that sends out a slow ring. It has no frame. Its edge fades to nothing under “in”, under “Jakarta” and under the lines above and below, the way the Texas mark sits in DocDraft’s heading. Hover or focus the view or the word (or tap it) and it zooms out in one move, by way of western Java, to the whole of Indonesia, Jakarta’s dot staying where it was and the word turning into its label; leave and it zooms back. The slot in the line never changes size. The chip swaps the daylight for the same ground by night, its cities lit.',
     changed:
-      'The word “Jakarta” triggers the zoom too, and nothing clips the drawing any more: the SVG overflows its box, so the islands focus in whole. Java is now green with a sticker’s rim (it was a pale grey smudge), a little larger, with the dot’s ring as its idle motion, and the caption under it is gone.',
-    credits: 'Natural Earth 1:10m land (public domain).',
-    Demo: JavaZoomDemo,
+      'The little map of Jakarta’s bay is merged into this one, and its card is gone. Java as a green die-cut and the flat vector pill are both replaced by textured-earth imagery, zoomed in on Jakarta at rest and out to Indonesia on hover, with an edge that fades under the surrounding text.',
+    needs:
+      'A place on the site for the imagery credit (CC BY 4.0 asks for one wherever the pictures show), and a look at EOX’s licence page, which could not be reached from here. The sea’s colour is painted from charted depth, not photographed, and so is the fine grain of Jakarta’s lights at night.',
+    credits: earthCredits,
+    Demo: EarthZoomDemo,
   },
   {
     id: 'live-flight-arc',
     name: 'A flight from Jakarta to you',
     lens: 'Places & live',
-    note: 'A plane crosses a dotted arc from Jakarta’s red dot to your blue one, again and again, slowly, leaving a trail that runs from red through pink and violet into blue; your dot rings as it lands. The distance beside it is in miles for a visitor in the United States (try San Francisco) and kilometres for everyone else. Hover the arc and the plane hurries; press it to send it off again. Hover the city for where it comes from. Jakarta gets “hey, so are you”; unknown drops the clause.',
+    note: 'A plane with a sticker’s white rim crosses a dotted arc from Jakarta’s red dot to your blue one, again and again, slowly, leaving a trail that runs from red through pink and violet into blue; your dot rings as it lands. The distance beside it is in miles for a visitor in the United States (try San Francisco) and kilometres for everyone else. Hover the arc and the plane hurries; press it to send it off again. Hover the city for where it comes from. Jakarta gets “hey, so are you”; unknown drops the clause.',
     changed:
-      'A plane, not a paper dart, and its trail is coloured; the route stays dotted in the same colours between flights, so it is never grey. The distance now rolls in once on Scritto instead of counting up in seven overlapping beats, shows miles for Americans, and the flight keeps going on its own without replaying on hover.',
+      'The plane has a thin white outline, like a die-cut sticker’s rim, in both themes. In dark mode the plane was white, so there it is now the page’s dark inside the white rim. Nothing else changed.',
     needs:
       'The visitor’s coordinates: a small API field (rounded request.cf latitude and longitude in GET /api/postmarks) or a lookup from the place key; the preview cities stand in for it. Miles go by the stamp’s country code (US), or a United States time zone where there is no stamp; Imo to confirm that reading of “Americans”.',
     credits: 'Code-drawn; Scritto.',
     Demo: FlightArcDemo,
-  },
-  {
-    id: 'live-coordinates',
-    name: 'Coordinates on a surveyor’s tag',
-    lens: 'Places & live',
-    note: 'Jakarta’s coordinates on a small teal tag after the city, in Departure Mono, with a beacon that keeps pinging; they decode digit by digit as the paragraph lands. Click (or Enter) copies “-6.2088, 106.8456”, and the tag turns green and says so in the same box. Alt- or ⌘-click (or a long press) opens OpenStreetMap there.',
-    changed:
-      'It was a barely-there grey footnote. Now it is a coloured tag at text size with its own slow motion, and “Copied” rolls in inside the tag instead of a label laid over the next words.',
-    credits: 'Departure Mono (OFL); Scritto.',
-    Demo: CoordinatesDemo,
   },
 ]

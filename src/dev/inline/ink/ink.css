@@ -11,8 +11,6 @@
   /* What a brightened letter turns to, and what a pen line shines to. */
   --ink-bright: oklch(0.16 0 0);
   --ink-shine: oklch(0.72 0.17 215);
-  /* The holographic foil's glint. */
-  --ink-glint: rgb(255 255 255 / 0.7);
 }
 
 .dark {
@@ -24,7 +22,6 @@
   --ink-pink: oklch(0.76 0.2 352);
   --ink-bright: oklch(1 0 0);
   --ink-shine: oklch(0.96 0.05 215);
-  --ink-glint: rgb(255 255 255 / 0.95);
 }
 
 /* The timeline's recording light: a ring that swells out of the dot and fades, as a ping. */
@@ -72,28 +69,24 @@
 }
 
 /*
- * The "wow" foil: a band of hues that repeats once across twice the word, so sliding it by the
- * word's width loops, under a narrow glint. --ink-foil and --ink-glint-at are set from script.
+ * The "wow" fill: an iridescent band that loops once across 2.2 times the word, so the word
+ * shows under half of it at a time, under a narrow sheen. --ink-foil and --ink-glint-at are set
+ * from script. Each fill has deeper stops for the light wall, where pastels would wash out, and
+ * its pale, pearly ones for the dark wall.
  */
-.ink-holo {
+.ink-irid {
+  --ink-sheen: rgb(255 255 255 / 0.45);
   color: transparent;
+  /* Without `in oklch` first, for a browser that drops the whole declaration over it. */
   background-image:
-    linear-gradient(100deg, transparent 42%, var(--ink-glint) 50%, transparent 58%),
-    linear-gradient(
-      90deg in oklch,
-      var(--ink-foil-1),
-      var(--ink-foil-2),
-      var(--ink-foil-3),
-      var(--ink-foil-4),
-      var(--ink-foil-1),
-      var(--ink-foil-2),
-      var(--ink-foil-3),
-      var(--ink-foil-4),
-      var(--ink-foil-1)
-    );
+    linear-gradient(100deg, transparent 44%, var(--ink-sheen) 50%, transparent 56%),
+    linear-gradient(var(--ink-irid-angle), var(--ink-irid));
+  background-image:
+    linear-gradient(100deg, transparent 44%, var(--ink-sheen) 50%, transparent 56%),
+    linear-gradient(var(--ink-irid-angle) in oklch, var(--ink-irid));
   background-size:
     300% 100%,
-    200% 100%;
+    220% 100%;
   background-position:
     calc(var(--ink-glint-at, 0) * 1%) 0,
     calc(var(--ink-foil, 0) * 1%) 0;
@@ -102,60 +95,68 @@
   -webkit-background-clip: text;
 }
 
-.ink-holo[data-foil='0'] {
-  --ink-foil-1: var(--ink-pink);
-  --ink-foil-2: var(--ink-violet);
-  --ink-foil-3: var(--ink-blue);
-  --ink-foil-4: oklch(from var(--ink-green) l c 190);
+.dark .ink-irid {
+  --ink-sheen: rgb(255 255 255 / 0.85);
 }
 
-.ink-holo[data-foil='1'] {
-  --ink-foil-1: var(--ink-orange);
-  --ink-foil-2: var(--ink-red);
-  --ink-foil-3: var(--ink-pink);
-  --ink-foil-4: var(--ink-violet);
+.ink-irid[data-fill='pearl'] {
+  --ink-irid-angle: 105deg;
+  --ink-irid: #d4599b, #a468c7, #4687d8, #12a7a7, #3db07c, #d4599b;
 }
 
-.ink-holo[data-foil='2'] {
-  --ink-foil-1: var(--ink-green);
-  --ink-foil-2: oklch(from var(--ink-green) l c 200);
-  --ink-foil-3: var(--ink-blue);
-  --ink-foil-4: var(--ink-violet);
+.dark .ink-irid[data-fill='pearl'] {
+  --ink-irid: #ffb6da, #ffd2a9, #a3eac3, #92d8ff, #d6c1ff, #ffb6da;
 }
 
-/* Die-cut sticker letters: a white rim round each glyph and a soft shadow under it. */
-.ink-diecut {
-  -webkit-text-stroke: 0.26em #fff;
-  paint-order: stroke fill;
-  filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.28));
+.ink-irid[data-fill='oil-slick'] {
+  --ink-irid-angle: 115deg;
+  --ink-irid: #ae1599, #662bbd, #0053c2, #008695, #00913b, #9c8600, #c94c18, #ae1599;
 }
 
-.dark .ink-diecut {
-  filter: drop-shadow(0 1.5px 2px rgb(0 0 0 / 0.6));
+.dark .ink-irid[data-fill='oil-slick'] {
+  --ink-irid: #f176da, #a785fc, #63a2fe, #3bcddc, #6ed889, #e0cc55, #ff936a, #f176da;
 }
 
-/* A toy letter block: a lit top edge, a darker foot and a shadow on the page. */
-.ink-block {
-  background-image: linear-gradient(
-    to bottom,
-    color-mix(in oklch, var(--ink-block) 86%, #fff),
-    var(--ink-block) 55%,
-    color-mix(in oklch, var(--ink-block) 88%, #000)
-  );
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.5),
-    inset 0 -1.5px 0 rgb(0 0 0 / 0.16),
-    0 0 0 1px color-mix(in oklch, var(--ink-block) 80%, #000),
-    0 1.5px 2.5px rgb(0 0 0 / 0.28);
-  text-shadow: 0 0.5px 0 rgb(0 0 0 / 0.25);
+.ink-irid[data-fill='soap-bubble'] {
+  --ink-irid-angle: 100deg;
+  --ink-irid: #d740a2, #e0ab22, #16b09b, #8c5ad3, #46b250, #d740a2;
 }
 
-.dark .ink-block {
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.45),
-    inset 0 -1.5px 0 rgb(0 0 0 / 0.2),
-    0 0 0 1px color-mix(in oklch, var(--ink-block) 70%, #000),
-    0 2px 3px rgb(0 0 0 / 0.6);
+.dark .ink-irid[data-fill='soap-bubble'] {
+  --ink-irid: #ffa1e1, #ffdb76, #7defda, #d1b0ff, #9df3a0, #ffa1e1;
+}
+
+.ink-irid[data-fill='holo-foil'] {
+  --ink-irid-angle: 110deg;
+  --ink-irid: #858d99, #df4b9d, #dfb100, #0ac18d, #008ce4, #8b939f, #935edf, #ec5a63, #858d99;
+}
+
+.dark .ink-irid[data-fill='holo-foil'] {
+  --ink-irid: #cbd1db, #ffa6df, #ffe471, #76fbc7, #7dd3ff, #d8dee8, #d9b5ff, #ffaaab, #cbd1db;
+}
+
+.ink-irid[data-fill='abalone'] {
+  --ink-irid-angle: 120deg;
+  --ink-irid: #008282, #0052ab, #008f64, #68449c, #a84b84, #007994, #008282;
+}
+
+.dark .ink-irid[data-fill='abalone'] {
+  --ink-irid: #65d2d2, #67a4f1, #73e0b4, #b396e8, #f1a1ce, #62c8df, #65d2d2;
+}
+
+.ink-irid[data-fill='titanium'] {
+  --ink-irid-angle: 100deg;
+  --ink-irid: #ca933e, #8440a0, #3350c1, #008cc0, #cdaf33, #c14d66, #008e89, #ca933e;
+}
+
+.dark .ink-irid[data-fill='titanium'] {
+  --ink-irid: #e7bc81, #c490dc, #7fa0fc, #77d4ff, #f3da7a, #ff9cac, #79d7d1, #e7bc81;
+}
+
+/* The shadow a fridge magnet throws while it is off the door: the letter again, black and soft. */
+.ink-magnet-air {
+  color: #000;
+  filter: blur(1.6px);
 }
 
 @media (prefers-reduced-motion: reduce) {

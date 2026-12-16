@@ -8,13 +8,13 @@ export const concepts: InlineConcept[] = [
     id: 'live-rain',
     name: 'Jakarta’s weather, on the word',
     lens: 'Places & live',
-    note: 'Whatever the sky over Jakarta is doing right now happens on the word, all the time: the sun turning over its corner, a moon and stars, clouds drifting across its top, rain falling through the letters and rippling on the baseline, a flash of lightning, haze sliding past. The word takes the weather’s colour. Hover, focus or tap for the temperature. The chips preview each sky, by day or night; with Open-Meteo unreachable it shows only what the clock knows, the sun or the moon.',
+    note: 'Whatever the sky over Jakarta is doing right now sits on the word, all the time, as one small 3D illustration: the sun over its corner, its rays turning slowly; a cloud with the sun over its shoulder; a pale cloud before a dark one; a cloud in bars of mist; a cloud whose rain falls behind the letters and out under the word; a storm cloud with its bolt. Each drifts and bobs a little, and the word takes the weather’s colour. Nothing takes room in the line. Hover, focus or tap for the temperature. The chips preview each sky; with Open-Meteo unreachable the word is plain.',
     changed:
-      'It was a shower you had to click for. Now the weather is real (Open-Meteo, asked once and kept for 15 minutes) and constant, with a scene for clear, partly cloudy, overcast, haze, drizzle, rain, heavy rain and storm, by day and by night, and the word is coloured at rest.',
+      'The code-drawn sun, moon and clouds are replaced by Microsoft’s Fluent 3D weather art, one illustration per sky, and day and night are no longer told apart: the night scenes and their chip are gone. Rain now falls from the one cloud, behind the letters only, and its ripples on the baseline are gone.',
     needs:
       'Open-Meteo’s free tier is for non-commercial use and asks for a credit (CC BY 4.0): Imo to confirm the portfolio counts and where the credit goes. In production the Worker could ask and cache it, so the page never waits on a third party.',
     credits:
-      'Weather data by Open-Meteo.com (CC BY 4.0); code-drawn, after jrl.design’s Buenos Aires blossoms.',
+      'Weather data by Open-Meteo.com (CC BY 4.0); Fluent UI Emoji 3D by Microsoft (MIT), in layers; after jrl.design’s Buenos Aires blossoms.',
     Demo: WeatherDemo,
   },
 ]

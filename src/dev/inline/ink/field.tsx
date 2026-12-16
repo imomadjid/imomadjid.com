@@ -63,10 +63,11 @@ export function useFrames(
   }, [ref, enabled])
 }
 
-/** Where a letter is: px from its place, degrees turned, and its Allo weight. */
+/**
+ * Where a letter is: px from its place, degrees turned, and a fourth value its concept names (the
+ * magnets' is how far they are off the door).
+ */
 export type Pose = { x: number; y: number; turn: number; weight: number }
-
-export const atRest = (weight = 400): Pose => ({ x: 0, y: 0, turn: 0, weight })
 
 const CHANNELS = 4
 const TOLERANCES = [0.01, 0.01, 0.01, 0.05]
@@ -121,7 +122,7 @@ export function setPose(field: SpringState, index: number, pose: Partial<Pose>) 
   if (pose.weight !== undefined) field.values[at + 3] = pose.weight
 }
 
-export const speedOf = (field: SpringState, index: number): Pose => ({
+const speedOf = (field: SpringState, index: number): Pose => ({
   x: field.velocities[index * CHANNELS],
   y: field.velocities[index * CHANNELS + 1],
   turn: field.velocities[index * CHANNELS + 2],
@@ -152,21 +153,7 @@ export function kick(field: SpringState, index: number, push: Partial<Pose>, cap
   })
 }
 
-const moveOf = (pose: Pose) =>
-  `translate(${pose.x.toFixed(2)}px, ${pose.y.toFixed(2)}px) rotate(${pose.turn.toFixed(2)}deg)`
-const weightOf = (pose: Pose) => Math.round(Math.max(100, Math.min(900, pose.weight)))
-
-/** A pose as an inline style: where it is and, unless `weighted` is false, its weight. */
-export const poseStyle = (pose: Pose, weighted = true): CSSProperties =>
-  weighted ? { transform: moveOf(pose), fontWeight: weightOf(pose) } : { transform: moveOf(pose) }
-
-/** Writes a pose straight onto an element, as the frame loop does. */
-export function paintPose(element: HTMLElement, pose: Pose, weighted = true) {
-  element.style.transform = moveOf(pose)
-  if (weighted) element.style.fontWeight = String(weightOf(pose))
-}
-
-/** Custom properties as an inline style: `cssVars({ '--ink-block': 'red' })`. */
+/** Custom properties as an inline style: `cssVars({ '--ink-foil': 40 })`. */
 export const cssVars = (values: Record<`--${string}`, string | number>): CSSProperties =>
   // SAFETY: every key is a custom property name, which an inline style takes as it is.
   values as CSSProperties

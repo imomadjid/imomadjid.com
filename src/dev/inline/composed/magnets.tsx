@@ -1,0 +1,560 @@
+import { play } from 'cuelume'
+import { useReducedMotion } from 'motion/react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type {
+  KeyboardEvent as ReactKeyboardEvent,
+  MouseEvent as ReactMouseEvent,
+  PointerEvent as ReactPointerEvent,
+} from 'react'
+
+import { springOf } from '#/lib/flight-springs'
+import { wakeSound } from '#/lib/sound'
+import { spring } from '#/lib/transition'
+
+import { createField, kick, poseOf, setPose, setSpeed, stepLetter, useFrames } from '../ink/field'
+import type { Pose } from '../ink/field'
+import {
+  MAGNET_FAMILY,
+  MAGNET_SIZE,
+  MagnetFilter,
+  loadMagnetFace,
+  magnetAdvance,
+  magnetTones,
+} from '../ink/magnet'
+import type { MagnetTone } from '../ink/magnet'
+import { LAND_AT, jitter, mulberry32, useDark } from '../ink/pen'
+
+// “playing around” in fridge magnets (ink-letters-shove), as the phrase alone. The concept's own
+// component holds its whole paragraph, so this is that component with the paragraph taken off it:
+// a magnet may be carried about the paragraph the phrase is in, which it finds for itself.
+
+/** As the concept has it: an entrance the loop hasn't begun this long (ms) after it was due is put in place. */
+const ENTERS_BY = 600
+
+const fontSizeOf = (element: Element | null) =>
+  element ? Number.parseFloat(getComputedStyle(element).fontSize) || 16 : 16
+
+/** Plays a tap, but never two closer than `gap` ms: mashing a word is one patter, not a roar. */
+function useTap(gap = 150) {
+  const last = useRef(0)
+  return (emphasis?: 'subtle') => {
+    const now = performance.now()
+    if (now - last.current < gap) return
+    last.current = now
+    play('tap', emphasis ? { emphasis } : undefined)
+  }
+}
+
+const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value))
+
+const PHRASE = 'playing around'
+const phraseTones: readonly (MagnetTone | null)[] = [
+  'red',
+  'yellow',
+  'blue',
+  'green',
+  'orange',
+  'purple',
+  'pink',
+  null,
+  'blue',
+  'orange',
+  'green',
+  'pink',
+  'yellow',
+  'purple',
+]
+const MAGNET_FILTER = 'composed-magnet'
+/**
+ * A magnet's pose: px from its place, degrees turned, and in the field's fourth channel how far
+ * it is off the door (0 flat on it, 1 held in the fingers).
+ */
+const magnetSpring = springOf(spring(0.5, 0.4))
+const dropSpring = springOf(spring(0.32, 0.25))
+const SHOVE_REACH = 34
+const shoveCap: Pose = { x: 300, y: 300, turn: 700, weight: 9 }
+/** A slow wave runs along the phrase: each magnet rocks and bobs a beat after the one before. */
+const WAVE_PERIOD = 6
+const WAVE_LENGTH = 9
+/** Off the door a magnet is this much larger for each step of lift. */
+const LIFT_GROWS = 0.13
+/** Stuck on: each magnet starts this far off the door, this long after the one before (s)... */
+const STICK_LIFT = 3
+const STICK_EVERY = 0.075
+/** ...and is pulled in over this long, faster and faster, before it clacks flat. */
+const STICK_FOR = 0.24
+/** A magnet left somewhere stays this long after the last touch (s), then goes back. */
+const LINGERS = 4
+const HOME_EVERY = 0.07
+/** How long the magnets wait for their face (ms) before going on without it. */
+const FACE_WAIT = 2500
+/** A press that moves less than this (px) is a click. */
+const DRAG_FROM = 4
+
+type Magnet = {
+  where: 'off' | 'sticking' | 'home' | 'held' | 'placed'
+  /** When it is stuck on, on the loop's clock, and where it is pulled in from. */
+  stickAt: number
+  from: Pose
+  /** Where it was left, and when it goes home. */
+  left: Pose
+  homeAt: number
+}
+
+type Hold = {
+  id: number
+  index: number
+  /** The pointer's offset from the magnet's pose, and how far it has moved. */
+  dx: number
+  dy: number
+  moved: number
+  /** How far the magnet may go from its place: it stays about the paragraph. */
+  room: { left: number; right: number; top: number; bottom: number }
+}
+
+export function MagnetPhrase() {
+  const phrase = useRef<HTMLButtonElement>(null)
+  const movers = useRef<(HTMLSpanElement | null)[]>([])
+  const airs = useRef<(HTMLSpanElement | null)[]>([])
+  const reduce = useReducedMotion()
+  const dark = useDark()
+  const tap = useTap(90)
+  const letters = PHRASE.split('').flatMap((char, index) => (char === ' ' ? [] : [index]))
+  const [rest] = useState(() => {
+    const random = mulberry32(7)
+    return PHRASE.split('').map((_, index) => ({
+      turn: (index % 2 === 0 ? 1 : -1) * (1.5 + random() * 3.5),
+      y: jitter(random) * 0.04,
+    }))
+  })
+  // How a magnet sits with nothing moving: what reduced motion keeps.
+  const stillPose = (index: number, em: number): Pose => ({
+    x: 0,
+    y: rest[index].y * em,
+    turn: rest[index].turn,
+    weight: 0,
+  })
+  const restPose = (index: number, seconds: number, em: number): Pose => {
+    const phase = (seconds / WAVE_PERIOD - index / WAVE_LENGTH) * Math.PI * 2
+    const still = stillPose(index, em)
+    return {
+      ...still,
+      y: still.y + 0.025 * Math.sin(phase) * em,
+      turn: still.turn + 1.8 * Math.cos(phase),
+    }
+  }
+  const [field] = useState(() =>
+    createField(PHRASE.split('').map((_, index) => stillPose(index, 16))),
+  )
+  const [magnets] = useState<Magnet[]>(() => {
+    const random = mulberry32(23)
+    return PHRASE.split('').map((_, index) => ({
+      where: 'off',
+      stickAt: 0,
+      from: {
+        x: jitter(random) * 9,
+        y: -12 - random() * 6,
+        turn: (index % 2 === 0 ? -1 : 1) * (12 + random() * 12),
+        weight: STICK_LIFT,
+      },
+      left: { x: 0, y: 0, turn: 0, weight: 0 },
+      homeAt: 0,
+    }))
+  })
+  // The magnets' face has arrived (or isn't coming): they can be stuck on.
+  const [cut, setCut] = useState(false)
+  // On a 1x screen the filter's lighting speckles on letters this small, so it is left out.
+  const [lit, setLit] = useState(true)
+  const started = useRef(false)
+  const last = useRef<{ x: number; y: number; t: number } | null>(null)
+  const hold = useRef<Hold | null>(null)
+  const flicked = useRef(new Set<number>())
+  // Hops still to come, by letter: when each is due on the loop's clock. Never more than one a
+  // letter, so a wave asked for twice is still one wave.
+  const hops = useRef(new Map<number, number>())
+  const clock = useRef(0)
+  const em = useRef(16)
+  const homing = useRef<ReturnType<typeof setTimeout>>(undefined)
+
+  useLayoutEffect(() => {
+    em.current = fontSizeOf(phrase.current)
+    setLit(window.devicePixelRatio >= 2)
+  }, [])
+  useEffect(() => {
+    let live = true
+    void loadMagnetFace(PHRASE).then(() => {
+      if (live) setCut(true)
+    })
+    // A face that is slow to come doesn't keep the magnets off the door: they go on in the page's
+    // own, and take theirs in the same room when it arrives.
+    const late = setTimeout(() => setCut(true), FACE_WAIT)
+    const homes = homing
+    return () => {
+      live = false
+      clearTimeout(late)
+      clearTimeout(homes.current)
+    }
+  }, [])
+
+  const paint = (index: number) => {
+    const pose = poseOf(field, index)
+    const lift = Math.max(0, pose.weight)
+    const move = `translate(${pose.x.toFixed(2)}px, ${pose.y.toFixed(2)}px) rotate(${pose.turn.toFixed(2)}deg) scale(${(1 + LIFT_GROWS * lift).toFixed(3)})`
+    const mover = movers.current[index]
+    if (mover) {
+      mover.style.transform = move
+      mover.style.opacity = magnets[index].where === 'off' ? '0' : '1'
+      mover.style.zIndex = magnets[index].where === 'held' ? '2' : lift > 0.05 ? '1' : ''
+    }
+    // Its shadow falls further and fainter the further it is off the door.
+    const air = airs.current[index]
+    if (air) {
+      air.style.opacity = (Math.min(1, lift) * 0.3).toFixed(3)
+      air.style.transform = `translate(${(2 + lift * 2).toFixed(2)}px, ${(3 + lift * 4).toFixed(2)}px)`
+    }
+  }
+  // With reduced motion the magnets are simply on the door once their face is here.
+  useEffect(() => {
+    if (!reduce || !cut) return
+    for (const index of letters) {
+      if (magnets[index].where === 'off') magnets[index].where = 'home'
+      paint(index)
+    }
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- runs once, as the face arrives
+  }, [reduce, cut])
+
+  // Off screen the loop doesn't run, so nothing is stuck on: the magnets are simply on the door,
+  // where the loop finds them when they come into view.
+  useEffect(() => {
+    if (reduce || !cut) return
+    const timer = setTimeout(() => {
+      if (started.current) return
+      started.current = true
+      for (const index of letters) {
+        magnets[index].where = 'home'
+        setPose(field, index, stillPose(index, em.current))
+        paint(index)
+      }
+    }, LAND_AT + ENTERS_BY)
+    return () => clearTimeout(timer)
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- runs once, as the face arrives
+  }, [reduce, cut])
+
+  /** Every magnet left somewhere goes home `after` seconds from now, one after another. */
+  const sendHome = (after: number) => {
+    let order = 0
+    for (const index of letters)
+      if (magnets[index].where === 'placed')
+        magnets[index].homeAt = clock.current + after + order++ * HOME_EVERY
+    if (!reduce) return
+    // Nothing moves by itself with reduced motion: one timer puts them back, without the hop.
+    clearTimeout(homing.current)
+    homing.current = setTimeout(() => {
+      for (const index of letters) {
+        if (magnets[index].where !== 'placed') continue
+        magnets[index].where = 'home'
+        setPose(field, index, stillPose(index, em.current))
+        paint(index)
+      }
+    }, after * 1000)
+  }
+
+  useFrames(
+    phrase,
+    (dt, seconds) => {
+      clock.current = seconds
+      // The entrance: once the paragraph is in and the face is here, they are stuck on in turn.
+      if (!started.current && cut && seconds >= LAND_AT / 1000) {
+        started.current = true
+        for (const [order, index] of letters.entries())
+          if (magnets[index].where === 'off') magnets[index].stickAt = seconds + order * STICK_EVERY
+      }
+      for (const [index, due] of hops.current) {
+        if (seconds < due) continue
+        hops.current.delete(index)
+        kick(field, index, { y: -200, turn: index % 2 === 0 ? 140 : -140, weight: 7 }, shoveCap)
+      }
+      for (const index of letters) {
+        const magnet = magnets[index]
+        const home = restPose(index, seconds, em.current)
+        if (magnet.where === 'off') {
+          if (!started.current || seconds < magnet.stickAt) continue
+          magnet.where = 'sticking'
+        }
+        if (magnet.where === 'sticking') {
+          // Held off the door, a touch large and askew, it is pulled in faster and faster.
+          const t = Math.min(1, (seconds - magnet.stickAt) / STICK_FOR)
+          const away = 1 - t * t * t
+          setPose(field, index, {
+            x: home.x + magnet.from.x * away,
+            y: home.y + magnet.from.y * away,
+            turn: home.turn + magnet.from.turn * away,
+            weight: magnet.from.weight * away,
+          })
+          if (t >= 1) {
+            // It clacks flat and rocks once.
+            magnet.where = 'home'
+            setSpeed(field, index, { x: 0, y: 0, turn: -magnet.from.turn * 9, weight: -5 })
+          }
+        } else if (magnet.where === 'held')
+          // It follows the pointer by itself; only its turn and its lift are on springs.
+          stepLetter(field, index, { ...poseOf(field, index), turn: 0, weight: 1 }, dropSpring, dt)
+        else if (magnet.where === 'placed') {
+          if (seconds >= magnet.homeAt) {
+            // Back to its place with a little hop off the door.
+            magnet.where = 'home'
+            kick(field, index, { weight: 7 }, shoveCap)
+          } else stepLetter(field, index, magnet.left, dropSpring, dt)
+        } else stepLetter(field, index, home, magnetSpring, dt)
+        // A magnet is never behind the door.
+        const pose = poseOf(field, index)
+        if (pose.weight < -0.35) setPose(field, index, { weight: -0.35 })
+        paint(index)
+      }
+    },
+    !reduce,
+  )
+
+  const hopAll = () => {
+    for (const [order, index] of letters.entries())
+      if (!hops.current.has(index) && magnets[index].where === 'home')
+        hops.current.set(index, clock.current + order * 0.045)
+  }
+
+  const letterAt = (target: EventTarget | null) => {
+    const box = target instanceof Element ? target.closest('[data-letter]') : null
+    const index = box instanceof HTMLElement ? Number(box.dataset.letter) : Number.NaN
+    return Number.isInteger(index) ? index : null
+  }
+
+  /** The pointer hands a share of its speed to the magnets it brushes, nearest most. */
+  const shove = (event: ReactPointerEvent) => {
+    if (reduce || event.pointerType !== 'mouse') return
+    const now = performance.now()
+    const previous = last.current
+    last.current = { x: event.clientX, y: event.clientY, t: now }
+    if (!previous || now - previous.t > 120) return
+    const dt = Math.max(8, now - previous.t) / 1000
+    const vx = (event.clientX - previous.x) / dt
+    const vy = (event.clientY - previous.y) / dt
+    for (const index of letters) {
+      if (hold.current?.index === index || magnets[index].where === 'off') continue
+      const rect = movers.current[index]?.getBoundingClientRect()
+      if (!rect) continue
+      const distance = Math.hypot(
+        rect.left + rect.width / 2 - event.clientX,
+        rect.top + rect.height / 2 - event.clientY,
+      )
+      if (distance > SHOVE_REACH) continue
+      const share = 0.3 * (1 - distance / SHOVE_REACH)
+      kick(field, index, { x: vx * share, y: vy * share, turn: vx * share * 0.7 }, shoveCap)
+    }
+  }
+
+  const flick = (index: number) => {
+    tap()
+    if (magnets[index].where === 'placed') {
+      // A click on a magnet left somewhere sends it home.
+      magnets[index].homeAt = clock.current
+      if (reduce) sendHome(0)
+      return
+    }
+    if (reduce) return
+    // A full turn: the magnet is set a turn back, which looks the same, and springs round.
+    const way = index % 2 === 0 ? 1 : -1
+    const turn = poseOf(field, index).turn
+    if (Math.abs(turn) < 200) setPose(field, index, { turn: turn - 360 * way })
+    kick(field, index, { y: -220, weight: 7 }, shoveCap)
+    flicked.current.add(index)
+    if (flicked.current.size < letters.length) return
+    // Every magnet flicked: the whole phrase hops, one after another.
+    flicked.current.clear()
+    play('success')
+    hopAll()
+  }
+
+  const onPointerDown = (event: ReactPointerEvent) => {
+    const index = letterAt(event.target)
+    const where = index === null ? 'off' : magnets[index].where
+    if (index === null || event.button !== 0 || hold.current || where === 'off') return
+    wakeSound()
+    const box = movers.current[index]?.parentElement?.getBoundingClientRect()
+    // The room a magnet has is the paragraph it is in.
+    const page = phrase.current?.closest('p')?.getBoundingClientRect()
+    if (!box || !page) return
+    event.currentTarget.setPointerCapture(event.pointerId)
+    const pose = poseOf(field, index)
+    const edge = em.current
+    hold.current = {
+      id: event.pointerId,
+      index,
+      dx: event.clientX - pose.x,
+      dy: event.clientY - pose.y,
+      moved: 0,
+      room: {
+        left: page.left - edge - box.left,
+        right: page.right + edge - box.right,
+        top: page.top - edge - box.top,
+        bottom: page.bottom + edge * 1.5 - box.bottom,
+      },
+    }
+  }
+
+  const onPointerMove = (event: ReactPointerEvent) => {
+    const held = hold.current
+    if (!held || held.id !== event.pointerId) {
+      shove(event)
+      return
+    }
+    const pose = poseOf(field, held.index)
+    const x = clamp(event.clientX - held.dx, held.room.left, held.room.right)
+    const y = clamp(event.clientY - held.dy, held.room.top, held.room.bottom)
+    held.moved += Math.hypot(x - pose.x, y - pose.y)
+    if (held.moved < DRAG_FROM) return
+    // Picked up: it comes off the door and goes where the pointer does.
+    magnets[held.index].where = 'held'
+    setPose(field, held.index, { x, y })
+    setSpeed(field, held.index, { x: 0, y: 0 })
+    if (reduce) {
+      setPose(field, held.index, { turn: 0, weight: 1 })
+      paint(held.index)
+    }
+    shove(event)
+  }
+
+  const letGo = (event: ReactPointerEvent) => {
+    const held = hold.current
+    if (!held || held.id !== event.pointerId) return
+    hold.current = null
+    const magnet = magnets[held.index]
+    if (magnet.where !== 'held') {
+      // It never left the door: a click.
+      if (event.type === 'pointerup') flick(held.index)
+      return
+    }
+    tap()
+    const pose = poseOf(field, held.index)
+    const home = stillPose(held.index, em.current)
+    if (Math.hypot(pose.x - home.x, pose.y - home.y) < em.current * 0.4) magnet.where = 'home'
+    else {
+      // Left where it was let go, a little askew, as a magnet put down is.
+      magnet.where = 'placed'
+      magnet.left = { x: pose.x, y: pose.y, turn: home.turn * 2.4, weight: 0 }
+    }
+    if (reduce) {
+      setPose(field, held.index, magnet.where === 'home' ? home : magnet.left)
+      paint(held.index)
+    }
+    sendHome(LINGERS)
+  }
+
+  const onClick = (event: ReactMouseEvent) => {
+    // A pointer's click was a magnet's own, on its pointer events. Enter or Space, which has no
+    // magnet, hops them all.
+    if (event.detail > 0) return
+    wakeSound()
+    tap()
+    if (!reduce) hopAll()
+  }
+
+  const onKeyDown = (event: ReactKeyboardEvent) => {
+    if (event.key === 'Escape') {
+      sendHome(0)
+      return
+    }
+    // The arrow keys shove the lot, as a hand swept through them would.
+    const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[
+      event.key
+    ]
+    if (!way || reduce) return
+    event.preventDefault()
+    if (!event.repeat) tap('subtle')
+    for (const index of letters)
+      if (magnets[index].where === 'home' || magnets[index].where === 'placed')
+        kick(
+          field,
+          index,
+          { x: way[0] * 170, y: way[1] * 170, turn: (way[0] || way[1]) * (index % 2 ? 150 : -90) },
+          shoveCap,
+        )
+    sendHome(LINGERS)
+  }
+
+  return (
+    <>
+      <MagnetFilter id={MAGNET_FILTER} dark={dark} lit={lit} />
+      <button
+        ref={phrase}
+        type="button"
+        aria-label={PHRASE}
+        onClick={onClick}
+        onKeyDown={onKeyDown}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={letGo}
+        onPointerCancel={letGo}
+        onPointerLeave={() => {
+          last.current = null
+        }}
+        className="inline cursor-grab rounded-sm select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus-ring active:cursor-grabbing"
+      >
+        {/* Each word holds together, so the line only breaks between words. */}
+        {PHRASE.split(' ').map((part, word, words) => {
+          const offset = words.slice(0, word).join(' ').length + (word > 0 ? 1 : 0)
+          return (
+            <span key={part} className="whitespace-nowrap">
+              {word > 0 && ' '}
+              {part.split('').map((char, at) => {
+                const index = offset + at
+                const tone = phraseTones[index] ?? 'red'
+                return (
+                  // The magnet's room: its advance in its own face, whether or not the face has
+                  // arrived, and a line of its own height, so the text's line stays as it is.
+                  // Only the magnet takes the pointer, wherever it has got to, not its room.
+                  <span
+                    key={index}
+                    data-letter={index}
+                    aria-hidden="true"
+                    className="pointer-events-none mx-[0.035em] inline-block touch-none text-center leading-none font-bold"
+                    style={{
+                      width: `${magnetAdvance(char)}em`,
+                      fontSize: `${MAGNET_SIZE}em`,
+                      fontFamily: `"${MAGNET_FAMILY}", Allo, sans-serif`,
+                    }}
+                  >
+                    <span
+                      ref={(element) => {
+                        movers.current[index] = element
+                      }}
+                      className="pointer-events-auto relative -mx-[1em] inline-block will-change-transform"
+                      style={{ opacity: 0 }}
+                    >
+                      <span
+                        ref={(element) => {
+                          airs.current[index] = element
+                        }}
+                        className="ink-magnet-air absolute inset-0"
+                        style={{ opacity: 0 }}
+                      >
+                        {char}
+                      </span>
+                      <span
+                        className="relative inline-block"
+                        style={{
+                          color: magnetTones[tone][dark ? 1 : 0],
+                          filter: `url(#${MAGNET_FILTER})`,
+                        }}
+                      >
+                        {char}
+                      </span>
+                    </span>
+                  </span>
+                )
+              })}
+            </span>
+          )
+        })}
+      </button>
+    </>
+  )
+}

@@ -1,39 +1,7 @@
-/* Styles for the type batch's first four concepts (src/dev/inline/concepts/type-a.tsx). */
-
-/* Play-dough: each letter's colour, weight and fit follow two numbers its engine sets, how hard it
-   is pressed (--p) and how much of the passing sheen is on it (--s), from a hue of its own (--h). */
-.type-dough {
-  --dough-l: 0.6;
-  --dough-c: 0.21;
-  --dough-press-l: -0.1;
-  --dough-press-c: 0.04;
-  --dough-sheen-l: 0.16;
-  --dough-sheen-c: -0.05;
-}
-
-:root.dark .type-dough {
-  --dough-l: 0.76;
-  --dough-c: 0.16;
-  --dough-press-l: 0.1;
-  --dough-press-c: 0.03;
-  --dough-sheen-l: 0.13;
-  --dough-sheen-c: -0.06;
-}
-
-.type-dough-letter {
-  color: oklch(
-    calc(var(--dough-l) + var(--dough-press-l) * var(--p, 0) + var(--dough-sheen-l) * var(--s, 0))
-      calc(var(--dough-c) + var(--dough-press-c) * var(--p, 0) + var(--dough-sheen-c) * var(--s, 0))
-      var(--h, 20)
-  );
-  font-variation-settings:
-    'wght' calc(540 + 310 * var(--p, 0) + 110 * var(--s, 0)),
-    'opsz' calc(16 - 5 * var(--p, 0));
-  letter-spacing: calc(-0.031em * var(--p, 0) - 0.008em * var(--s, 0));
-}
+/* Styles for the type batch's first file (src/dev/inline/concepts/type-a.tsx). */
 
 /* Hearts in the dots: an i in two copies, its stem and its dot, so the dot can be rose and beat.
-   The cut and the dot's centre are Geist Serif's own (its dot spans 607 to 717 of 1000 above the
+   The cut and the dot's place are Geist Serif's own (its dot spans 607 to 717 of 1000 above the
    baseline over a 545 stem, at 1.0302 of the font size once its x-height matches Allo's), placed
    from the line's middle so they hold at any leading. */
 .type-heart {
@@ -47,35 +15,39 @@
   clip-path: inset(var(--heart-cut) -1em -1em -1em);
 }
 
+/* The dot grows from its foot, up and to both sides, so a heart of any size stands on the stem
+   as the dot did and never sinks into it. */
 .type-heart-dot {
   position: absolute;
   inset: 0;
   clip-path: inset(-1em -1em calc(100% - var(--heart-cut)) -1em);
-  transform-origin: 51% calc(0.5lh - 0.316em);
+  transform-origin: 51% calc(0.5lh - 0.262em);
   transition:
     color 240ms ease,
     scale var(--heart-spring-duration, 0.5s) var(--heart-spring, ease);
 }
 
-/* The full stop is all dot. */
+/* The full stop is all dot. It grows from its foot too, and away from the word, so it stays on
+   the baseline and clear of the r. */
 .type-heart-stop {
   display: inline-block;
-  transform-origin: 50% calc(0.5lh + 0.308em);
+  transform-origin: 30% calc(0.5lh + 0.362em);
   transition:
     color 240ms ease,
     scale var(--heart-spring-duration, 0.5s) var(--heart-spring, ease);
 }
 
-/* A heart is drawn a little larger than the dot it replaces, or at text size it reads as a dot. */
+/* A heart the size of the dot it replaces reads as a dot at text size, so it is drawn at more
+   than twice that: about a third of the x-height across, a heart at a glance. */
 .type-hearts[data-hearts] .type-heart-dot,
 .type-hearts[data-hearts] .type-heart-stop {
   color: oklch(0.63 0.24 14);
-  scale: 1.4;
+  scale: 2.3;
 }
 
 :root.dark .type-hearts[data-hearts] .type-heart-dot,
 :root.dark .type-hearts[data-hearts] .type-heart-stop {
-  color: oklch(0.72 0.2 12);
+  color: oklch(0.69 0.235 13);
 }
 
 /* A slow heartbeat, each dot a moment after the one before, only while on screen. */
@@ -92,35 +64,34 @@
     transform: scale(1);
   }
   9% {
-    transform: scale(1.32);
+    transform: scale(1.2);
   }
   18% {
-    transform: scale(1.04);
+    transform: scale(1.03);
   }
   26% {
-    transform: scale(1.2);
+    transform: scale(1.12);
   }
 }
 
 /* Under the pointer the hearts swell and hold. */
 .type-hearts[data-hearts][data-near] .type-heart-dot,
 .type-hearts[data-hearts][data-near] .type-heart-stop {
-  scale: 1.95;
+  scale: 2.9;
 }
 
-/* Three personalities, one family: each word's own colour, and the plain one they share. */
-.type-trio {
-  --trio-base: var(--color-neutral-900);
-  --trio-casual: oklch(0.63 0.22 40);
-  --trio-mono: oklch(0.53 0.24 262);
-  --trio-semi: oklch(0.56 0.15 160);
+/* Design, engineering and product set apart: the one accent every variation spends, and where
+   an underline runs, a little under the baseline of the line its word is on. */
+.type-disc {
+  --disc-accent: oklch(0.57 0.21 32);
 }
 
-:root.dark .type-trio {
-  --trio-base: var(--color-neutral-100);
-  --trio-casual: oklch(0.77 0.17 55);
-  --trio-mono: oklch(0.73 0.16 255);
-  --trio-semi: oklch(0.79 0.17 162);
+:root.dark .type-disc {
+  --disc-accent: oklch(0.76 0.17 45);
+}
+
+.type-disc-rule {
+  top: calc(0.5lh + 0.39em);
 }
 
 /* Figma's selection on “how”: a face rolls in as the last one rolls out, a letter at a time. */

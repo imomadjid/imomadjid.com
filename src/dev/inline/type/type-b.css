@@ -102,52 +102,10 @@
   }
 }
 
-/* "Imo" in Dia's colours, flowing slowly: one tile of the gradient a cycle, so it loops unseen. */
-.type-b-dia {
-  background-repeat: no-repeat, repeat-x;
-  background-size:
-    100% 100%,
-    var(--dia-tile) 100%;
-  animation: type-b-dia 22s linear infinite;
-  animation-play-state: var(--type-b-play, paused);
-}
-
-@keyframes type-b-dia {
-  from {
-    background-position:
-      0 0,
-      0 0;
-  }
-  to {
-    background-position:
-      0 0,
-      calc(-1 * var(--dia-tile)) 0;
-  }
-}
-
-/* Light crossing the lenses of Steve's glasses, now and then. */
-.type-b-glint {
-  translate: -14px 0;
-  animation: type-b-glint 7s ease-in-out infinite;
-  animation-play-state: var(--type-b-play, paused);
-}
-
-@keyframes type-b-glint {
-  0%,
-  72% {
-    translate: -14px 0;
-  }
-  100% {
-    translate: 14px 0;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .type-b-bob,
   .type-b-sway,
-  .type-b-stride,
-  .type-b-dia,
-  .type-b-glint {
+  .type-b-stride {
     animation: none;
   }
 
