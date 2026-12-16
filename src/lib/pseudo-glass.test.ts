@@ -31,7 +31,11 @@ void test('the essay quotes the snippet at its minified size', () => {
   })
   const kb = (bytes: number) => (bytes / 1000).toFixed(1)
   assert.deepEqual(
-    { kb: kb(code.length), gzipKb: kb(gzipSync(code).length) },
+    {
+      sourceKb: kb(Buffer.byteLength(snippet)),
+      kb: kb(code.length),
+      gzipKb: kb(gzipSync(code).length),
+    },
     snippetSize,
     'update snippetSize in src/lib/pseudo-glass.ts, and check the essay still reads right',
   )
