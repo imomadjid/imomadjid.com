@@ -430,11 +430,13 @@
      11.2 to 6.8 levels in light, 29.7 to 5.9 in dark, and on the desktop stage, left out of the
      fit, 11.0 to 7.2 and 24.2 to 5.7. iOS's dark glass follows its backdrop nearly 1:1 below
      about 80 and at under half the slope above, which no single filter does, so the knee is its
-     own layer: the backdrop clipped at 80 by two brightness steps (a filter clamps between
-     steps) at 40%, under the frost. Below the knee it changes nothing, so on a flat wall darker
+     own layer: the backdrop clipped at 80 by two brightness steps at 40%, under the frost. Chromium
+     clamps between filter steps; Safari merges neighbouring brightness steps unclamped, and only
+     a blur between them (0.5px, which the frost over it hides) makes it clamp (checked in the iOS
+     27.2 simulator). Below the knee it changes nothing, so on a flat wall darker
      than 80, the site's, the glass is as fitted; blur changes nothing on a flat wall either. */
   --glass-frost: blur(10px) saturate(1.5);
-  --glass-knee-dark: brightness(3.1875) brightness(0.3137);
+  --glass-knee-dark: brightness(3.1875) blur(0.5px) brightness(0.3137);
   --glass-knee-share-dark: 0.4;
   --glass-fill: var(--glass-fill-light);
   --glass-shadow: var(--glass-shadow-light);

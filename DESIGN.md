@@ -151,8 +151,9 @@ glass at 3x (`tools/glass-tints`, its `plain` swatch, scored by `plainfit.py`).
   `#171717` wall. Keep it a white alpha fill; `mix-blend-mode: plus-lighter` breaks under the
   buttons' `isolate`.
 - **The frost** (`--glass-frost`, `blur(10px) saturate(1.5)` in both themes) and, in dark, the
-  **knee** (`--glass-knee-dark`: the backdrop clipped at 80 by two `brightness()` steps, which a
-  filter clamps between, at 40% under the frost) are fitted to the Photos captures over the Tokyo
+  **knee** (`--glass-knee-dark`: the backdrop clipped at 80 by two `brightness()` steps, at 40% under the frost; Safari
+  merges neighbouring brightness steps without clamping, so a `blur(0.5px)` between them, hidden
+  by the frost, makes it clamp) are fitted to the Photos captures over the Tokyo
   street (`tools/glass-compare`): inside the glass, away from the symbols, mean error 11.2 to 6.8
   levels in light and 29.7 to 5.9 in dark, and on the desktop stage, left out of the fit, 11.0 to
   7.2 and 24.2 to 5.7. iOS's dark glass follows its backdrop nearly 1:1 below about 80 and at under
