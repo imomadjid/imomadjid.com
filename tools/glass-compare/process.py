@@ -11,7 +11,7 @@ from PIL import Image
 shots, out = Path(sys.argv[1]), Path(sys.argv[2])
 out.mkdir(parents=True, exist_ok=True)
 # Screen scale and stage size in points; the fixture puts every stage at (30, 120) pt.
-stages = {'phone': (3, 342, 300), 'desktop': (2, 544, 340)}
+stages = {'phone': (3, 362, 320), 'desktop': (2, 544, 340)}
 
 for stage, (scale, w, h) in stages.items():
     box = (30 * scale, 120 * scale, (30 + w) * scale, (120 + h) * scale)
