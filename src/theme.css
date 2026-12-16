@@ -142,17 +142,29 @@
   }
 }
 
-/* Tint amount, after iOS 27's Tint Amount slider (Settings, Appearance, Liquid Glass): glass-0 to
-   glass-50 are the default glass, as iOS's doesn't change below its 50% default on flat
-   backdrops; glass-75 and glass-100 (Tinted) turn it more opaque. Swaps --glass-fill only, so it
-   cascades to the glass inside the element and follows the theme as the fill does. The fills
-   are in styles.css, from src/lib/glass-amount.ts. */
+/* Tint amount, after iOS 27's Tint Amount slider (Settings, Appearance, Liquid Glass): glass-0
+   (Clear) and glass-25 are clearer and less frosted than the default glass (50%), glass-75 and
+   glass-100 (Tinted) more opaque and, at 100, more frosted. Each swaps the fill and frost
+   tokens, so it cascades to the glass inside the element and follows the theme as the fill
+   does. The tokens are in styles.css, from src/lib/glass-amount.ts. */
+@utility glass-0 {
+  --glass-fill: var(--glass-fill-0);
+  --glass-frost: var(--glass-frost-0);
+}
+
+@utility glass-25 {
+  --glass-fill: var(--glass-fill-25);
+  --glass-frost: var(--glass-frost-25);
+}
+
 @utility glass-75 {
   --glass-fill: var(--glass-fill-75);
 }
 
 @utility glass-100 {
   --glass-fill: var(--glass-fill-100);
+  --glass-frost: var(--glass-frost-100);
+  --glass-knee-share: var(--glass-knee-share-100);
 }
 
 /* Glass cards (the Doohickeys cards and the open card's frame): static glass with the card

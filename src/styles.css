@@ -265,10 +265,11 @@
   --destructive: #dc2626;
   --fluid-accent: #6b97ff;
   /* Static liquid glass, fitted against iOS 27 simulator captures of untinted .regular glass on
-     white and on #f2f1f6 at 3x (tools/glass-tints, capture.sh with the plain swatch). The fill
-     lets about 39% of the backdrop through (solved per row from both backdrops): white in a
+     white and on #f2f1f6 at 3x (tools/glass-tints, capture.sh with the plain swatch): white in a
      thin top and bottom shine, dipping to a lighter grey band 12-20% down; the band scales
-     with height while the edge shine stays in px. Shadow layers, top first: the hairline,
+     with height while the edge shine stays in px. Its body lets about 45% of the backdrop
+     through, set over #808080 and a photo (src/lib/glass-amount.ts), as a near-white fill looks
+     the same over white at any opacity. Shadow layers, top first: the hairline,
      drawn outside the shape as iOS 27 does, darker on the sides, then the specular glints, the
      side falloff and the drop shadow. */
   --glass-fill-light: linear-gradient(
@@ -276,19 +277,19 @@
     rgb(255 255 255 / 1) 0.5px,
     rgb(254 254 254 / 0.92) 0.7px,
     rgb(252 252 252 / 0.73) 1px,
-    rgb(252 252 252 / 0.61) 2px,
-    rgb(251 251 251 / 0.61) 2.5px,
-    rgb(249 249 249 / 0.61) 3.7px,
-    rgb(247 247 247 / 0.61) 5.3px,
-    rgb(245 245 245 / 0.61) 12%,
-    rgb(245 245 245 / 0.61) 20%,
-    rgb(248 248 248 / 0.61) 24.5%,
-    rgb(251 251 251 / 0.61) 30%,
-    rgb(252 252 252 / 0.61) 34%,
-    rgb(252 252 252 / 0.61) calc(100% - 3.5px),
-    rgb(251 251 251 / 0.63) calc(100% - 2.8px),
-    rgb(251 251 251 / 0.63) calc(100% - 2.4px),
-    rgb(252 252 252 / 0.63) calc(100% - 1.9px),
+    rgb(252 252 252 / 0.549) 2px,
+    rgb(251 251 251 / 0.549) 2.5px,
+    rgb(249 249 249 / 0.549) 3.7px,
+    rgb(247 247 247 / 0.549) 5.3px,
+    rgb(245 245 245 / 0.549) 12%,
+    rgb(245 245 245 / 0.549) 20%,
+    rgb(248 248 248 / 0.549) 24.5%,
+    rgb(251 251 251 / 0.549) 30%,
+    rgb(252 252 252 / 0.549) 34%,
+    rgb(252 252 252 / 0.549) calc(100% - 3.5px),
+    rgb(251 251 251 / 0.567) calc(100% - 2.8px),
+    rgb(251 251 251 / 0.567) calc(100% - 2.4px),
+    rgb(252 252 252 / 0.567) calc(100% - 1.9px),
     rgb(252 252 252 / 0.69) calc(100% - 1.18px),
     rgb(254 254 254 / 0.94) calc(100% - 0.86px),
     rgb(255 255 255 / 1) calc(100% - 0.63px)
@@ -298,32 +299,34 @@
     inset 0 1px 0 rgb(255 255 255 / 0.625), inset 0 -0.4px 0 rgb(255 255 255 / 0.625),
     inset 16px 0 8px -8px rgb(0 0 0 / 0.016), inset -16px 0 8px -8px rgb(0 0 0 / 0.016),
     0 9px 12px -2px rgb(0 0 0 / 0.018);
-  /* Tint amount fills (glass-75, glass-100), after iOS 27's Tint Amount slider (Settings,
-     Appearance, Liquid Glass), from Clear at 0% to Tinted at 100%, the fills above being its 50%
-     default. Written by tools/glass-tints/amount.ts from the fills above and the model in
-     src/lib/glass-amount.ts, fitted to iOS 27 simulator captures at 0 to 100%: below 50% iOS
-     doesn't change on these flat backdrops, and above it lays the scheme's base under the glass
-     (and in dark dims its added light midway), folded into each stop here. Scored as plainfit.py
-     scores the fills above, light and dark: 0.74 and 0.92 levels at 75%, 0.76 and 0.90 at 100%,
-     where the default fill scores 0.86 and 6.67, and 1.40 and 7.16. */
+  /* Tint amount fills (glass-0, glass-25, glass-75, glass-100), after iOS 27's Tint Amount slider
+     (Settings, Appearance, Liquid Glass), from Clear at 0% to Tinted at 100%, the fills above
+     being its 50% default. Written by tools/glass-tints/amount.ts from the fills above and the
+     model in src/lib/glass-amount.ts, fitted to iOS 27 simulator captures at 0 to 100% on flat
+     backdrops and over a photo: above 50% iOS lays the scheme's base under the glass (and in dark
+     dims its added light midway), folded into each stop here, and light glass's body is clearer
+     the lower the amount. Dark's fill doesn't change below 50%, so it has no -0 or -25. Inside the
+     glass, light over white, #f2f1f6 and #808080 stays within 1.2 levels of iOS at every amount
+     and dark over #1c1c1e and black within 2; over the photo, light is within 7.7, 5.7, 3.5, 2.1
+     and 1.3 levels at 0, 25, 50, 75 and 100%, and dark within 8.6, 7.4, 5.4, 3.3 and 3.2. */
   --glass-fill-light-75: linear-gradient(
     to bottom,
     rgb(255 255 255 / 1) 0.5px,
     rgb(254 254 254 / 0.93) 0.7px,
     rgb(252.1 252.1 252.1 / 0.764) 1px,
-    rgb(252.2 252.2 252.2 / 0.659) 2px,
-    rgb(251.3 251.3 251.3 / 0.659) 2.5px,
-    rgb(249.4 249.4 249.4 / 0.659) 3.7px,
-    rgb(247.6 247.6 247.6 / 0.659) 5.3px,
-    rgb(245.7 245.7 245.7 / 0.659) 12%,
-    rgb(245.7 245.7 245.7 / 0.659) 20%,
-    rgb(248.5 248.5 248.5 / 0.659) 24.5%,
-    rgb(251.3 251.3 251.3 / 0.659) 30%,
-    rgb(252.2 252.2 252.2 / 0.659) 34%,
-    rgb(252.2 252.2 252.2 / 0.659) calc(100% - 3.5px),
-    rgb(251.3 251.3 251.3 / 0.676) calc(100% - 2.8px),
-    rgb(251.3 251.3 251.3 / 0.676) calc(100% - 2.4px),
-    rgb(252.2 252.2 252.2 / 0.676) calc(100% - 1.9px),
+    rgb(252.2 252.2 252.2 / 0.626) 2px,
+    rgb(251.3 251.3 251.3 / 0.626) 2.5px,
+    rgb(249.4 249.4 249.4 / 0.626) 3.7px,
+    rgb(247.6 247.6 247.6 / 0.626) 5.3px,
+    rgb(245.7 245.7 245.7 / 0.626) 12%,
+    rgb(245.7 245.7 245.7 / 0.626) 20%,
+    rgb(248.5 248.5 248.5 / 0.626) 24.5%,
+    rgb(251.3 251.3 251.3 / 0.626) 30%,
+    rgb(252.2 252.2 252.2 / 0.626) 34%,
+    rgb(252.2 252.2 252.2 / 0.626) calc(100% - 3.5px),
+    rgb(251.3 251.3 251.3 / 0.642) calc(100% - 2.8px),
+    rgb(251.3 251.3 251.3 / 0.642) calc(100% - 2.4px),
+    rgb(252.2 252.2 252.2 / 0.642) calc(100% - 1.9px),
     rgb(252.2 252.2 252.2 / 0.729) calc(100% - 1.18px),
     rgb(254 254 254 / 0.948) calc(100% - 0.86px),
     rgb(255 255 255 / 1) calc(100% - 0.63px)
@@ -333,21 +336,65 @@
     rgb(255 255 255 / 1) 0.5px,
     rgb(254 254 254 / 0.96) 0.7px,
     rgb(252.5 252.5 252.5 / 0.865) 1px,
-    rgb(252.7 252.7 252.7 / 0.805) 2px,
-    rgb(252 252 252 / 0.805) 2.5px,
-    rgb(250.5 250.5 250.5 / 0.805) 3.7px,
-    rgb(248.9 248.9 248.9 / 0.805) 5.3px,
-    rgb(247.4 247.4 247.4 / 0.805) 12%,
-    rgb(247.4 247.4 247.4 / 0.805) 20%,
-    rgb(249.7 249.7 249.7 / 0.805) 24.5%,
-    rgb(252 252 252 / 0.805) 30%,
-    rgb(252.7 252.7 252.7 / 0.805) 34%,
-    rgb(252.7 252.7 252.7 / 0.805) calc(100% - 3.5px),
-    rgb(251.9 251.9 251.9 / 0.815) calc(100% - 2.8px),
-    rgb(251.9 251.9 251.9 / 0.815) calc(100% - 2.4px),
-    rgb(252.7 252.7 252.7 / 0.815) calc(100% - 1.9px),
+    rgb(252.7 252.7 252.7 / 0.724) 2px,
+    rgb(252 252 252 / 0.724) 2.5px,
+    rgb(250.5 250.5 250.5 / 0.724) 3.7px,
+    rgb(248.9 248.9 248.9 / 0.724) 5.3px,
+    rgb(247.4 247.4 247.4 / 0.724) 12%,
+    rgb(247.4 247.4 247.4 / 0.724) 20%,
+    rgb(249.7 249.7 249.7 / 0.724) 24.5%,
+    rgb(252 252 252 / 0.724) 30%,
+    rgb(252.7 252.7 252.7 / 0.724) 34%,
+    rgb(252.7 252.7 252.7 / 0.724) calc(100% - 3.5px),
+    rgb(251.9 251.9 251.9 / 0.733) calc(100% - 2.8px),
+    rgb(251.9 251.9 251.9 / 0.733) calc(100% - 2.4px),
+    rgb(252.7 252.7 252.7 / 0.733) calc(100% - 1.9px),
     rgb(252.6 252.6 252.6 / 0.845) calc(100% - 1.18px),
     rgb(254 254 254 / 0.97) calc(100% - 0.86px),
+    rgb(255 255 255 / 1) calc(100% - 0.63px)
+  );
+  --glass-fill-light-0: linear-gradient(
+    to bottom,
+    rgb(255 255 255 / 1) 0.5px,
+    rgb(254 254 254 / 0.92) 0.7px,
+    rgb(252 252 252 / 0.73) 1px,
+    rgb(252 252 252 / 0.427) 2px,
+    rgb(251 251 251 / 0.427) 2.5px,
+    rgb(249 249 249 / 0.427) 3.7px,
+    rgb(247 247 247 / 0.427) 5.3px,
+    rgb(245 245 245 / 0.427) 12%,
+    rgb(245 245 245 / 0.427) 20%,
+    rgb(248 248 248 / 0.427) 24.5%,
+    rgb(251 251 251 / 0.427) 30%,
+    rgb(252 252 252 / 0.427) 34%,
+    rgb(252 252 252 / 0.427) calc(100% - 3.5px),
+    rgb(251 251 251 / 0.441) calc(100% - 2.8px),
+    rgb(251 251 251 / 0.441) calc(100% - 2.4px),
+    rgb(252 252 252 / 0.441) calc(100% - 1.9px),
+    rgb(252 252 252 / 0.69) calc(100% - 1.18px),
+    rgb(254 254 254 / 0.94) calc(100% - 0.86px),
+    rgb(255 255 255 / 1) calc(100% - 0.63px)
+  );
+  --glass-fill-light-25: linear-gradient(
+    to bottom,
+    rgb(255 255 255 / 1) 0.5px,
+    rgb(254 254 254 / 0.92) 0.7px,
+    rgb(252 252 252 / 0.73) 1px,
+    rgb(252 252 252 / 0.488) 2px,
+    rgb(251 251 251 / 0.488) 2.5px,
+    rgb(249 249 249 / 0.488) 3.7px,
+    rgb(247 247 247 / 0.488) 5.3px,
+    rgb(245 245 245 / 0.488) 12%,
+    rgb(245 245 245 / 0.488) 20%,
+    rgb(248 248 248 / 0.488) 24.5%,
+    rgb(251 251 251 / 0.488) 30%,
+    rgb(252 252 252 / 0.488) 34%,
+    rgb(252 252 252 / 0.488) calc(100% - 3.5px),
+    rgb(251 251 251 / 0.504) calc(100% - 2.8px),
+    rgb(251 251 251 / 0.504) calc(100% - 2.4px),
+    rgb(252 252 252 / 0.504) calc(100% - 1.9px),
+    rgb(252 252 252 / 0.69) calc(100% - 1.18px),
+    rgb(254 254 254 / 0.94) calc(100% - 0.86px),
     rgb(255 255 255 / 1) calc(100% - 0.63px)
   );
   /* Tinted glass, fitted to iOS 27 simulator captures at 3x (tools/glass-tints): an opaque
@@ -542,24 +589,34 @@
   /* The frost (glass-surface's ::before and ::after): what's behind the glass blurred and
      saturated under the fill, and in dark its brights pulled down past a knee first, as iOS 27's
      regular glass does over a photo. Fitted to the Photos captures over the Tokyo street
-     (tools/glass-compare), phone stage, scored inside the glass away from its symbols: mean error
-     11.2 to 6.8 levels in light, 29.7 to 5.9 in dark, and on the desktop stage, left out of the
-     fit, 11.0 to 7.2 and 24.2 to 5.7. iOS's dark glass follows its backdrop nearly 1:1 below
+     (tools/glass-compare) and the tint amount captures over three bands of the same photo
+     (src/lib/glass-amount.ts), scored inside the glass away from its symbols: on the phone stage
+     mean error 11.2 to 4.1 levels in light, 29.7 to 5.5 in dark, and on the desktop stage 11.0 to
+     3.7 and 24.2 to 4.7. iOS's dark glass follows its backdrop nearly 1:1 below
      about 80 and at under half the slope above, which no single filter does, so the knee is its
      own layer: the backdrop clipped at 80 by two brightness steps at 40%, under the frost. Chromium
      clamps between filter steps; Safari merges neighbouring brightness steps unclamped, and only
      a blur between them (0.5px, which the frost over it hides) makes it clamp (checked in the iOS
      27.2 simulator). Below the knee it changes nothing, so on a flat wall darker
      than 80, the site's, the glass is as fitted; blur changes nothing on a flat wall either. */
-  --glass-frost: blur(10px) saturate(1.5);
+  --glass-frost: blur(12px) saturate(2);
   --glass-knee-dark: brightness(3.1875) blur(0.5px) brightness(0.3137);
   --glass-knee-share-dark: 0.4;
+  /* The frost and the dark knee's share at each tint amount with a utility (glass-0, glass-25,
+     glass-100; glass-75 keeps the default's), from src/lib/glass-amount.ts. */
+  --glass-frost-0: blur(1px) saturate(2);
+  --glass-frost-25: blur(6px) saturate(2);
+  --glass-frost-100: blur(15px) saturate(2);
+  --glass-knee-share-dark-100: 0.2;
   --glass-fill: var(--glass-fill-light);
   --glass-shadow: var(--glass-shadow-light);
   --glass-tint-ring: var(--glass-tint-ring-light);
   --glass-tint-shadow: var(--glass-tint-shadow-light);
+  --glass-fill-0: var(--glass-fill-light-0);
+  --glass-fill-25: var(--glass-fill-light-25);
   --glass-fill-75: var(--glass-fill-light-75);
   --glass-fill-100: var(--glass-fill-light-100);
+  --glass-knee-share-100: 0;
   --glass-tint-lift: var(--glass-tint-lift-light);
   --glass-card-shade: transparent;
   --glass-card-shadow: var(--glass-shadow-light);
@@ -636,8 +693,11 @@
   --glass-shadow: var(--glass-shadow-dark);
   --glass-tint-ring: var(--glass-tint-ring-dark);
   --glass-tint-shadow: var(--glass-tint-shadow-dark);
+  --glass-fill-0: var(--glass-fill-dark);
+  --glass-fill-25: var(--glass-fill-dark);
   --glass-fill-75: var(--glass-fill-dark-75);
   --glass-fill-100: var(--glass-fill-dark-100);
+  --glass-knee-share-100: var(--glass-knee-share-dark-100);
   --glass-tint-lift: var(--glass-tint-lift-dark);
   --glass-card-shade: var(--glass-card-shade-dark);
   --glass-card-shadow: var(--glass-card-shadow-dark);
@@ -650,8 +710,11 @@
   --glass-shadow: var(--glass-shadow-light);
   --glass-tint-ring: var(--glass-tint-ring-light);
   --glass-tint-shadow: var(--glass-tint-shadow-light);
+  --glass-fill-0: var(--glass-fill-light-0);
+  --glass-fill-25: var(--glass-fill-light-25);
   --glass-fill-75: var(--glass-fill-light-75);
   --glass-fill-100: var(--glass-fill-light-100);
+  --glass-knee-share-100: 0;
   --glass-tint-lift: var(--glass-tint-lift-light);
   --glass-card-shade: transparent;
   --glass-card-shadow: var(--glass-shadow-light);
