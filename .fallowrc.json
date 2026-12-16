@@ -38,6 +38,7 @@
   "entry": [
     "tools/gallery/metadata.ts",
     "tools/glass-live/scenes.ts",
+    "tools/glass-tints/amount.ts",
     "tools/glass-live/shoot.ts",
     "tools/glass-live/motion.ts",
     "tools/glass-live/lag.ts",
