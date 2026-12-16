@@ -12,7 +12,7 @@ export const concepts: InlineConcept[] = [
     changed:
       'The address field now sits in the middle of the window, balanced by Safari’s share, new-tab and tab-overview buttons on the right, and a long host fades out at its end instead of ending in an ellipsis. The Academy’s window shows a capture of the BINUS Academy site’s top instead of a blank page.',
     needs:
-      'Whether the homepage’s Academy pill should link to the BINUS site too (it links to developer.apple.com/academies). The three pages are captures from 16 December 2026, stand-ins until Imo picks his own; the BINUS site has no dark theme, so its page stays light in dark mode.',
+      'The three pages are captures from 16 December 2026, stand-ins until Imo picks his own; the BINUS site has no dark theme, so its page stays light in dark mode.',
     Demo: BrowserPreview,
   },
 ]
