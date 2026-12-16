@@ -2,14 +2,14 @@ import type { CSSProperties } from 'react'
 
 import { SampleButton } from '#/components/doohickey-sample'
 import { WordReveal } from '#/components/word-reveal'
-import { type Doohickey, doohickeyById, madeLabel } from '#/lib/doohickeys'
+import { type Doohickey, cardFill, doohickeyById, madeLabel } from '#/lib/doohickeys'
 import { figuresClass } from '#/lib/figures'
 import { cn } from '#/lib/utils'
 
 /**
  * The open card as a visit straight to /doohickeys/<id> first paints it, from the server's HTML,
  * before the open view's code has loaded: the page's colour over the whole page, the open card's
- * glass at its place with what it holds, and its name (the contents above it are the homepage's
+ * card at its place with what it holds, and its name (the contents above it are the homepage's
  * own, already in their doohickey rows). Without it the homepage showed first and the
  * open card popped in over it. Its boxes mirror `wideRect` in src/lib/doohickey-flight.ts (the
  * homepage's column, 34rem at most, 24 px in from the sides and centred; 24 px down, 48 px from
@@ -22,7 +22,9 @@ export function DoohickeyCover({ id }: { id: string }) {
   return (
     <div data-doohickey-cover aria-hidden="true" inert className="fixed inset-0 z-40 bg-surface-1">
       <div className="absolute inset-x-0 top-6 bottom-0 flex flex-col sm:top-12 pointer-coarse:top-14 sm:pointer-coarse:top-14">
-        <div className="mx-auto flex h-[50dvh] w-[min(100%_-_3rem,34rem)] shrink-0 items-center justify-center rounded-2xl glass-surface glass-card">
+        <div
+          className={`mx-auto flex h-[50dvh] w-[min(100%_-_3rem,34rem)] shrink-0 items-center justify-center rounded-2xl ${cardFill}`}
+        >
           {doohickey?.sample === 'button' && <SampleButton inCard />}
         </div>
         <DoohickeyText name={doohickey?.name} made={doohickey?.made} />

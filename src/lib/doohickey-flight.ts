@@ -4,25 +4,20 @@ import type { AnimationPlaybackControls, MotionValue, ValueAnimationTransition }
 import { doohickeyTuning as tuning } from '#/lib/doohickey-settings'
 import type { Rect } from '#/lib/gallery-flight-geometry'
 import { fullScaleRect, recedePage } from '#/lib/page-recede'
-import { glassPanes } from '#/lib/sunlit-scene'
 import { toMotion } from '#/lib/transition'
 
 // A doohickey's open view flying out of its card and back (src/components/doohickey-view.tsx).
 
-// The card's corner radius (rounded-2xl), which its glass keeps as it grows into the open card.
+// The card's corner radius (rounded-2xl), which it keeps as it grows into the open card.
 const cardRadius = 16
 
-/** How far a card's glass draws past its box: its outer shadow, which its clip must keep. */
-const glassReach = 24
-
 /**
- * A fine grain for a card's glass while it fades: a tile of noise, from 1 - `grain` to 1 in alpha.
- * Translucent dark glass hides about 60% of the wall and adds back nearly as much light, and
- * Chromium rounds the two apart at a partial opacity: faded evenly, a card moved in whole levels of
- * 255 back and forth (0, -1, 0, -1, -2, -1, -2 from opacity 1 to 0, as measured), a shimmer, where
- * its whole change is 2. Varying the alpha a little from pixel to pixel scatters that rounding, so
- * it fades nearly evenly (reversals within a tenth of a level) with no grain to see. Light glass
- * rounds the same way, by up to a level, over a larger change.
+ * A fine grain for a card while it fades: a tile of noise, from 1 - `grain` to 1 in alpha. A card
+ * is a faint translucent fill a few levels of 255 off the wall, and Chromium rounds a partial
+ * opacity in whole levels that go back and forth as it fades (measured on the glass the cards once
+ * were: 0, -1, 0, -1, -2, -1, -2 from opacity 1 to 0), a shimmer on a change that small. Varying
+ * the alpha a little from pixel to pixel scatters that rounding, so it fades nearly evenly with no
+ * grain to see.
  */
 const grain = 0.25
 const grainTile = 64
@@ -37,45 +32,34 @@ const grainMask = `url("data:image/svg+xml,${encodeURIComponent(
 )}")`
 
 /**
- * Lays the grain over a card's glass as it fades (`grainMask`), or takes it off. Not the flying
- * glass: laid over it at full opacity, as the relight starts, the grain let 1 level of the page
- * through, more than it saved.
+ * Lays the grain over a card as it fades (`grainMask`), or takes it off. Not the flying card: laid
+ * over it at full opacity, as the relight starts, the grain let 1 level of the page through, more
+ * than it saved.
  */
-function grainOn(glass: HTMLElement, on: boolean) {
-  const style = glass.style
+function grainOn(face: HTMLElement, on: boolean) {
+  const style = face.style
   if (!on) {
-    for (const property of ['mask-image', 'mask-size', 'mask-repeat', 'mask-clip'])
+    for (const property of ['mask-image', 'mask-size', 'mask-repeat'])
       style.removeProperty(property)
     return
   }
   style.maskImage = grainMask
   style.maskSize = `${grainTile}px ${grainTile}px`
   style.maskRepeat = 'repeat'
-  // Over its shadow too, which a mask clipped to its box would cut.
-  style.maskClip = 'no-clip'
 }
 
 const cardOf = (id: string) =>
   document.querySelector<HTMLElement>(`[data-doohickey-id="${CSS.escape(id)}"]`)
 
-/** The card's glass square, the part that flies; the link also holds its caption. */
-const glassOf = (card: HTMLElement) => card.querySelector<HTMLElement>('[data-glass-pane]') ?? card
+/** The card's square, the part that flies; the link also holds its caption. */
+const faceOf = (card: HTMLElement) => card.querySelector<HTMLElement>('[data-card-face]') ?? card
 
-/** Hides `card`'s glass while the view is out of it (data-lifted), and shows every other's. */
+/** Hides `card`'s square while the view is out of it (data-lifted), and shows every other's. */
 function lift(card: HTMLElement | null) {
   for (const lifted of document.querySelectorAll('[data-doohickey-id][data-lifted]')) {
     if (lifted !== card) lifted.removeAttribute('data-lifted')
   }
   card?.setAttribute('data-lifted', '')
-  // The Sunlit renderer stops drawing between changes under reduced motion, so a card it lights
-  // would keep its light and shadow after it hides, or come back without them.
-  wakePanes()
-}
-
-/** Has the Sunlit renderer read the glass panes again in its next frame. */
-function wakePanes() {
-  const panes = glassPanes.get()
-  if (panes) glassPanes.set(panes)
 }
 
 /**
@@ -95,7 +79,7 @@ function restRowOn(card: HTMLElement) {
 
 /** Scrolls the page, at once, to put `card` at full size in the middle of the screen. */
 function centrePageOn(card: HTMLElement) {
-  const full = fullScaleRect(glassOf(card))
+  const full = fullScaleRect(faceOf(card))
   window.scrollTo({
     top: window.scrollY + full.y + full.height / 2 - window.innerHeight / 2,
     behavior: 'instant',
@@ -233,9 +217,9 @@ type Phase = 'closed' | 'open' | 'closing'
  * spring under way. `progress` runs from the card (0) to the open card (1), and `paint` poses the
  * open view from it.
  *
- * The card's glass grows from its square into the open card, wide and half the screen tall, as one
+ * The card grows from its square into the open card, wide and half the screen tall, as one
  * box (`frame`), its edges and corners riding one spring. What the open card holds is laid out
- * once, at the open card's size (`content`), and cropped to the glass as it grows, never laid out
+ * once, at the open card's size (`content`), and cropped to the card as it grows, never laid out
  * again (DESIGN.md, "Opening out of something"). An element both cards show (a shared element,
  * `data-doohickey-shared`) flies from its place in the card to its place in the open card, so it
  * reads as the same thing moving; the rest fades in over the last of the way (`fade`). The page
@@ -256,7 +240,7 @@ export class DoohickeyFlight {
   /** A swipe's speed, in progress a second, for the close it lets go (release). */
   private releaseVelocity: number | undefined
   private everOpened = false
-  /** The card's glass on screen, where the flight starts and lands. */
+  /** The card on screen, where the flight starts and lands. */
   private rect: Rect | null = null
   /** Each shared element's place in the card, by name, where it starts and lands. */
   private sharedFrom = new Map<string, Rect>()
@@ -264,11 +248,11 @@ export class DoohickeyFlight {
   private sharedTo = new Map<string, Rect>()
   private motion: AnimationPlaybackControls | null = null
   private root: HTMLElement | null = null
-  /** Taking off, the card's glass, still lit under the flying card as its light fades (takeOff). */
+  /** Taking off, the card, still lit under the flying card as its light fades (takeOff). */
   private takeoff: {
-    glass: HTMLElement
+    face: HTMLElement
     motion: AnimationPlaybackControls
-    /** The glass's laid-out width, against which its width on screen gives the page's scale. */
+    /** The card's laid-out width, against which its width on screen gives the page's scale. */
     width: number
   } | null = null
 
@@ -290,13 +274,13 @@ export class DoohickeyFlight {
     layered(root, p < 1)
     const backdrop = root.querySelector<HTMLElement>('[data-flight="backdrop"]')
     if (backdrop) backdrop.style.opacity = String(p)
-    const glass = root.querySelector<HTMLElement>('[data-flight="frame"]')
-    if (glass) place(glass, frame, cardRadius)
+    const flying = root.querySelector<HTMLElement>('[data-flight="frame"]')
+    if (flying) place(flying, frame, cardRadius)
     this.clipTakeoff(frame)
     const content = root.querySelector<HTMLElement>('[data-flight="content"]')
     if (content) {
       place(content, to, cardRadius)
-      // The open card's content, cropped to the glass where it has got to.
+      // The open card's content, cropped to the card where it has got to.
       content.style.clipPath = `inset(${frame.y - to.y}px ${to.x + to.width - frame.x - frame.width}px ${to.y + to.height - frame.y - frame.height}px ${frame.x - to.x}px round ${cardRadius}px)`
     }
     const caption = root.querySelector<HTMLElement>('[data-flight="caption"]')
@@ -313,8 +297,8 @@ export class DoohickeyFlight {
       text.style.opacity = leaving ? fade : ''
       text.style.filter = leaving ? `blur(${(1 - Number(fade)) * 8}px)` : ''
     }
-    // How far the glass has grown, which its shared elements go by, so they ride on it: moved
-    // straight by the spring, the title ran ahead of the glass, which grows by ratio.
+    // How far the card has grown, which its shared elements go by, so they ride on it: moved
+    // straight by the spring, the title ran ahead of the card, which grows by ratio.
     const grown =
       Math.abs(to.height - card.height) < 0.5
         ? p
@@ -331,7 +315,7 @@ export class DoohickeyFlight {
    */
   private followCard(card = this.card) {
     if (!card?.isConnected) return
-    this.rect = glassOf(card).getBoundingClientRect()
+    this.rect = faceOf(card).getBoundingClientRect()
     for (const shared of card.querySelectorAll<HTMLElement>('[data-doohickey-shared]')) {
       const name = shared.dataset.doohickeyShared
       if (name) this.sharedFrom.set(name, shared.getBoundingClientRect())
@@ -340,8 +324,8 @@ export class DoohickeyFlight {
 
   /**
    * Moves a shared element from its place in the card toward its own in the open card, held where
-   * it is on the glass: its offset from the glass's corner and its size go from the card's to the
-   * open card's as the glass grows.
+   * it is on the card: its offset from the card's corner and its size go from the card's to the
+   * open card's as the card grows.
    */
   private paintShared(
     element: HTMLElement,
@@ -568,36 +552,34 @@ export class DoohickeyFlight {
 
   /**
    * Taking off, the mirror of `relight`: the flying card, unlit above the Sunlit light, fades in
-   * over `takeoff` as the card's glass fades out under it, the card's pane leaving the light as its
-   * glass does (`data-glass-light`), at the opacity that keeps the two covering the wall as one
-   * (`underneath`). Lifted at once (as it was), the card's light, its leaves' dapple and the
-   * shader's light on the glass, went in one frame: about 5 levels of 255 across the card in light
-   * mode. The card's glass shows only where the flying card covers it (`clipTakeoff`), so it never
+   * over `takeoff` as the card fades out under it (`data-relighting`), at the opacity that keeps the
+   * two covering the wall as one (`underneath`). Lifted at once, the card's light, its leaves'
+   * dapple, would go in one frame. The card shows only where the flying card covers it
+   * (`clipTakeoff`), so it never
    * lingers behind as the flying card leaves; the picture of a shared element on it hides at once,
    * since the shared element itself flies from there.
    */
   private takeOff(card: HTMLElement) {
-    // Only the flying glass fades: the shared elements fly whole from their places on the card.
+    // Only the flying card fades: the shared elements fly whole from their places on the card.
     const frame = this.root?.querySelector<HTMLElement>('[data-flight="frame"]')
-    const glass = glassOf(card)
-    if (!frame || glass === card || !glass.offsetWidth) return
-    const coverage = coverageOf(glass)
-    // Lifted, the glass hides (data-lifted); it shows until the light has gone.
-    glass.style.visibility = 'visible'
-    for (const shared of glass.querySelectorAll<HTMLElement>('[data-doohickey-shared]'))
+    const face = faceOf(card)
+    if (!frame || face === card || !face.offsetWidth) return
+    const coverage = coverageOf(face)
+    // Lifted, the card hides (data-lifted); it shows until its light has gone.
+    face.style.visibility = 'visible'
+    for (const shared of face.querySelectorAll<HTMLElement>('[data-doohickey-shared]'))
       shared.style.visibility = 'hidden'
-    grainOn(glass, true)
+    grainOn(face, true)
     const dim = (over: number) => {
       const under = underneath(over, coverage)
-      glass.dataset.glassLight = String(under)
-      glass.style.opacity = String(under)
+      face.dataset.relighting = ''
+      face.style.opacity = String(under)
       frame.style.opacity = String(over)
-      wakePanes()
     }
     dim(0)
     this.takeoff = {
-      glass,
-      width: glass.offsetWidth,
+      face,
+      width: face.offsetWidth,
       motion: animate(0, 1, {
         duration: tuning.takeoff,
         ease: 'easeInOut',
@@ -607,66 +589,61 @@ export class DoohickeyFlight {
     }
   }
 
-  /** Clips the card's glass, while it takes off, to where the flying card (`frame`) covers it. */
+  /** Clips the card, while it takes off, to where the flying card (`frame`) covers it. */
   private clipTakeoff(frame: Rect) {
     const takeoff = this.takeoff
     const rect = this.rect
     if (!takeoff || !rect) return
-    const { glass } = takeoff
-    // In the glass's own pixels, which the receding page scales.
+    const { face } = takeoff
+    // In the card's own pixels, which the receding page scales.
     const scale = rect.width / takeoff.width
-    // An edge the flying card reaches past keeps the glass's shadow there.
-    const inset = (px: number) => `${(px > 0 ? px : -glassReach) / scale}px`
-    glass.style.clipPath = `inset(${inset(frame.y - rect.y)} ${inset(rect.x + rect.width - frame.x - frame.width)} ${inset(rect.y + rect.height - frame.y - frame.height)} ${inset(frame.x - rect.x)} round ${cardRadius / scale}px)`
+    const inset = (px: number) => `${Math.max(px, 0) / scale}px`
+    face.style.clipPath = `inset(${inset(frame.y - rect.y)} ${inset(rect.x + rect.width - frame.x - frame.width)} ${inset(rect.y + rect.height - frame.y - frame.height)} ${inset(frame.x - rect.x)} round ${cardRadius / scale}px)`
   }
 
-  /** The takeoff's light has gone, or is cut short: the card's glass hides as lifted. */
+  /** The takeoff's light has gone, or is cut short: the card hides as lifted. */
   private endTakeoff() {
     const takeoff = this.takeoff
     if (!takeoff) return
     this.takeoff = null
     takeoff.motion.stop()
-    const { glass } = takeoff
-    delete glass.dataset.glassLight
+    const { face } = takeoff
+    delete face.dataset.relighting
     for (const property of ['opacity', 'visibility', 'clip-path'])
-      glass.style.removeProperty(property)
-    grainOn(glass, false)
-    for (const shared of glass.querySelectorAll<HTMLElement>('[data-doohickey-shared]'))
+      face.style.removeProperty(property)
+    grainOn(face, false)
+    for (const shared of face.querySelectorAll<HTMLElement>('[data-doohickey-shared]'))
       shared.style.removeProperty('visibility')
     const frame = this.root?.querySelector<HTMLElement>('[data-flight="frame"]')
     frame?.style.removeProperty('opacity')
-    wakePanes()
   }
 
   /**
-   * Landed: the flying card sits above the Sunlit light, so it is unlit, over the lit wall, and the
-   * card is glass under the light, lit and casting a shadow. The flying card fades out as the card
-   * fades in under it, the card's pane coming to the light as its glass does (`data-glass-light`),
-   * so it relights from just how the flying card looked, as the Gallery's photos do
-   * (`expand.relight`). The two are the same translucent glass: crossfaded at plain opacities they
-   * covered the wall more than one does at first (shown whole under the flying card, a flash in
-   * dark mode, where glass is a white fill) or less midway (a dip), so the card comes in at the
-   * opacity that keeps the two covering as one (`underneath`). Swapped at once instead (tried), the
-   * card jumped from the flying card's look to an unlit one.
+   * Landed: the flying card sits above the Sunlit light, so it is unlit, and the card is under the
+   * light, lit as the wall is. The flying card fades out as the card fades in under it
+   * (`data-relighting`), so it relights from just how the flying card looked, as the Gallery's photos
+   * do (`expand.relight`). The two are the same translucent fill: crossfaded at plain opacities they
+   * would cover the wall more than one does at first, or less midway (a dip), so the card comes in
+   * at the opacity that keeps the two covering as one (`underneath`). Swapped at once, the card
+   * would jump from the flying card's look to a lit one.
    */
   private relight() {
     const root = this.root
-    const glass = this.card?.isConnected ? glassOf(this.card) : null
+    const face = this.card?.isConnected ? faceOf(this.card) : null
     this.endTakeoff()
-    if (!root || !glass) {
+    if (!root || !face) {
       lift(null)
       this.finishClose()
       return
     }
-    const coverage = coverageOf(glass)
+    const coverage = coverageOf(face)
     const shine = (light: number) => {
       const under = underneath(1 - light, coverage)
-      glass.dataset.glassLight = String(under)
-      glass.style.opacity = String(under)
+      face.dataset.relighting = ''
+      face.style.opacity = String(under)
       root.style.opacity = String(1 - light)
-      wakePanes()
     }
-    grainOn(glass, true)
+    grainOn(face, true)
     shine(0)
     lift(null)
     this.motion = animate(0, 1, {
@@ -675,10 +652,9 @@ export class DoohickeyFlight {
       onUpdate: shine,
       onComplete: () => {
         this.motion = null
-        delete glass.dataset.glassLight
-        glass.style.removeProperty('opacity')
-        grainOn(glass, false)
-        wakePanes()
+        delete face.dataset.relighting
+        face.style.removeProperty('opacity')
+        grainOn(face, false)
         this.finishClose()
       },
     })
@@ -687,8 +663,8 @@ export class DoohickeyFlight {
   /** Undoes a relight cut short (a reopen during it): the view shows whole, every card lit. */
   private unlight() {
     this.root?.style.removeProperty('opacity')
-    for (const lit of document.querySelectorAll<HTMLElement>('[data-glass-light]')) {
-      delete lit.dataset.glassLight
+    for (const lit of document.querySelectorAll<HTMLElement>('[data-relighting]')) {
+      delete lit.dataset.relighting
       lit.style.removeProperty('opacity')
       grainOn(lit, false)
     }
@@ -713,21 +689,17 @@ export class DoohickeyFlight {
 }
 
 /**
- * How opaque the card's glass shows under the flying card, at `over` opacity, for the two to cover
- * the wall as one glass does: `coverage` is how much of the wall one glass covers. A plain
- * crossfade dimmed dark glass by 3 levels of 255 midway; this keeps it within 1, and light glass,
- * which dims by 1 whichever way, as it was.
+ * How opaque the card shows under the flying card, at `over` opacity, for the two to cover the wall
+ * as one card does: `coverage` is how much of the wall one card covers. A plain crossfade dims a
+ * translucent fill midway; this keeps the two at one card's cover throughout.
  */
 function underneath(over: number, coverage: number) {
+  if (coverage <= 0) return 1
   return (1 - (1 - coverage) / (1 - coverage * over)) / coverage
 }
 
 /**
- * How much of the wall a card's glass covers at its middle, as measured over black and white: 0.5
- * for light glass; 0.6 for dark, whose black shade (`--glass-shade`, glass-card) covers more.
- */
-/**
- * Gives the page-colour cover and the flying glass compositor layers of their own while they fade
+ * Gives the page-colour cover and the flying card compositor layers of their own while they fade
  * (`will-change: opacity`), and takes them away once landed or closed. Painted into the page, the
  * cover's even fade flipped most of the dark wall under it a level down and back up from frame to
  * frame, a flicker through the whole open and close.
@@ -739,10 +711,14 @@ function layered(root: HTMLElement, on: boolean) {
     part.style.willChange = on ? 'opacity' : ''
 }
 
-function coverageOf(glass: HTMLElement) {
-  const shade = getComputedStyle(glass).getPropertyValue('--glass-shade').trim()
-  const transparent = shade === '' || shade === 'transparent' || /,\s*0\)$/.test(shade)
-  return transparent ? 0.5 : 0.6
+/** How much of the wall a card covers: its fill's alpha, from its computed background colour. */
+function coverageOf(card: HTMLElement) {
+  const fill = /\/\s*([\d.]+)(%?)\s*\)$|,\s*([\d.]+)\s*\)$/.exec(
+    getComputedStyle(card).backgroundColor,
+  )
+  if (!fill) return 1
+  const alpha = Number(fill[1] ?? fill[3])
+  return fill[2] ? alpha / 100 : alpha
 }
 
 /** Sets a fixed element's box on screen. */

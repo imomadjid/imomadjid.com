@@ -17,7 +17,6 @@ import type { PageSection } from '#/components/table-of-contents'
 import { LinkButton } from '#/components/ui/link-button'
 import { WordReveal } from '#/components/word-reveal'
 import { DevDialRoot } from '#/dev/dial-root'
-import { useGlassLightDials } from '#/dev/glass-light-dials'
 import { defaultAmbientSettings } from '#/lib/ambient-settings'
 import { doohickeys } from '#/lib/doohickeys'
 import { recedeClass } from '#/lib/page-recede'
@@ -249,11 +248,6 @@ function Section({
   )
 }
 
-// The dev tools tune the Sunlit glass live in DialKit; production keeps the defaults.
-const useAmbientSettings = import.meta.env.DEV_TOOLS
-  ? useGlassLightDials
-  : () => defaultAmbientSettings
-
 const doohickeyRoute = '/_home/doohickeys/$id'
 
 /**
@@ -300,7 +294,6 @@ function LoadedDoohickeyView(props: { openId: string | null; openedOnLoad: strin
 }
 
 function Home() {
-  const ambientSettings = useAmbientSettings()
   // A visit straight to a doohickey's address opens it already full screen. Read once, not
   // followed (useOpenId says why).
   const router = useRouter()
@@ -312,7 +305,7 @@ function Home() {
 
   return (
     <main className="relative isolate flex min-h-svh justify-center overflow-x-clip px-6 pb-16">
-      <AmbientLight settings={ambientSettings} />
+      <AmbientLight settings={defaultAmbientSettings} />
       {/* Outside the Gallery's dialogs, so its panels aren't part of an overlay. */}
       {import.meta.env.DEV_TOOLS && <DevDialRoot />}
       <Contents openedOnLoad={openedOnLoad} />
@@ -328,7 +321,7 @@ function Home() {
           {/* The wand hangs from above the page to the bottom of this row, where a toggle sat. */}
           <div className="relative mb-10 flex animate-enter items-center justify-between gap-6">
             <ProfileAvatar isSleeping={isSleeping} />
-            <BlindWand settings={ambientSettings} />
+            <BlindWand settings={defaultAmbientSettings} />
           </div>
 
           <div className="space-y-8 text-base leading-[1.8] text-neutral-600 transition-colors duration-300 motion-reduce:transition-none dark:text-neutral-400">
