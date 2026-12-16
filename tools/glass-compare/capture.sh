@@ -1,10 +1,9 @@
 #!/usr/bin/env zsh
 # Captures the comparison fixture in the iOS 27 simulator: for each stage (phone on an iPhone 18
 # Pro named GlassCompare, desktop on a 13-inch iPad Pro named GlassCompareWide) and appearance,
-# the glass, the wallpaper alone, and the symbols over black and over white. Then run
+# the glass, the photo alone, and the symbols over black and over white. Then run
 #   uv run --with pillow --with numpy process.py shots ../../src/assets/glass-compare
-# The wallpapers go in Wallpapers/ (gitignored): iphone-silver.png and iphone-black.png, the
-# iPhone 18 Pro's Silver and Black finishes, and macbook-pro.png, the MacBook Pro PROLED XDR's.
+# The photo is tokyo.jpg, bundled with the app.
 set -euo pipefail
 cd "${0:A:h}"
 app=build/Build/Products/Debug-iphonesimulator/GlassCompare.app
