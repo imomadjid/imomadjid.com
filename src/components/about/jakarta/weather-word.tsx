@@ -177,7 +177,7 @@ function WeatherSays({
         className="isolate rounded-full px-2.5 py-1 text-[12px] leading-4 font-medium whitespace-nowrap text-neutral-700 [font-variant-numeric:tabular-nums_slashed-zero] transition-[opacity,translate] duration-150 motion-reduce:transition-none dark:text-neutral-200 starting:translate-y-0.5 starting:opacity-0"
         closed="translate-y-0.5 opacity-0"
       >
-        <span className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] bg-surface-1/80 glass-surface shadow-glass backdrop-blur-md [@media(prefers-reduced-transparency:reduce)]:bg-surface-1 [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none" />
+        <span className="shadow-glass glass-surface pointer-events-none absolute inset-0 -z-10 rounded-[inherit] bg-surface-1/80 backdrop-blur-md [@media(prefers-reduced-transparency:reduce)]:bg-surface-1 [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none" />
         {says}
       </FloatingLabel>
       <span id={id} hidden>
