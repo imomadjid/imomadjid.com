@@ -50,13 +50,11 @@ const pseudoGlass: readonly WritingBlock[] = [
     <TextLink href="https://x.com/bilalgursen777/status/2129351528339087486">library</TextLink>,
     `. That one draws every control as a refracting lens in WebGL2, and its engine file alone is about 181 KB of source. Pseudo glass is about ${snippetSize.sourceKb} KB of source for light and dark mode together (${snippetSize.kb} KB minified, around ${snippetSize.gzipKb} KB gzipped): no JavaScript and no canvas, just a backdrop-filter for the frost. The tradeoff is that you lose all the actual light and glass features of the real thing.`,
   ),
-  paragraph(
-    'Here’s a snippet of the CSS, so you can apply it to any element as a Tailwind utility class:',
-  ),
+  paragraph('Here’s the CSS, so you can apply it to any element with the pseudo-glass class:'),
   {
     kind: 'figure',
     id: 'pseudo-glass-utility',
-    node: <CodeBlock label="Pseudo glass utility, Tailwind CSS" snippet={highlightedSnippet} />,
+    node: <CodeBlock label="Pseudo glass, CSS" snippet={highlightedSnippet} />,
   },
 ]
 
