@@ -1,5 +1,16 @@
+import { tw } from '#/lib/tw'
+
 // Imo's small things, shown as cards in the homepage's Doohickeys carousel, each opening full
 // screen at /doohickeys/<id> over the homepage (src/components/doohickey-view.tsx).
+
+/**
+ * The cards' fill, for the card, the open card's frame and the server-painted cover alike: a faint
+ * shade of the wall rather than glass, which Apple keeps for controls, not content. The Sunlit light
+ * falls on it as on the wall (`content.lit`). Translucent, so it reads the same few levels off the
+ * wall through the sunrise and sunset glow; the flight crossfades it by its alpha (`coverageOf` in
+ * src/lib/doohickey-flight.ts).
+ */
+export const cardFill = tw('bg-black/4 dark:bg-white/4')
 
 export type Doohickey = {
   /** Its address: /doohickeys/<id>. */

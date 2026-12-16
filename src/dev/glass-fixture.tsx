@@ -9,61 +9,35 @@ export function GlassFixture() {
       <header className="space-y-1">
         <h1 className="text-display font-medium">Glass</h1>
         <p className="text-body text-muted-foreground">
-          The Button glass prop. Static glass is matched against an iOS 26 tab bar capture; live
-          glass (backdrop refraction) is not built yet.
+          The Button glass prop. Static glass is matched against iOS 27 simulator captures of
+          untinted .regular glass; live glass (backdrop refraction) has its own lab at
+          /dev/live-glass.
         </p>
       </header>
 
       <section className="space-y-5">
         <h2 className="border-b border-border pb-2 text-title font-medium">Reference match</h2>
         <p className="text-body text-muted-foreground">
-          Two frames matching the iOS 26 captures, white (393 × 108) and #f2f1f6 (393 × 93.67), with
-          the glass surface at the captured 352 × 63 geometry. Headless 3x captures of both are
-          diffed against the references.
+          Frames matching the simulator captures from tools/glass-tints (capture.sh with the plain
+          swatch): 393 × 108 on white, #f2f1f6, #1c1c1e and black, with the glass at the iOS tab bar
+          geometry (352.033 × 63.1 at 20.483, 23.85). plainfit.py scores the same tokens against
+          them; the <code>dark</code> class on the last two applies the dark glass tokens.
         </p>
-        <div data-glass-capture inert className="relative h-[108px] w-[393px] bg-white">
-          <Button
-            glass="static"
-            aria-label="Glass reference surface"
-            className="absolute top-[23.85px] left-[20.483px] h-[63.1px] w-[352.033px] rounded-full p-0"
-          />
-        </div>
-        <div
-          data-glass-capture="grey"
-          inert
-          className="relative h-[93.667px] w-[393px] bg-[rgb(242_241_246)]"
-        >
-          <Button
-            glass="static"
-            aria-label="Glass reference surface"
-            className="absolute top-[9.95px] left-[20.483px] h-[63.1px] w-[352.033px] rounded-full p-0"
-          />
-        </div>
-        <p className="text-body text-muted-foreground">
-          Dark mode: #1c1c1e (393 × 96.67) and black (393 × 98.67), surface at 351 × 62. The
-          <code> dark</code> class on each frame applies the dark glass tokens.
-        </p>
-        <div
-          data-glass-capture="dark"
-          inert
-          className="dark relative h-[96.667px] w-[393px] bg-[rgb(28_28_30)]"
-        >
-          <Button
-            glass="static"
-            aria-label="Glass reference surface"
-            className="absolute top-[13.667px] left-[21px] h-[62px] w-[351px] rounded-full p-0"
-          />
-        </div>
-        <div
-          data-glass-capture="black"
-          inert
-          className="dark relative h-[98.667px] w-[393px] bg-black"
-        >
-          <Button
-            glass="static"
-            aria-label="Glass reference surface"
-            className="absolute top-[15.667px] left-[21px] h-[62px] w-[351px] rounded-full p-0"
-          />
+        <div className="flex flex-wrap gap-6">
+          {tintBackdrops.map((backdrop) => (
+            <div
+              key={backdrop.name}
+              data-glass-capture={backdrop.name}
+              inert
+              className={cn('relative h-[108px] w-[393px]', backdrop.className)}
+            >
+              <Button
+                glass="static"
+                aria-label="Glass reference surface"
+                className="absolute top-[23.85px] left-[20.483px] h-[63.1px] w-[352.033px] rounded-full p-0"
+              />
+            </div>
+          ))}
         </div>
       </section>
 

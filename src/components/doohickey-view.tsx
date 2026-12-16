@@ -11,7 +11,7 @@ import { IconButton } from '#/components/ui/icon-button'
 import { setDoohickeyCloser } from '#/lib/doohickey-close'
 import { DoohickeyFlight } from '#/lib/doohickey-flight'
 import { doohickeyTuning as tuning } from '#/lib/doohickey-settings'
-import { doohickeyById, doohickeys } from '#/lib/doohickeys'
+import { cardFill, doohickeyById, doohickeys } from '#/lib/doohickeys'
 import { toMotion } from '#/lib/transition'
 import { cn } from '#/lib/utils'
 
@@ -332,14 +332,14 @@ export default function DoohickeyView({
     >
       {/* The page's colour, covering the page behind as the card grows. */}
       <div data-flight="backdrop" className="fixed inset-0 bg-surface-1" />
-      {/* The card's glass, growing from the card into the open card. Its box is set as it grows,
-          not scaled, so its rim stays a hairline at any size. */}
+      {/* The card, growing into the open card. Its box is set as it grows, not scaled, so its
+          corners keep their radius at any size. */}
       <div
         data-flight="frame"
         aria-hidden="true"
-        className="pointer-events-none fixed glass-surface glass-card"
+        className={`pointer-events-none fixed ${cardFill}`}
       />
-      {/* What the open card holds, at its full size, cropped to the glass. */}
+      {/* What the open card holds, at its full size, cropped to the card. */}
       <div data-flight="content" className="fixed">
         <DoohickeyContent id={shownId} direction={direction} reduceMotion={reduceMotion} />
       </div>

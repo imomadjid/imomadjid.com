@@ -93,7 +93,12 @@
    that can seam, even under a zero-size layer. Every var() needs a fallback: one invalid layer
    drops the list. */
 @utility glass-surface {
-  --glass-tint: color-mix(in srgb, var(--btn-tint, transparent), white var(--glass-tint-lift, 0%));
+  /* The lift is for tints only: on untinted glass it would lay white over the fitted fill. */
+  --glass-tint: color-mix(
+    in srgb,
+    var(--btn-tint, transparent),
+    white calc(var(--glass-tint-lift, 0%) * var(--btn-tinted, 0))
+  );
   background-image:
     linear-gradient(var(--glass-press), var(--glass-press)), var(--glass-tint-shine),
     linear-gradient(var(--glass-shade), var(--glass-shade)),

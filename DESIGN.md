@@ -130,20 +130,24 @@ that was pressed (the Gallery's photos and See more grid fly this way):
 
 ## Glass
 
-The site's controls and cards are glass after iOS 26's Liquid Glass, in three kinds. All of it is
+The site's controls are glass after iOS 27's Liquid Glass, in three kinds. All of it is
 fitted to captures from iOS, not drawn by eye: change a value by refitting, not by nudging it.
 
 ### Static glass
 
 A CSS surface: the `glass-surface` utility (`src/theme.css`) stacks its layers, and `shadow-glass`
-adds the rim light, edge crescents and drop shadow. Both draw from tokens in `src/styles.css`.
+adds the hairline, rim light, edge crescents and drop shadow. Both draw from tokens in
+`src/styles.css`. Both themes are fitted to iOS 27 simulator captures of untinted `.regular`
+glass at 3x (`tools/glass-tints`, its `plain` swatch, scored by `plainfit.py`).
 
-- **Light** is a white fill, near opaque at the top and bottom rim and half see-through in the
-  body (`--glass-fill-light`), fitted to iOS 26 captures at 3x on white and on `#f2f1f6`. One
-  backdrop can't tell the fill's colour from its opacity, so refit against both.
-- **Dark** adds light, as iOS does (out ≈ 0.95 × backdrop + a constant): a white fill at about 13%
-  alpha (`--glass-fill-dark`), fitted on `#1c1c1e` and black. Keep it a white alpha fill;
-  `mix-blend-mode: plus-lighter` breaks under the buttons' `isolate`.
+- **Light** is a white fill, opaque in a thin top and bottom shine and about 60% opaque in the
+  body, with a lighter grey band a fifth of the way down (`--glass-fill-light`), fitted on white
+  and on `#f2f1f6`. One backdrop can't tell the fill's colour from its opacity, so refit against
+  both. Its hairline sits outside the shape, darker on the sides, as iOS 27 draws it.
+- **Dark** adds light, as iOS does (out ≈ 0.965 × backdrop + a constant): a white fill at about
+  13% alpha (`--glass-fill-dark`), fitted on `#1c1c1e` and black and weighted toward the site's
+  `#171717` wall. Keep it a white alpha fill; `mix-blend-mode: plus-lighter` breaks under the
+  buttons' `isolate`.
 - The theme follows the Sunlit scene's tone (`data-scene-tone`), not only the `.dark` class, so
   glass turns with the text at sunset.
 - **Pressed**, the surface pulls in 1 px per side: 180 ms on `cubic-bezier(0.23, 1, 0.32, 1)` out,
@@ -151,7 +155,7 @@ adds the rim light, edge crescents and drop shadow. Both draw from tokens in `sr
   (`src/lib/glass.ts`).
 
 Where it appears: the homepage's link buttons (`LinkButton`), any `Button` or `IconButton` with
-`glass="static"` (the lightbox's arrows), and the Doohickeys cards.
+`glass="static"` (the lightbox's arrows), and the first doohickey's sample button.
 
 ### Tinted glass
 
@@ -173,49 +177,23 @@ by scaling its canvas.
 ### Large surfaces
 
 The fits come from buttons. Over a large area, dark glass's added light reads as a grey panel
-rather than glass (iOS's own untinted `.regular` does too: 49 levels on the `#171717` page at the
-cards' size). So the Doohickeys cards and the open card's frame (`glass-card`) are, in dark, iOS 27's
-`.regular.tint(.black.opacity(0.5))`, fitted to the simulator at their size
+rather than glass (iOS's own untinted `.regular` does too: 49 levels on the `#171717` page at a
+352 pt square). So large glass (`glass-card`, used in the `/dev/inline` lab) is, in dark, iOS 27's
+`.regular.tint(.black.opacity(0.5))`, fitted to the simulator at that size
 (`tools/glass-doohickey`): a black shade over the fill and under the rim light, as iOS lays its tint
 (`--glass-card-shade-dark`, 54%, for a body of 25 levels on the page's 23, iOS's), a faint sheen
 inside the top and bottom rims, and no side rim, which a straight edge doesn't have in iOS
-(`--glass-card-shadow-dark`). The card reads by its rims, a level or two over the wall. Of the
-variants captured, 30% black stayed a grey panel (34) and 70% read as a hole (15); `.clear` is
-brighter still. Light glass needs nothing. The shade is a registered, non-inheriting property, so
-glass inside a card (the sample button) keeps its own look.
+(`--glass-card-shadow-dark`). It reads by its rims, a level or two over the wall. Of the variants
+captured, 30% black stayed a grey panel (34) and 70% read as a hole (15); `.clear` is brighter
+still. Light glass needs nothing. The shade is a registered, non-inheriting property, so glass
+inside a card keeps its own look.
 
-### Glass in the light
+### Not glass: content
 
-Glass that stands on the page (the Doohickeys cards) stands off the Sunlit wall, so the light falls
-on it as on an object in the room, not as on print. The CSS still draws the glass; the light's
-material shader adds how the room's light meets it, from the cards' rects
-(`src/components/use-glass-panes.ts`):
-
-- Its front is lit from where its ray to the sun lands on the wall, so the pattern on it is shifted
-  toward the sun by its depth (28 px off the wall): where a slat crosses its edge, it breaks. That
-  break is what reads as floating; 14 px read as frosted more than lifted, and was set aside.
-- Its front stays crisp, as a frosted window shows sharp shadows on its own face, softened a
-  little by light scattered inside it, over the wall behind it seen through its frost, blurred.
-  That wall lies in the card's own shadow, except for a strip along the edges facing the sun.
-- Its rounded edge (a quarter circle 3 px wide, as the glass's edge shine draws it) turns toward and
-  away from the sun: the side facing it is a little brighter, the far side falls into shade, and
-  where the edge mirrors the sun to the viewer, at glass's 4% reflectance, it glints. The glint is a
-  speck on the corner facing the sun, a straight edge only mirroring a sun straight out from it.
-- Its shadow falls away from the sun with a soft edge and a soft glow inside: the light it lets
-  through, spread by its frost, which spills a little past the edge. It shows only where the sun
-  falls. At 28 px off the wall the real sun would draw that edge crisp (a px or two), harder than
-  the leaves' and slats', which the scene softens on purpose; a crisp edge read as harsh, so it is
-  softened to at least 16 px either side (`shadowEdge`), as theirs are.
-- How much it lets through and how much of its look is its own face follow the CSS glass: light
-  glass is half white over the wall (lets through half, half its own face); dark glass is a thin
-  white fill under a 54% black shade (lets through 40%, nearly all its own face, 0.95).
-
-These were checked against a ray-traced reference of the same scene: the light pass rerun with its
-receiver raised to the cards' fronts and the cards as occluders, and a supersampled sun mirrored off
-the edge. The shader's light on the cards and their shadows lands within about 1% of it on average,
-and the glint's energy within a few percent, on the same pixels. The shadow's soft edge departs
-from it on purpose, along the outline only.
-
-Large live glass isn't used for this: live glass bends only the photos and flat colour it's told
-are behind it, can't see the light, and takes a canvas per element. Values are in `glass` in
-`src/lib/ambient-settings.ts`.
+Apple keeps Liquid Glass for controls and navigation, not content ("Don't use Liquid Glass in the
+content layer", in the HIG's Materials page). So the Doohickeys cards, the open card's frame and its
+server-painted cover are a faint fill on the wall (`cardFill` in `src/lib/doohickeys.ts`: 4% black,
+4% white in dark), which the Sunlit light falls on as on the wall, and only the controls on them
+are glass. They were glass once, lit by the light's shader as panes standing 28 px off the wall
+and checked against a ray-traced reference; that is in the history (`acc629d` to `3c7935a`) if a
+glass object on the wall is ever wanted again.
