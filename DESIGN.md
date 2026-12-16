@@ -164,6 +164,14 @@ glass at 3x (`tools/glass-tints`, its `plain` swatch, scored by `plainfit.py`).
   `z-index: -1` siblings, because most surfaces are `-z-10` and so their own stacking context, and
   a child's `backdrop-filter` can't see its parent's: the frost has to be the layer the fill sits
   on.
+- **Tint amount** follows iOS 27's Tint Amount slider (Settings, Appearance, Liquid Glass), from
+  Clear at 0% to Tinted at 100%; the fills above are its 50% default. On flat backdrops iOS's
+  glass doesn't change below 50%, so neither does ours; above it iOS lays the scheme's base under
+  the glass and, in dark, dims its added light midway. `glass-75` and `glass-100` swap in fills
+  with that folded into each stop (`--glass-fill-<scheme>-<amount>`, written by
+  `tools/glass-tints/amount.ts` from `src/lib/glass-amount.ts`). Over a photo the slider mostly
+  changes the frost (clear at 0%, opaque at 100%), which flat captures can't show; the frost
+  doesn't follow the amount yet.
 - The theme follows the Sunlit scene's tone (`data-scene-tone`), not only the `.dark` class, so
   glass turns with the text at sunset.
 - **Pressed**, the surface pulls in 1 px per side: 180 ms on `cubic-bezier(0.23, 1, 0.32, 1)` out,

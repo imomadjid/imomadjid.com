@@ -15,7 +15,7 @@ const tokens = {
 } as const
 
 /** A custom property's value in a stylesheet: what follows its name, up to its own semicolon. */
-function tokenValue(css: string, name: string): string {
+export function tokenValue(css: string, name: string): string {
   const start = css.search(new RegExp(`${name}\\s*:`))
   if (start === -1) throw new Error(`${name} is not in the stylesheet`)
   const from = css.indexOf(':', start) + 1
@@ -30,7 +30,7 @@ function tokenValue(css: string, name: string): string {
 }
 
 /** Splits a value at its top-level commas: a gradient's stops, a shadow's layers. */
-function splitTopLevel(value: string): string[] {
+export function splitTopLevel(value: string): string[] {
   const parts: string[] = []
   let depth = 0
   let from = 0
