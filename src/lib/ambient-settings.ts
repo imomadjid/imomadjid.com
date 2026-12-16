@@ -26,38 +26,6 @@ export const defaultAmbientSettings = {
   wand: {
     depth: 0.09,
   },
-  // Glass panes standing off the wall (the Doohickeys cards, src/components/use-glass-panes.ts):
-  // the light falls on their fronts shifted toward the sun by their depth, they cast a soft-edged
-  // shadow with a glow inside, and their rounded edges turn toward and away from the
-  // sun and glint. Lengths are CSS px. Checked against a ray-traced reference of the same scene
-  // (DESIGN.md's Glass in the light); the dev tools' "Glass light" panel tunes them live.
-  glass: {
-    // How far the panes stand off the wall.
-    depth: 28,
-    // The share of the light they let through, onto the wall behind (their shadow), by theme:
-    // the static glass scatters back as much as its fill's white (0.5 light, 0.13 dark) and, in
-    // dark, the card's black shade over its fill (glass-card) takes 54% of the rest.
-    transmission: { light: 0.5, dark: 0.4 },
-    // The share of a pane's brightness that is its own lit front, by theme; the rest is the wall
-    // seen through it. Light glass is half white fill (0.5) over the #fafafa wall (0.48 of it), so
-    // 0.51; dark glass is 0.13 white over the #171717 wall (0.008 linear), both under 54% black,
-    // so 0.058 of face to 0.003 of wall, 0.95. Not 1 - transmission: that is the light through it,
-    // this is the look.
-    surfaceShare: { light: 0.51, dark: 0.95 },
-    // How far the frost spreads the wall seen through a pane.
-    frost: 20,
-    // How far light scattered inside a pane softens the pattern on its front.
-    scatter: 3,
-    // The width of a pane's rounded edge, a quarter circle, as the glass's edge shine draws it.
-    bevel: 3,
-    // The edge's glint off the sun: 1 is glass's own reflectance (4% head on).
-    glint: 1,
-    // How far the light a pane lets through spreads, per px of depth.
-    shadowSpread: 0.6,
-    // The least half-width of a pane's shadow's edge. At its depth the sun would draw it crisp
-    // (a px or two), harder than the leaves' and slats', which the scene softens on purpose.
-    shadowEdge: 16,
-  },
   foliage: {
     movement: 0.7,
     speed: 1,

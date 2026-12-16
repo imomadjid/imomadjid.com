@@ -1,7 +1,6 @@
 // Shared between the Sunlit renderer and the blind wand, which sit side by side in the scene.
 // The renderer publishes the light it draws each frame; the wand publishes its pose so the
-// renderer can cast its shadow, and glass panes (the Doohickeys cards) where they are. Both sides
-// keep working when the other is absent.
+// renderer can cast its shadow. Both sides keep working when the other is absent.
 
 /** Scene lighting as the renderer last drew it. Colors are sRGB channels from 0 to 1. */
 export type SceneLight = {
@@ -45,29 +44,6 @@ export type WandPose = {
   radius: number
 }
 
-/** A glass pane standing off the wall, in client CSS pixels, as it shows on screen now. */
-export type GlassPane = {
-  x: number
-  y: number
-  width: number
-  height: number
-  radius: number
-  /**
-   * How much of the pane there is to the light, 0 to 1 (1 if left out): its light and shadow show
-   * so much. A card landing from full screen comes in so as its glass fades in.
-   */
-  strength?: number
-}
-
-/**
- * Glass panes in front of the wall, which the renderer reads as it draws each frame (so it reads
- * where they are in that frame, not where they were when they last moved): at most four, and
- * the client x's between which they fade out to the left, or null where they don't.
- */
-export type GlassPanes = {
-  read: () => { panes: GlassPane[]; fade: [number, number] | null }
-}
-
 function channel<T>() {
   let value: T | null = null
   const listeners = new Set<(next: T | null) => void>()
@@ -88,8 +64,6 @@ function channel<T>() {
 
 export const sceneLight = channel<SceneLight>()
 export const wandPose = channel<WandPose>()
-/** The glass panes in view; set again (the same source) whenever they move, to wake the renderer. */
-export const glassPanes = channel<GlassPanes>()
 /**
  * The plain wall's colour as the renderer paints it under the light (CSS), through theme changes
  * and the sunrise and sunset glow; null without the renderer, where the wall is `--surface-1`.

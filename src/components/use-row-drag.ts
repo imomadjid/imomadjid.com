@@ -24,7 +24,7 @@ type Options = {
  * only once it has moved `dragSlop`, so a plain click still reaches what's under it; a drag holds
  * snapping off, and the click it ends in doesn't open what it let go over.
  *
- * Returns the pointer handlers for the row, and whether a drag is moving it now.
+ * Returns the pointer handlers for the row.
  */
 export function useRowDrag(scrollerRef: RefObject<HTMLElement | null>, options: Options) {
   const { onPress, onRelease } = options
@@ -102,6 +102,5 @@ export function useRowDrag(scrollerRef: RefObject<HTMLElement | null>, options: 
 
   return {
     handlers: { onPointerDown, onPointerMove, onPointerUp: release, onPointerCancel: release },
-    dragging: drag,
   }
 }

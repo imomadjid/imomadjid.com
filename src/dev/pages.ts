@@ -38,7 +38,7 @@ export const devPages = [
     to: '/dev/glass',
     label: 'Glass',
     icon: GlassWater,
-    description: 'Static liquid glass on Button, matched against an iOS 26 capture.',
+    description: 'Static liquid glass on Button, matched against iOS 27 simulator captures.',
   },
   {
     to: '/dev/postmark-footer',

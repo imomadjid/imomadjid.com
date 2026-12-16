@@ -51,6 +51,9 @@ let system: [Swatch] = [
     Swatch("system pink", system: .pink),
 ]
 
+// Untinted .regular glass, the reference for static glass ("plain" in a capture list).
+let plain = Swatch("plain", system: .clear)
+
 enum Backdrop: String, CaseIterable, Identifiable {
     case white, grey, dark, black, stripes
 
@@ -164,7 +167,7 @@ struct CaptureView: View {
             ForEach(swatches) { swatch in
                 ZStack(alignment: .topLeading) {
                     backdrop.fill
-                    surface(swatch.color.opacity(alpha))
+                    surface(swatch.id == plain.id ? nil : swatch.color.opacity(alpha))
                         .frame(width: 352.033, height: 63.1)
                         .offset(x: 20.483, y: 23.85)
                 }
@@ -181,14 +184,16 @@ struct CaptureView: View {
         #endif
     }
 
-    @ViewBuilder func surface(_ tint: Color) -> some View {
-        if prominent {
+    @ViewBuilder func surface(_ tint: Color?) -> some View {
+        if let tint, prominent {
             Button {} label: { Color.clear.frame(width: 352.033, height: 63.1) }
                 .buttonStyle(.glassProminent)
                 .buttonBorderShape(.capsule)
                 .tint(tint)
-        } else {
+        } else if let tint {
             Color.clear.glassEffect(.regular.tint(tint), in: .capsule)
+        } else {
+            Color.clear.glassEffect(.regular, in: .capsule)
         }
     }
 }
@@ -200,7 +205,7 @@ struct RootView: View {
         if let list = defaults.string(forKey: "capture") {
             let names = list.split(separator: ",").map(String.init)
             CaptureView(
-                swatches: (tailwind + system).filter { names.contains($0.id) },
+                swatches: (tailwind + system + [plain]).filter { names.contains($0.id) },
                 alpha: defaults.object(forKey: "alpha") == nil ? 1 : defaults.double(forKey: "alpha"),
                 backdrop: Backdrop(rawValue: defaults.string(forKey: "backdrop") ?? "") ?? .white,
                 prominent: defaults.string(forKey: "style") == "prominent"
