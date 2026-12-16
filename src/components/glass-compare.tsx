@@ -39,7 +39,7 @@ const frame = tw('pointer-events-none absolute inset-0 size-full select-none')
 
 /** What the glass sits on: Imo's photo, or the site's plain wall, where pseudo glass is meant to
  *  sit and the two should all but match. */
-export type CompareBackdrop = 'photo' | 'solid'
+type CompareBackdrop = 'photo' | 'solid'
 
 /** A layer shown for one backdrop, crossfading as the toggle switches (a curve: a switch has no
  *  momentum), or switching at once with reduced motion. */
