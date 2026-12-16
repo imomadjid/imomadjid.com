@@ -1,0 +1,23 @@
+Weather art for the inline lab, from Microsoft Fluent UI Emoji, 3D style.
+Source: https://github.com/microsoft/fluentui-emoji (assets/<Name>/3D/<name>_3d.png, 256x256), scaled here to 128x128.
+Licence: MIT (LICENSE-fluentui-emoji.txt). Keep the licence text with redistributed files; no visible credit required.
+
+Unmodified apart from scaling:
+  clear.png, layer-sun.png   Sun
+  partly-cloudy.png          Sun behind cloud
+  rain.png                   Cloud with rain
+  thunderstorm.png           Cloud with lightning and rain
+
+Composed here from parts of those files (modified; the MIT licence allows it):
+  overcast.png               Cloud with rain's cloud, in front of Cloud with lightning's cloud (bolt painted out)
+  overcast-plain.png         Cloud with rain's cloud alone
+  fog.png                    Cloud with rain's cloud over three drawn bars of mist (the bars are ours)
+  drizzle.png                Cloud with rain's cloud over three of its drops at 62%
+  heavy-rain.png             Cloud with lightning's cloud (bolt painted out) over five of Cloud with rain's drops
+  layer-cloud.png            Cloud with rain's cloud alone
+  layer-cloud-storm.png      Cloud with lightning's cloud alone, bolt painted out
+  layer-bolt.png             High voltage, at the size and place of the bolt in thunderstorm.png
+  layer-drop.png             One drop from Cloud with rain (24x27)
+  layer-mist.png             One drawn bar of mist (75x10; ours)
+
+The layers share the 128x128 canvas of the composed icons, so cloud, drops and bolt can be stacked and animated apart.

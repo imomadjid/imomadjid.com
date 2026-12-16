@@ -1,0 +1,10 @@
+DocDraft's own painted desk objects, copied from https://www.docdraft.ai/ (images/home-desk/*.webp) on 16 December 2026 and scaled down.
+They are DocDraft's artwork, not open-licence. They are here for the inline lab only (/dev/inline, which production does not serve).
+Before any of them ships on imomadjid.com, Imo must confirm he may show DocDraft's artwork on his own site.
+
+  pen.webp               320x43   fountain pen, navy with gold bands
+  glasses.webp           256x87   tortoiseshell glasses
+  mug.webp               200x169  coffee mug from above
+  sticky-note.webp       160x158  yellow sticky note with scribbled lines
+  will-with-seal.webp    200x253  cream document with a gold seal and a signature
+  document-clipped.webp  200x258  cream document under a paperclip
