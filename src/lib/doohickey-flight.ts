@@ -244,7 +244,8 @@ export class DoohickeyFlight {
   private rect: Rect | null = null
   /** Each shared element's place in the card, by name, where it starts and lands. */
   private sharedFrom = new Map<string, Rect>()
-  /** Each shared element's place in the open card, measured once it's laid out. */
+  /** Each shared element's place in the open card, from the open card's corner, measured once
+   *  it's laid out: relative, so it holds however far the open card has scrolled. */
   private sharedTo = new Map<string, Rect>()
   private motion: AnimationPlaybackControls | null = null
   private root: HTMLElement | null = null
@@ -268,24 +269,31 @@ export class DoohickeyFlight {
     const p = clamp01(this.progress.get())
     // Read before anything is written, so the reads don't force a layout mid-frame.
     this.followCard()
-    const to = wideRect()
+    // The open card scrolls away with its text (`scroller`), so it lands, and takes off on a
+    // close, where the scroll has put it. The card and what it holds sit in the scroller, so they
+    // are placed in its frame, the scroll further down than on screen.
+    const scroller = root.querySelector<HTMLElement>('[data-flight="scroller"]')
+    const scroll = scroller?.scrollTop ?? 0
+    const wide = wideRect()
+    const to = { ...wide, y: wide.y - scroll }
     const card = this.rect ?? middleRect()
     const frame = mixRect(card, to, p)
+    const inScroller = (rect: Rect): Rect => ({ ...rect, y: rect.y + scroll })
     layered(root, p < 1)
     const backdrop = root.querySelector<HTMLElement>('[data-flight="backdrop"]')
     if (backdrop) backdrop.style.opacity = String(p)
     const flying = root.querySelector<HTMLElement>('[data-flight="frame"]')
-    if (flying) place(flying, frame, cardRadius)
+    if (flying) place(flying, inScroller(frame), cardRadius)
     this.clipTakeoff(frame)
     const content = root.querySelector<HTMLElement>('[data-flight="content"]')
     if (content) {
-      place(content, to, cardRadius)
+      place(content, wide, cardRadius)
       // The open card's content, cropped to the card where it has got to.
       content.style.clipPath = `inset(${frame.y - to.y}px ${to.x + to.width - frame.x - frame.width}px ${to.y + to.height - frame.y - frame.height}px ${frame.x - to.x}px round ${cardRadius}px)`
     }
     const caption = root.querySelector<HTMLElement>('[data-flight="caption"]')
     // In the homepage's column, under the open card.
-    if (caption) caption.style.top = `${to.y + to.height}px`
+    if (caption) caption.style.paddingTop = `${wide.y + wide.height}px`
     const fade = String(clamp01((p - (1 - tuning.open.fade)) / tuning.open.fade))
     for (const faded of root.querySelectorAll<HTMLElement>('[data-doohickey-fade]'))
       faded.style.opacity = fade
@@ -340,12 +348,19 @@ export class DoohickeyFlight {
       element.style.opacity = String(clamp01((p - (1 - tuning.open.fade)) / tuning.open.fade))
       return
     }
-    let to = this.sharedTo.get(name)
-    if (!to) {
+    let offset = this.sharedTo.get(name)
+    if (!offset) {
       element.style.transform = ''
-      to = element.getBoundingClientRect()
-      this.sharedTo.set(name, to)
+      const measured = element.getBoundingClientRect()
+      offset = {
+        x: measured.x - open.x,
+        y: measured.y - open.y,
+        width: measured.width,
+        height: measured.height,
+      }
+      this.sharedTo.set(name, offset)
     }
+    const to = { ...offset, x: open.x + offset.x, y: open.y + offset.y }
     element.style.opacity = ''
     // Not hovered on the way: it takes off from under the pointer that opened the card, where the
     // card's picture of it has no hover look, and would switch to it in the first frame.
