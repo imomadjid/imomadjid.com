@@ -1,41 +1,38 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { FocusEvent, MouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 
-import { springOf, stepSprings } from '#/lib/flight-springs'
+import { stepSprings } from '#/lib/flight-springs'
 import type { SpringState } from '#/lib/flight-springs'
-import { spring } from '#/lib/transition'
 
-import { labAsset } from '../kit'
+import {
+  CLOSE_AFTER,
+  CURSOR,
+  EDGE,
+  FAR,
+  FROM,
+  GAP,
+  LEAN,
+  MOST_LEAN,
+  NEAR,
+  OPEN_AFTER,
+  arrive,
+  follow,
+  hrefOf,
+  leave,
+  sites,
+} from '../work/browser-preview'
+import { BrowserWindow } from '../work/browser-window'
 import { useCalm } from '../work/live'
 import { SketchPill } from '../work/pen-sketch'
-import { SafariWindow, WINDOW } from '../work/safari-window'
-import type { Site } from '../work/safari-window'
+import { WINDOW } from '../work/safari-window'
 import type { CompanyKey } from '../work/shared'
 
 // The company pills of a composed About: each arrives as its pen sketch (work-pen-sketch-pill)
-// and, at rest the homepage's pill, opens its Safari window under a resting pointer
+// and, at rest the homepage's pill, opens its browser window under a resting pointer
 // (work-browser-preview). The two concepts each hold their own paragraphs, so this joins them:
-// the sketch is the concept's own pill, and the window's following is the concept's code with
-// the paragraphs taken off it.
-
-const sites: readonly (Site<CompanyKey> & { href?: string })[] = [
-  { key: 'docdraft', host: 'docdraft.ai', shot: { light: labAsset('work/docdraft.webp') } },
-  {
-    key: 'meetingAi',
-    host: 'meeting.ai',
-    shot: {
-      light: labAsset('work/meeting-ai.webp'),
-      dark: labAsset('work/meeting-ai-dark.webp'),
-    },
-  },
-  {
-    key: 'apple',
-    host: 'developeracademy.apps.binus.ac.id',
-    href: 'https://developeracademy.apps.binus.ac.id/',
-    shot: null,
-  },
-]
-const hrefOf = (company: CompanyKey) => sites.find((site) => site.key === company)?.href
+// the sketch is the concept's own pill, the window, its sites and its timing are the preview's
+// own, and the window's following is the preview's code with the paragraphs taken off it, plus
+// `below`, which opens a pill's window under it where something sits on top of the pill.
 
 // When each pill's sketch starts once the work paragraph is in view (ms), and the hand it is
 // drawn in: the sketch concept's own.
@@ -45,21 +42,6 @@ const seeds = { docdraft: 3, meetingAi: 11, apple: 23 }
 const SKETCH_FOR = 1500
 /** The Academy's pill is the homepage's this long after the sketches begin (ms). */
 export const ACADEMY_SHIPS = starts.apple + SKETCH_FOR
-
-// The window's timing and reach, as the preview concept sets them.
-const OPEN_AFTER = 110
-const CLOSE_AFTER = 90
-const GAP = 10
-const NEAR = 6
-const FAR = 16
-const EDGE = 8
-const CURSOR = 22
-const follow = springOf(spring(0.4, 0.3))
-const arrive = springOf(spring(0.26))
-const leave = springOf(spring(0.2))
-const LEAN = 0.0042
-const MOST_LEAN = 3.5
-const FROM = 0.9
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value))
 
@@ -78,7 +60,7 @@ type Motion = {
 type Pills = {
   /** Draws `company`'s pill. `below` opens its window under it, for a pill with things on top. */
   pill: (company: CompanyKey, below?: boolean) => ReactNode
-  /** The one Safari window, to render last inside `frame`'s element. */
+  /** The one browser window, to render last inside `frame`'s element. */
   window: ReactNode
   /** The sketches have begun: the work paragraph is in view and the fonts are in. */
   drawing: boolean
@@ -351,7 +333,7 @@ export function usePills(
 
   return {
     pill,
-    window: <SafariWindow ref={win} sites={sites} current={current} />,
+    window: <BrowserWindow ref={win} sites={sites} current={current} />,
     drawing,
   }
 }

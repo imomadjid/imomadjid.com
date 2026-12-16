@@ -89,7 +89,7 @@ const pinAt = (at: { x: number; y: number }): CSSProperties => ({
 })
 
 /** `night` shows the same ground by night, its cities lit, instead of the daylight imagery. */
-export function EarthZoom({ night = false }: { night?: boolean }) {
+function EarthZoom({ night = false }: { night?: boolean }) {
   const calm = useCalm()
   const canHover = useCanHover()
   const [out, setOut] = useState(false)
