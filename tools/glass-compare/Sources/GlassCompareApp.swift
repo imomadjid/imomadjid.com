@@ -120,8 +120,10 @@ struct Controls: View {
 
   private var title: some View {
     VStack(spacing: 0) {
-      Text("Tokyo").font(.system(size: 15 * k, weight: .semibold))
-      Text("9:41 AM").font(.system(size: 11 * k, weight: .medium))
+      // What iOS 27 Photos titles this photo (Komagome, 30 April 2026, 7:53 AM in Tokyo),
+      // written the way Imo's own devices write dates, without the year as it is this year's.
+      Text("30 April").font(.system(size: 15 * k, weight: .semibold))
+      Text("7.53 AM").font(.system(size: 11 * k, weight: .medium))
     }
     .foregroundStyle(.primary)
     .frame(width: 160 * k, height: 44 * k)
