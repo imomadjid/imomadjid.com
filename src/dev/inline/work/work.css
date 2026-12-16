@@ -1,173 +1,329 @@
 /* The "work" batch's own styles. Every class is prefixed work-. */
 
-.work-mono {
-  font-family: 'Departure Mono', ui-monospace, monospace;
-  font-variant-ligatures: none;
-}
-
-/* A GrowLayer's content fades in when its anchor changes while open. */
-.work-content-swap {
-  animation: work-fade-in 160ms ease-out;
-}
-
-.work-fade-in {
-  animation: work-fade-in 300ms ease-out;
-}
-
 @keyframes work-fade-in {
   from {
     opacity: 0;
   }
 }
 
-/* browser-preview: the little window on a pill, three lights over the page. */
-.work-mini {
+/* browser-preview: a small Safari window, as macOS 27 draws one (safari-window.tsx), floated by
+   a pill. Script places it with a transform and fades it; closed, it takes no part in the page. */
+.work-win {
+  --win-chrome: #ececf0;
+  --win-page: #fff;
+  --win-ink: #1d1d1f;
   position: absolute;
-  top: 50%;
-  right: 5px;
-  display: flex;
-  flex-direction: column;
-  width: 30px;
-  height: 20px;
-  overflow: hidden;
-  border-radius: 4.5px;
-  background: #fff;
-  box-shadow:
-    0 0 0 0.5px rgb(0 0 0 / 0.28),
-    0 1px 2px rgb(0 0 0 / 0.22);
-  translate: 0 -50%;
-}
-
-:root.dark .work-mini {
-  box-shadow:
-    0 0 0 0.5px rgb(255 255 255 / 0.3),
-    0 1px 2px rgb(0 0 0 / 0.5);
-}
-
-/* The big window has grown out of it and stands in its place. */
-.work-mini[data-taken] {
+  top: 0;
+  left: 0;
+  z-index: 30;
+  width: 304px;
+  height: 222px;
+  opacity: 0;
   visibility: hidden;
+  pointer-events: none;
+  will-change: transform, opacity;
 }
 
-.work-mini-bar {
+:root.dark .work-win {
+  --win-chrome: #1c1c1f;
+  --win-page: #161618;
+  --win-ink: #f5f5f7;
+}
+
+.work-win[data-shown] {
+  visibility: visible;
+}
+
+/* Without motion it stands over its pill and only fades. */
+.work-win[data-calm] {
+  transition:
+    opacity 150ms ease,
+    visibility 150ms;
+}
+
+.work-win[data-calm][data-open] {
+  opacity: 1;
+  visibility: visible;
+}
+
+.work-win-body {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--win-chrome);
+  box-shadow:
+    0 0 0 0.5px rgb(0 0 0 / 0.14),
+    0 12px 32px -8px rgb(0 0 0 / 0.28),
+    0 2px 6px rgb(0 0 0 / 0.08);
+}
+
+:root.dark .work-win-body {
+  box-shadow:
+    0 0 0 0.5px rgb(255 255 255 / 0.14),
+    inset 0 0.5px 0 rgb(255 255 255 / 0.12),
+    0 14px 36px -8px rgb(0 0 0 / 0.6);
+}
+
+/* The toolbar: the lights' first centre 16px in and 16px down, on the corner's own centre, and
+   the field 5px in from the top, right and bottom, its ends concentric with the corner. */
+.work-win-bar {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  padding: 0 5px 0 11.5px;
+}
+
+.work-win-lights {
   display: flex;
   flex: none;
-  align-items: center;
-  gap: 1.5px;
-  height: 5.5px;
-  padding-left: 2.5px;
-  background: #e9e9ec;
+  gap: 5px;
 }
 
-:root.dark .work-mini-bar {
-  background: #3a3a3e;
-}
-
-.work-mini-bar > span {
-  width: 2.5px;
-  height: 2.5px;
+/* A light is glass over its colour: lighter toward the foot, a bright rim top and bottom inside a
+   darker hairline, a faint white halo outside. */
+.work-win-lights > i {
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
+  background:
+    radial-gradient(62% 52% at 50% 76%, rgb(255 255 255 / 0.4), transparent),
+    linear-gradient(var(--light-top), var(--light-foot));
+  box-shadow:
+    inset 0 0 0 0.5px var(--light-rim),
+    inset 0 0.75px 0.5px rgb(255 255 255 / 0.5),
+    inset 0 -0.75px 0.5px rgb(255 255 255 / 0.35),
+    0 0 0 0.5px rgb(255 255 255 / 0.55),
+    0 0.5px 1px rgb(0 0 0 / 0.12);
 }
 
-.work-mini-page,
-.work-page {
-  background-color: #fff;
-  background-position: 50% 0;
-  background-size: 100% auto;
-  background-repeat: no-repeat;
+.work-win-lights > i:nth-child(1) {
+  --light-top: #ff6d66;
+  --light-foot: #ff8483;
+  --light-rim: #eb584e;
 }
 
-.work-mini-page {
+.work-win-lights > i:nth-child(2) {
+  --light-top: #ffb901;
+  --light-foot: #ffd645;
+  --light-rim: #e9a400;
+}
+
+.work-win-lights > i:nth-child(3) {
+  --light-top: #62d33d;
+  --light-foot: #92e573;
+  --light-rim: #4dac2e;
+}
+
+:root.dark .work-win-lights > i {
+  box-shadow:
+    inset 0 0 0 0.5px var(--light-rim),
+    inset 0 0.75px 0.5px rgb(from var(--light-shine) r g b / 0.6),
+    inset 0 -0.75px 0.5px rgb(from var(--light-shine) r g b / 0.6),
+    0 0.5px 1px rgb(0 0 0 / 0.3);
+}
+
+:root.dark .work-win-lights > i:nth-child(1) {
+  --light-top: #f45140;
+  --light-foot: #f9665e;
+  --light-rim: #d9412f;
+  --light-shine: #f5c3bc;
+}
+
+:root.dark .work-win-lights > i:nth-child(2) {
+  --light-top: #ffad0a;
+  --light-foot: #ffcf25;
+  --light-rim: #e09600;
+  --light-shine: #f7e68a;
+}
+
+:root.dark .work-win-lights > i:nth-child(3) {
+  --light-top: #13c400;
+  --light-foot: #51c639;
+  --light-rim: #0fa300;
+  --light-shine: #b9f5ab;
+}
+
+/* The address field: a glass capsule that takes the toolbar's free width, as it does in a narrow
+   Safari window, so a long host is set whole. */
+.work-win-address {
+  display: flex;
   flex: 1;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.75);
+  box-shadow:
+    inset 0 0 0 0.5px rgb(0 0 0 / 0.06),
+    inset 0 0.5px 0 #fff,
+    0 0.5px 1.5px rgb(0 0 0 / 0.08);
+  color: var(--win-ink);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0;
 }
 
-/* The page scrolls slowly down and back, only while its paragraph is on screen. */
-.work-pan {
-  animation: work-pan 26s ease-in-out infinite alternate;
-  animation-play-state: paused;
+:root.dark .work-win-address {
+  background: #2a2a2e;
+  box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.1);
 }
 
-[data-live='true'] .work-pan {
-  animation-play-state: running;
+.work-win-address > svg {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  opacity: 0.45;
 }
 
-@keyframes work-pan {
-  to {
-    background-position: 50% 100%;
-  }
+.work-win-host {
+  flex: 1;
+  text-align: center;
+  white-space: nowrap;
+  animation: work-fade-in 160ms ease-out;
 }
 
-/* academy-seal: gold foil, in the pill and risen above it. */
-.work-seal-home {
-  filter: drop-shadow(0 0.5px 0.5px rgb(0 0 0 / 0.35));
+/* The page, under the toolbar, with only a soft edge where it passes beneath. */
+.work-win-page {
+  position: absolute;
+  inset: 32px 0 0;
+  background: var(--win-page);
 }
 
-.work-seal-home .work-seal-lettering {
+.work-win-page::after {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 7px;
+  background: linear-gradient(var(--win-chrome), transparent);
+  opacity: 0.7;
+  content: '';
+}
+
+.work-win-shot {
+  position: absolute;
+  inset: 0;
   opacity: 0;
+  transition: opacity 160ms ease;
 }
 
-/* The apple's field fills the seal's middle while there is no lettering round it to read. */
-.work-seal-core {
-  transform: scale(calc(1.5 - 0.5 * var(--seal-lettered, 0)));
+.work-win-shot[data-on] {
+  opacity: 1;
 }
 
-/* In flight the pill's own glass and seal are away: the flying ones stand in for them. */
-.work-seal-pill[data-lifted] > .work-seal-glass {
-  opacity: 0;
+.work-win-shot > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 0;
 }
 
-.work-seal-pill[data-lifted] .work-seal-home {
-  visibility: hidden;
+/* A page with no capture yet: a header, a headline, a line, a button and a figure, in greys. */
+.work-win-blank {
+  --blank: rgb(0 0 0 / 0.07);
+  --blank-strong: rgb(0 0 0 / 0.13);
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: var(--win-page);
 }
 
-.work-seal {
-  --seal-lift: 0;
-  --seal-lettered: 0;
-  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.3))
-    drop-shadow(0 calc(6px * var(--seal-lift)) calc(8px * var(--seal-lift)) rgb(70 45 0 / 0.3));
-  transform-origin: 50% 50%;
+:root.dark .work-win-blank {
+  --blank: rgb(255 255 255 / 0.08);
+  --blank-strong: rgb(255 255 255 / 0.16);
 }
 
-:root.dark .work-seal {
-  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.6))
-    drop-shadow(0 calc(6px * var(--seal-lift)) calc(10px * var(--seal-lift)) rgb(0 0 0 / 0.6));
+.work-win-blank i {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--blank);
 }
 
-.work-seal .work-seal-lettering {
-  opacity: var(--seal-lettered);
+.work-win-blank-nav {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 11px 14px 0;
 }
 
-.work-seal-lettering text {
-  font-family: var(--font-sans);
+.work-win-blank-nav > i {
+  width: 22px;
 }
 
-/* The ring settles a quarter turn as the seal arrives, so its lettering reads at once. */
-.work-seal-turn {
-  animation: work-seal-turn 1.5s cubic-bezier(0.16, 0.8, 0.24, 1) both;
+.work-win-blank-nav > i:first-child {
+  width: 34px;
+  height: 7px;
+  margin-right: auto;
+  border-radius: 3.5px;
+  background: var(--blank-strong);
 }
 
-@keyframes work-seal-turn {
-  from {
-    transform: rotate(-80deg);
+.work-win-blank-nav > i:last-child {
+  width: 30px;
+  height: 11px;
+  margin-left: 14px;
+  border-radius: 5.5px;
+  background: var(--blank-strong);
+}
+
+.work-win-blank-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  margin-top: 30px;
+}
+
+.work-win-blank-hero > i:nth-child(1),
+.work-win-blank-hero > i:nth-child(2) {
+  width: 168px;
+  height: 11px;
+  border-radius: 5.5px;
+  background: var(--blank-strong);
+}
+
+.work-win-blank-hero > i:nth-child(2) {
+  width: 122px;
+}
+
+.work-win-blank-hero > i:nth-child(3) {
+  width: 142px;
+  margin-top: 5px;
+}
+
+.work-win-blank-hero > i:nth-child(4) {
+  width: 52px;
+  height: 14px;
+  margin-top: 6px;
+  border-radius: 7px;
+  background: var(--blank-strong);
+}
+
+.work-win-blank-figure {
+  flex: 1;
+  width: 208px;
+  margin-top: 18px;
+  border-radius: 9px 9px 0 0;
+  background: var(--blank);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .work-win-shot {
+    transition: none;
   }
-}
 
-/* A glint crosses the foil every seven seconds, only while the seal is on screen. Held still
-   (off screen, or with reduced motion) it waits off the seal's edge. */
-.work-seal-glint {
-  transform: rotate(-32deg) translateX(-82px);
-  animation: work-seal-glint 7s cubic-bezier(0.4, 0, 0.3, 1) infinite;
-  animation-play-state: paused;
-}
-
-[data-live='true'] .work-seal-glint {
-  animation-play-state: running;
-}
-
-@keyframes work-seal-glint {
-  42%,
-  to {
-    transform: rotate(-32deg) translateX(82px);
+  .work-win-host {
+    animation: none;
   }
 }
 
@@ -198,11 +354,20 @@
   }
 }
 
-/* The outline is drawn on and stays. */
-.work-sketch-stay {
-  animation-name: work-draw;
-  animation-timing-function: cubic-bezier(0.3, 0, 0.4, 1);
-  animation-fill-mode: forwards;
+/* The outline is drawn on, then fades as the glass it stood for arrives. */
+.work-sketch-outline {
+  animation-name: work-draw, work-pen-out;
+  animation-timing-function: cubic-bezier(0.3, 0, 0.4, 1), ease-out;
+  animation-fill-mode: forwards, forwards;
+}
+
+@keyframes work-pen-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
 }
 
 /* The logo and the scribble draw on, then erase along their length as the real pill arrives. */
@@ -226,41 +391,19 @@
   }
 }
 
-.work-shipped {
-  animation-name: work-focus-in;
-  animation-fill-mode: both;
+/* The real pill's glass, logo and name: out of sight until the sketch is done, then into focus.
+   Shipped, the pill drops both classes and is the homepage's pill. */
+.work-waiting .work-ship {
+  opacity: 0;
+}
+
+.work-sketching .work-ship {
+  animation: work-focus-in var(--ship-for) var(--ship-ease) var(--ship-at) both;
 }
 
 @keyframes work-focus-in {
   from {
     filter: blur(4px);
     opacity: 0;
-  }
-}
-
-/* Resting the pointer on a pill: the real logo gives way to the pen's trace of it. */
-.work-sketch-real {
-  transition:
-    opacity 180ms ease,
-    filter 300ms;
-}
-
-.work-sketch-peek {
-  opacity: 0;
-  transition: opacity 180ms ease;
-}
-
-.work-sketch-host[data-peek] .work-sketch-real {
-  opacity: 0;
-}
-
-.work-sketch-host[data-peek] .work-sketch-peek {
-  opacity: 1;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .work-sketch-real,
-  .work-sketch-peek {
-    transition: none;
   }
 }

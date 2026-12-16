@@ -1,21 +1,20 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 
 import { cssSpring } from '#/lib/flight-springs'
 import { swiftui } from '#/lib/transition'
-import { cn } from '#/lib/utils'
 
 import { AcademyPara, WorkPara } from './copy'
-import { useLive } from './live'
+import { useCalm } from './live'
 import { appleMark, docdraftMark } from './logo-paths'
-import { Pill, PillLogo, seeded, useCalm, useCanHover } from './shared'
+import { Pill, PillLogo, companies, seeded } from './shared'
 import type { CompanyKey } from './shared'
 
-// Each pill arrives first as a quick ballpoint sketch of itself: its outline in two passes, a
-// loose trace of the company's logo, a scribble for the name. Then the real glass pill comes into
-// focus underneath as the logo and the scribble erase: from sketch to shipped. The pen's outline
-// stays on, breathing a little, and resting the pointer on a pill turns its logo back into the
-// sketch of it.
+// The entrance only: as the paragraph comes into view, each pill is first a quick ballpoint
+// sketch of itself (its outline in two passes, a loose trace of the company's logo, a scribble
+// for the name), and then the real glass pill comes into focus as the pen's lines go: from sketch
+// to shipped. After that it is the homepage's pill and nothing more: the drawing is taken out of
+// the page, and the pill has no hover effect of its own.
 
 type Point = [number, number]
 
@@ -219,136 +218,95 @@ const LOGO_AT = 380
 const LOGO_FOR = 420
 const LABEL = { at: 800, for: 160 }
 const SWAP = 1040
-const breathe = '0.45 0 0.55 1;0.45 0 0.55 1'
+/** The outline fades as the glass it stood for arrives. */
+const OUTLINE_GOES = 360
+
+type Stage = 'waiting' | 'sketching' | 'shipped'
+type Vars = CSSProperties & Record<`--${string}`, string>
 
 export function SketchPill({
   company,
   at,
   seed,
+  go,
 }: {
   company: CompanyKey
   at: number
   seed: number
+  /** The paragraph has come into view: draw. */
+  go: boolean
 }) {
   const calm = useCalm()
-  const canHover = useCanHover()
   const pill = useRef<HTMLAnchorElement>(null)
-  const drawing = useRef<SVGSVGElement>(null)
-  const live = useLive(pill)
   const [size, setSize] = useState<{ w: number; h: number } | null>(null)
-  const [peek, setPeek] = useState(false)
-  const dwell = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const [shipped, setShipped] = useState(false)
 
-  useLayoutEffect(() => {
-    const el = pill.current
-    if (!el) return
-    const measure = () => setSize({ w: el.offsetWidth, h: el.offsetHeight })
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [])
-  useEffect(() => () => clearTimeout(dwell.current), [])
-  // The outline breathes only while it can be seen.
+  // Measured once, as the drawing starts: a second measure would start its strokes again.
   useEffect(() => {
-    const svg = drawing.current
-    if (!svg) return
-    if (live) svg.unpauseAnimations()
-    else svg.pauseAnimations()
-  }, [live, size])
+    const el = pill.current
+    if (go && el) setSize({ w: el.offsetWidth, h: el.offsetHeight })
+  }, [go])
 
   const paths = useMemo(
     () => (size ? sketch(company, size.w, size.h, seed) : null),
     [company, size, seed],
   )
-  // The same outline from another hand, for the pen's line to drift to and back.
-  const other = useMemo(
-    () => (size ? sketch(company, size.w, size.h, seed + 101).outline : null),
-    [company, size, seed],
-  )
 
-  const pillStyle: CSSProperties = calm
-    ? {}
-    : {
-        animationDelay: `${at + SWAP}ms`,
-        animationDuration: `${reveal.duration}s`,
-        animationTimingFunction: reveal.easing,
-      }
+  const stage: Stage = calm || shipped ? 'shipped' : paths ? 'sketching' : 'waiting'
+  const timing: Vars = {
+    '--ship-at': `${at + SWAP}ms`,
+    '--ship-for': `${reveal.duration}s`,
+    '--ship-ease': reveal.easing,
+  }
   const logoShare = paths ? LOGO_FOR / paths.logo.length : 0
 
   return (
-    <span
-      className="work-sketch-host relative inline-block"
-      data-peek={peek || undefined}
-      onPointerEnter={(event) => {
-        if (!canHover || event.pointerType !== 'mouse') return
-        clearTimeout(dwell.current)
-        dwell.current = setTimeout(() => setPeek(true), 120)
+    <Pill
+      ref={pill}
+      company={company}
+      className={stage === 'shipped' ? undefined : `work-${stage}`}
+      style={stage === 'sketching' ? timing : undefined}
+      glassClassName="work-ship"
+      // The logo and the name sit in spans the entrance can fade; shipped, the spans do nothing.
+      logo={
+        <span className="work-ship">
+          <PillLogo company={company} className="mr-1.5" />
+        </span>
+      }
+      label={<span className="work-ship">{companies[company].name}</span>}
+      onAnimationEnd={(event) => {
+        if (event.animationName === 'work-focus-in') setShipped(true)
       }}
-      onPointerLeave={() => {
-        clearTimeout(dwell.current)
-        setPeek(false)
-      }}
-      onFocus={(event) => {
-        if (event.target.matches(':focus-visible')) setPeek(true)
-      }}
-      onBlur={() => setPeek(false)}
-    >
-      <span
-        className={cn('inline-block', calm ? 'work-fade-in' : 'work-shipped')}
-        style={pillStyle}
-      >
-        <Pill
-          ref={pill}
-          company={company}
-          logo={<PillLogo company={company} className="work-sketch-real mr-1.5" />}
-        />
-      </span>
-      {size && paths && other && (
-        <svg
-          ref={drawing}
-          aria-hidden="true"
-          className="work-pen-ink pointer-events-none absolute top-0 left-0 overflow-visible"
-          width={size.w}
-          height={size.h}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={1.2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          {/* The outline: drawn on, and it stays. */}
-          {paths.outline.map((d, index) => (
-            <path
-              key={d}
-              d={d}
-              pathLength={1}
-              className={calm ? undefined : 'work-pen work-sketch-stay'}
-              style={
-                calm
-                  ? undefined
-                  : {
-                      animationDelay: `${at + OUTLINE[index].at}ms`,
-                      animationDuration: `${OUTLINE[index].for}ms`,
-                    }
-              }
-            >
-              {!calm && (
-                <animate
-                  attributeName="d"
-                  dur={`${5.5 + index * 1.3}s`}
-                  repeatCount="indefinite"
-                  values={`${d};${other[index]};${d}`}
-                  keyTimes="0;0.5;1"
-                  calcMode="spline"
-                  keySplines={breathe}
-                />
-              )}
-            </path>
-          ))}
-          {/* The logo and the name's scribble: drawn on, then erased as the real pill arrives. */}
-          {!calm &&
-            [...paths.logo, paths.label].map((d, index) => {
+      layers={
+        stage === 'sketching' &&
+        size &&
+        paths && (
+          <svg
+            aria-hidden="true"
+            className="work-pen-ink pointer-events-none absolute top-0 left-0 overflow-visible"
+            width={size.w}
+            height={size.h}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            {/* The outline: drawn on, then it fades as the glass arrives. */}
+            {paths.outline.map((d, index) => (
+              <path
+                key={d}
+                d={d}
+                pathLength={1}
+                className="work-pen work-sketch-outline"
+                style={{
+                  animationDelay: `${at + OUTLINE[index].at}ms, ${at + SWAP}ms`,
+                  animationDuration: `${OUTLINE[index].for}ms, ${OUTLINE_GOES}ms`,
+                }}
+              />
+            ))}
+            {/* The logo and the name's scribble: drawn on, then erased as the real ones arrive. */}
+            {[...paths.logo, paths.label].map((d, index) => {
               const label = index === paths.logo.length
               const from = label ? LABEL.at : LOGO_AT + index * logoShare
               return (
@@ -364,26 +322,47 @@ export function SketchPill({
                 />
               )
             })}
-          {/* Resting the pointer on the pill: its logo, back as the pen drew it. */}
-          <g className="work-sketch-peek">
-            {paths.logo.map((d) => (
-              <path key={d} d={d} />
-            ))}
-          </g>
-        </svg>
-      )}
-    </span>
+          </svg>
+        )
+      }
+    />
   )
 }
 
+const starts = { docdraft: 100, meetingAi: 650, apple: 1200 }
+const seeds = { docdraft: 3, meetingAi: 11, apple: 23 }
+
 export function PenSketchPill() {
-  const starts = { docdraft: 400, meetingAi: 1100, apple: 1800 }
-  const seeds = { docdraft: 3, meetingAi: 11, apple: 23 }
+  const frame = useRef<HTMLDivElement>(null)
+  const [go, setGo] = useState(false)
+
+  // Once, when the paragraphs are in view and the page's fonts have set the pills' widths.
+  useEffect(() => {
+    const el = frame.current
+    if (!el) return
+    let live = true
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return
+        observer.disconnect()
+        void document.fonts.ready.then(() => {
+          if (live) setGo(true)
+        })
+      },
+      { threshold: 0.6 },
+    )
+    observer.observe(el)
+    return () => {
+      live = false
+      observer.disconnect()
+    }
+  }, [])
+
   const pill = (company: CompanyKey) => (
-    <SketchPill company={company} at={starts[company]} seed={seeds[company]} />
+    <SketchPill company={company} at={starts[company]} seed={seeds[company]} go={go} />
   )
   return (
-    <div className="space-y-8">
+    <div ref={frame} className="space-y-8">
       <WorkPara pill={pill} />
       <AcademyPara pill={pill} />
     </div>

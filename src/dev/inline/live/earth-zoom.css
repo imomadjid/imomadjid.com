@@ -1,0 +1,218 @@
+/* The textured-earth view of Jakarta before the word (src/dev/inline/live/earth-zoom.tsx).
+   Every class and keyframe is prefixed `earthz-`. The recipe is DocDraft's Texas mark's: a
+   small fixed slot in the line, a larger picture centred on it under the paragraph's text
+   (the paragraph is `isolate`, the picture `z-index: -1`), fading to nothing at its edge. */
+
+.earthz {
+  --earthz-page: var(--surface-1);
+  --earthz-pin: #ff453a;
+}
+
+/* All the room the map takes in the line. It never changes. */
+.earthz-slot {
+  position: relative;
+  display: inline-block;
+  width: 2.7em;
+  height: 1em;
+  margin-inline: 0.02em 0.1em;
+  vertical-align: -0.16em;
+}
+/* Everything drawn hangs off the slot's centre, out of the flow. */
+.earthz-under,
+.earthz-scrim,
+.earthz-over {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  pointer-events: none;
+}
+.earthz-slot img {
+  position: absolute;
+  display: block;
+  max-width: none;
+  user-select: none;
+}
+/* The masks already hide whatever a copy draws outside its box; clipping it too keeps the wider
+   views, thousands of pixels across while only the bay shows, out of the page's scroll width. */
+.earthz-under,
+.earthz-over {
+  overflow: clip;
+}
+/* A closer view meets the wider one under it through a feathered edge. */
+.earthz-slot img:not(:first-child) {
+  mask-image:
+    linear-gradient(to right, transparent, #000 14%, #000 86%, transparent),
+    linear-gradient(to bottom, transparent, #000 14%, #000 86%, transparent);
+  mask-composite: intersect;
+  mask-repeat: no-repeat;
+}
+
+/* At rest: the bay under the text, its middle whole and its edge fading out beneath the words
+   either side and the lines above and below. */
+.earthz-under {
+  z-index: -1;
+  width: calc(var(--earthz-w0) * 1em);
+  height: calc(var(--earthz-h0) * 1em);
+  translate: -50% -50%;
+  mask-image: radial-gradient(
+    closest-side,
+    #000 56%,
+    rgb(0 0 0 / 0.82) 62.6%,
+    rgb(0 0 0 / 0.42) 71.4%,
+    rgb(0 0 0 / 0.17) 82.4%,
+    rgb(0 0 0 / 0.05) 93.4%,
+    transparent 100%
+  );
+  mask-repeat: no-repeat;
+}
+/* Zooming out: a second copy above the text. It starts exactly over the first at no opacity,
+   so nothing pops, and grows into Indonesia. --w and --h are its size in em, --x and --y its
+   centre's offset from the slot's, --t how far it has gone. Only these change. */
+.earthz-over,
+.earthz-scrim {
+  z-index: 1;
+  width: calc(var(--w, 3) * 1em);
+  height: calc(var(--h, 2) * 1em);
+  translate: calc(-50% + var(--x, 0) * 1em) calc(-50% + var(--y, 0) * 1em);
+  /* The same fade as at rest, opening out to a wide soft-cornered patch. */
+  --tt: calc(var(--t, 0) * var(--t, 0));
+  --a: calc(56% + 40% * var(--tt));
+  --b: calc(100% + 50% * var(--tt));
+  --f: 9%;
+  mask-image:
+    radial-gradient(
+      closest-side,
+      #000 var(--a),
+      rgb(0 0 0 / 0.82) calc(var(--a) + (var(--b) - var(--a)) * 0.15),
+      rgb(0 0 0 / 0.42) calc(var(--a) + (var(--b) - var(--a)) * 0.35),
+      rgb(0 0 0 / 0.17) calc(var(--a) + (var(--b) - var(--a)) * 0.6),
+      rgb(0 0 0 / 0.05) calc(var(--a) + (var(--b) - var(--a)) * 0.85),
+      transparent var(--b)
+    ),
+    linear-gradient(
+      to right,
+      transparent 1px,
+      #000 var(--f),
+      #000 calc(100% - var(--f)),
+      transparent calc(100% - 1px)
+    ),
+    linear-gradient(
+      to bottom,
+      transparent 1px,
+      #000 calc(var(--f) * 1.5),
+      #000 calc(100% - var(--f) * 1.5),
+      transparent calc(100% - 1px)
+    );
+  mask-composite: intersect;
+  /* The mask stops a pixel short of the box: at a fractional position Chromium otherwise
+     leaves a hairline of the map along the box's edge. */
+  mask-repeat: no-repeat;
+  mask-position: center;
+  mask-size: calc(100% - 2px) calc(100% - 2px);
+}
+.earthz-over {
+  opacity: var(--o, 0);
+}
+/* The page's colour under the grown map, a little larger, so the text it covers fades out
+   under the feather and doesn't show through it. */
+.earthz-scrim {
+  background: var(--earthz-page);
+  opacity: var(--s, 0);
+  scale: 1.05 1.14;
+}
+
+/* True-colour imagery is a little flat at this size: both copies get the same lift. On the dark
+   page the daylight is turned down a touch, and the night's moonlit ground turned up. */
+.earthz-under img,
+.earthz-over img {
+  filter: saturate(1.2) contrast(1.05);
+}
+:root.dark .earthz-under img,
+:root.dark .earthz-over img {
+  filter: saturate(1.15) contrast(1.05) brightness(0.88);
+}
+.earthz[data-night] .earthz-under img,
+.earthz[data-night] .earthz-over img {
+  filter: saturate(1.15) brightness(1.4);
+}
+
+/* Jakarta: a red dot with a white ring, as a map marks a place, sending out a slow ring. */
+.earthz-pin {
+  position: absolute;
+  width: 0.24em;
+  height: 0.24em;
+  margin: -0.12em;
+  border-radius: 50%;
+  background: var(--earthz-pin);
+  box-shadow:
+    0 0 0 0.065em #fff,
+    0 0.05em 0.16em rgb(0 0 0 / 0.45);
+}
+.earthz-pin::after {
+  position: absolute;
+  inset: -0.065em;
+  border: 0.05em solid #fff;
+  border-radius: 50%;
+  content: '';
+  opacity: 0;
+  animation: earthz-ring 4.2s cubic-bezier(0.2, 0.7, 0.3, 1) 1.4s infinite;
+}
+@keyframes earthz-ring {
+  0% {
+    opacity: 0.9;
+    scale: 1;
+  }
+  40%,
+  100% {
+    opacity: 0;
+    scale: 2.7;
+  }
+}
+.earthz[data-ambient='off'] .earthz-pin::after {
+  animation-play-state: paused;
+}
+
+/* The word is the map's label: it stays above the grown map and turns white on it. */
+.earthz-word {
+  position: relative;
+  z-index: 2;
+  color: color-mix(in srgb, currentColor, #fff calc(var(--l, 0) * 100%));
+  text-shadow: 0 0.04em 0.18em rgb(0 0 0 / calc(var(--l, 0) * 0.6));
+}
+
+/* The picture settles in once as the paragraph lands, as DocDraft's mark does. */
+.earthz-under {
+  animation: earthz-settle 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.45s backwards;
+}
+/* It plays once when the paragraph mounts, in view or not: held until first seen (as the lab's
+   off-screen pause holds idle loops) it would leave the slot empty for its first half second. */
+.earthz[data-ambient='off'] .earthz-under {
+  animation-play-state: running !important;
+}
+@keyframes earthz-settle {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    scale: 0.6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* No entrance: the picture is simply there. */
+  .earthz-under {
+    animation: none;
+  }
+  .earthz-pin::after {
+    animation: none;
+  }
+  /* Nothing zooms: the wide map fades in over the line, and out. */
+  .earthz-over,
+  .earthz-scrim {
+    transition: opacity 0.2s linear;
+  }
+  .earthz-word {
+    transition:
+      color 0.2s linear,
+      text-shadow 0.2s linear;
+  }
+}

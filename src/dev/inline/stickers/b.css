@@ -1,247 +1,52 @@
-/* Round 2's CSS for the concepts in stickers-b.tsx. Every class and keyframe is prefixed
+/* CSS for the concepts in stickers-b.tsx. Every class and keyframe is prefixed
    `stickers-b-`. */
 
-/* A contour-cut holographic sticker's vinyl: it lies close on the page, and lifts under a hover. */
+/* A die-cut sticker's vinyl. It lies flat on the page: a hairline where its edge meets the paper
+   and almost no shadow, as a thin vinyl casts. Under a hover it lifts a little. */
 .stickers-b-holo-vinyl {
-  filter: drop-shadow(0 0.5px 0.6px rgb(0 0 0 / 0.3)) drop-shadow(0 2px 3px rgb(0 0 0 / 0.16));
+  filter: drop-shadow(0 0 0.5px rgb(0 0 0 / 0.28)) drop-shadow(0 0.6px 0.7px rgb(0 0 0 / 0.22))
+    drop-shadow(0 2px 3px rgb(0 0 0 / 0.1));
   transition: filter 240ms cubic-bezier(0.2, 0, 0, 1);
 }
 :root.dark .stickers-b-holo-vinyl {
-  filter: drop-shadow(0 0.5px 0.6px rgb(0 0 0 / 0.6)) drop-shadow(0 2px 4px rgb(0 0 0 / 0.5));
+  filter: drop-shadow(0 0.6px 0.8px rgb(0 0 0 / 0.7)) drop-shadow(0 2px 5px rgb(0 0 0 / 0.55));
 }
-@media (hover: hover) {
+/* A small die-cut sticker (apple-stickers.tsx): the same hairline and contact shadow. */
+.stickers-b-cut {
+  filter: drop-shadow(0 0 0.5px rgb(0 0 0 / 0.3)) drop-shadow(0 0.6px 0.8px rgb(0 0 0 / 0.2))
+    drop-shadow(0 1.5px 2.5px rgb(0 0 0 / 0.1));
+}
+:root.dark .stickers-b-cut {
+  filter: drop-shadow(0 0.6px 0.8px rgb(0 0 0 / 0.7)) drop-shadow(0 2px 4px rgb(0 0 0 / 0.5));
+}
+/* Holographic film (holo-film.tsx): pale at rest, and vivid only under the pointer's light. */
+.stickers-b-film-lit {
+  opacity: 0;
+  transition: opacity 320ms ease;
+}
+.stickers-b-film-glare {
+  opacity: 0.7;
+  transition: opacity 320ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
   .stickers-b-holo:hover .stickers-b-holo-vinyl {
-    filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.22)) drop-shadow(0 6px 8px rgb(0 0 0 / 0.2));
+    filter: drop-shadow(0 0 0.5px rgb(0 0 0 / 0.26)) drop-shadow(0 1px 1px rgb(0 0 0 / 0.18))
+      drop-shadow(0 5px 7px rgb(0 0 0 / 0.14));
   }
   :root.dark .stickers-b-holo:hover .stickers-b-holo-vinyl {
-    filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.5)) drop-shadow(0 6px 9px rgb(0 0 0 / 0.55));
+    filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.6)) drop-shadow(0 6px 9px rgb(0 0 0 / 0.55));
+  }
+  .stickers-b-film-host:hover .stickers-b-film-lit {
+    opacity: 0.7;
+  }
+  .stickers-b-film-host:hover .stickers-b-film-glare {
+    opacity: 1;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .stickers-b-holo-vinyl {
-    transition: none;
-  }
-}
-
-/* The name as its mark: each shape in its own colour while it is the mark, mixed toward the
-   text's colour as it becomes its letter (`--stickers-b-ink`, set as it morphs). Where two
-   outlines share a wall the colours print over each other. */
-.stickers-b-mark path {
-  fill: color-mix(in oklch, currentColor var(--stickers-b-ink, 0%), var(--stickers-b-hue));
-  mix-blend-mode: multiply;
-}
-.stickers-b-mark path:nth-child(1) {
-  --stickers-b-hue: oklch(0.62 0.21 258);
-}
-.stickers-b-mark path:nth-child(2) {
-  --stickers-b-hue: oklch(0.67 0.23 22);
-}
-.stickers-b-mark path:nth-child(3) {
-  --stickers-b-hue: oklch(0.84 0.17 86);
-}
-:root.dark .stickers-b-mark path {
-  mix-blend-mode: screen;
-}
-:root.dark .stickers-b-mark path:nth-child(1) {
-  --stickers-b-hue: oklch(0.6 0.22 262);
-}
-:root.dark .stickers-b-mark path:nth-child(2) {
-  --stickers-b-hue: oklch(0.62 0.23 22);
-}
-:root.dark .stickers-b-mark path:nth-child(3) {
-  --stickers-b-hue: oklch(0.78 0.16 86);
-}
-
-/* Objects that carry a job title, each sized to sit in a line without moving its leading. */
-.stickers-b-role {
-  position: relative;
-  display: inline-block;
-  margin-block: -0.5em;
-  white-space: nowrap;
-  line-height: 1;
-}
-
-/* A staff ID badge: a white card with the company's band, hanging from a clip by its strap. It
-   sways a little about the clip. */
-@keyframes stickers-b-sway {
-  from {
-    rotate: calc(var(--stickers-b-tilt, -1.5deg) - 1.4deg);
-  }
-  to {
-    rotate: calc(var(--stickers-b-tilt, -1.5deg) + 1.4deg);
-  }
-}
-.stickers-b-badge {
-  display: inline-flex;
-  align-items: stretch;
-  height: 1.56em;
-  border-radius: 0.34em;
-  background: linear-gradient(#fff, #f4f4f5);
-  box-shadow:
-    0 0 0 1px rgb(0 0 0 / 0.1),
-    0 1px 1px rgb(0 0 0 / 0.08),
-    0 3px 6px -2px rgb(0 0 0 / 0.22);
-  color: #18181b;
-  font-size: 0.86em;
-  font-weight: 650;
-  vertical-align: -0.34em;
-  rotate: var(--stickers-b-tilt, -1.5deg);
-  transform-origin: 50% -0.34em;
-  transition:
-    scale 260ms cubic-bezier(0.2, 0, 0, 1),
-    box-shadow 260ms cubic-bezier(0.2, 0, 0, 1);
-  animation: stickers-b-sway var(--stickers-b-sway-time, 5.6s) ease-in-out infinite alternate;
-}
-:root.dark .stickers-b-badge {
-  background: linear-gradient(#fafafa, #e4e4e7);
-  box-shadow:
-    0 0 0 1px rgb(0 0 0 / 0.3),
-    0 1px 1px rgb(0 0 0 / 0.3),
-    0 3px 7px -2px rgb(0 0 0 / 0.6);
-}
-/* The strap, running up out of sight, and the clip that bites the card. */
-.stickers-b-badge::before {
-  position: absolute;
-  bottom: calc(100% - 0.06em);
-  left: 50%;
-  width: 0.44em;
-  height: 0.46em;
-  margin-left: -0.22em;
-  background: linear-gradient(to top, var(--stickers-b-strap) 35%, transparent);
-  content: '';
-}
-.stickers-b-badge::after {
-  position: absolute;
-  top: -0.13em;
-  left: 50%;
-  width: 0.66em;
-  height: 0.3em;
-  margin-left: -0.33em;
-  border-radius: 0.09em;
-  background: linear-gradient(#fafafa, #a1a1aa);
-  box-shadow:
-    0 0 0 0.5px rgb(0 0 0 / 0.35),
-    0 1px 1px rgb(0 0 0 / 0.2);
-  content: '';
-}
-.stickers-b-badge-band {
-  display: grid;
-  width: 1.5em;
-  place-items: center;
-  border-radius: 0.34em 0 0 0.34em;
-  background: var(--stickers-b-band);
-}
-.stickers-b-badge-band img {
-  width: 0.98em;
-  height: 0.98em;
-  object-fit: contain;
-}
-.stickers-b-badge-text {
-  display: flex;
-  align-items: center;
-  padding: 0 0.54em 0 0.44em;
-}
-
-/* A brass desk nameplate: engraved capitals, a dark base under it, and a sheen that crosses it
-   now and then. */
-@keyframes stickers-b-sheen {
-  0%,
-  58% {
-    background-position:
-      100% 0,
-      0 0;
-  }
-  100% {
-    background-position:
-      0% 0,
-      0 0;
-  }
-}
-.stickers-b-plate {
-  height: 1.75em;
-  padding: 0 0.8em;
-  border-radius: 0.16em;
-  background:
-    linear-gradient(105deg, transparent 42%, rgb(255 255 255 / 0.8) 50%, transparent 58%) no-repeat
-      100% 0 / 250% 100%,
-    linear-gradient(180deg, #f6e3a1 0%, #e2bf5e 38%, #c99a2e 62%, #e9cf85 100%);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.7),
-    inset 0 -1px 0 rgb(90 60 0 / 0.45),
-    0 0 0 1px #a77c1e,
-    0 2px 0 #6b4e12,
-    0 4px 6px -2px rgb(0 0 0 / 0.35);
-  color: #4a3508;
-  font-size: 0.74em;
-  font-weight: 700;
-  line-height: 1.78em;
-  letter-spacing: 0.12em;
-  text-shadow: 0 1px 0 rgb(255 240 190 / 0.8);
-  text-transform: uppercase;
-  vertical-align: -0.32em;
-  transition: translate 260ms cubic-bezier(0.2, 0, 0, 1);
-  animation: stickers-b-sheen var(--stickers-b-sheen-time, 7s) ease-in-out infinite;
-}
-:root.dark .stickers-b-plate {
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.7),
-    inset 0 -1px 0 rgb(90 60 0 / 0.45),
-    0 0 0 1px #a77c1e,
-    0 2px 0 #6b4e12,
-    0 4px 7px -2px rgb(0 0 0 / 0.7);
-}
-
-/* A woven name tape, as sewn on a uniform: twill, a stitched border, cream thread. */
-.stickers-b-patch {
-  height: 1.7em;
-  padding: 0 0.72em;
-  border-radius: 0.28em;
-  outline: 1.5px dashed rgb(255 247 224 / 0.85);
-  outline-offset: -4.5px;
-  background:
-    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.08) 0 1px, transparent 1px 3px),
-    linear-gradient(var(--stickers-b-cloth), var(--stickers-b-cloth-deep));
-  box-shadow:
-    inset 0 0 0 2px var(--stickers-b-cloth-edge),
-    0 1px 0 rgb(0 0 0 / 0.25),
-    0 2px 5px -1px rgb(0 0 0 / 0.3);
-  color: #fff7e0;
-  font-size: 0.8em;
-  font-weight: 800;
-  line-height: 1.7em;
-  letter-spacing: 0.09em;
-  text-shadow: 0 1px 0 rgb(0 0 0 / 0.35);
-  text-transform: uppercase;
-  vertical-align: -0.34em;
-  transition: translate 260ms cubic-bezier(0.2, 0, 0, 1);
-}
-
-@media (hover: hover) {
-  .stickers-b-badge:hover {
-    scale: 1.06;
-    box-shadow:
-      0 0 0 1px rgb(0 0 0 / 0.1),
-      0 2px 2px rgb(0 0 0 / 0.08),
-      0 9px 12px -4px rgb(0 0 0 / 0.28);
-  }
-  .stickers-b-plate:hover,
-  .stickers-b-patch:hover {
-    translate: 0 -0.12em;
-  }
-}
-
-[data-stickers-b-resting] .stickers-b-badge,
-[data-stickers-b-resting] .stickers-b-plate {
-  animation-play-state: paused;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .stickers-b-badge,
-  .stickers-b-plate {
-    animation: none;
-    transition: none;
-  }
-  .stickers-b-patch {
+  .stickers-b-holo-vinyl,
+  .stickers-b-film-lit,
+  .stickers-b-film-glare {
     transition: none;
   }
 }

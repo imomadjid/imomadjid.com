@@ -2,9 +2,6 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent, RefObject } from 'react'
 
 import { LinkButton } from '#/components/ui/link-button'
-import { cssSpring, cssTransition } from '#/lib/flight-springs'
-import { swiftui } from '#/lib/transition'
-import { cn } from '#/lib/utils'
 
 import { Glyph } from '../ink/field'
 import {
@@ -12,19 +9,12 @@ import {
   LAND_AT,
   around,
   drawStroke,
-  handFont,
   reducedMotion,
-  useBox,
   useCanHover,
-  useHand,
   useOnScreen,
-  wipeOut,
   wobbleLine,
-  writeEase,
-  writeIn,
 } from '../ink/pen'
-import type { Point } from '../ink/pen'
-import { Lead, Para, aboutCopy, companyLogos } from '../kit'
+import { Para, aboutCopy, companyLogos } from '../kit'
 import type { InlineConcept } from '../kit'
 
 const cancelAll = (animations: (Animation | null | undefined)[]) => {
@@ -48,7 +38,10 @@ function wordGeometry(root: Element, word: Element) {
 type WordGeometry = ReturnType<typeof wordGeometry>
 
 /** Measures `words` in `root` as it lays out, resizes and its fonts load. */
-function useWords(root: RefObject<HTMLElement | null>, words: RefObject<HTMLElement | null>[]) {
+export function useWords(
+  root: RefObject<HTMLElement | null>,
+  words: RefObject<HTMLElement | null>[],
+) {
   const [geometry, setGeometry] = useState<WordGeometry[] | null>(null)
   const list = useRef(words)
   useLayoutEffect(() => {
@@ -81,12 +74,12 @@ const DROP = 0.42
 /** The check's size against the pen's first, smaller one. */
 const CHECK = 1.25
 /** The ripple: how fast its crest runs (px a second), how wide it is, and how far it leads in. */
-const RIPPLE_SPEED = 250
-const RIPPLE_WIDTH = 15
-const RIPPLE_LEAD = 46
-const RIPPLE_WEIGHT = 310
-const SHINE_HALF = 34
-const bell = (distance: number, width: number) =>
+export const RIPPLE_SPEED = 250
+export const RIPPLE_WIDTH = 15
+export const RIPPLE_LEAD = 46
+export const RIPPLE_WEIGHT = 310
+export const SHINE_HALF = 34
+export const bell = (distance: number, width: number) =>
   Math.exp(-(distance * distance) / (2 * width * width))
 
 /**
@@ -94,7 +87,7 @@ const bell = (distance: number, width: number) =>
  * each word, laid end to end. `start` is how far along the whole a run begins.
  */
 type Run = { left: number; right: number; y: number; start: number }
-function trackOf(words: WordGeometry[]) {
+export function trackOf(words: WordGeometry[]) {
   const [first, , last] = words
   const end = (word: WordGeometry) => word.right + 1
   const oneLine = words.every((word) => Math.abs(word.baseline - first.baseline) < 2)
@@ -116,7 +109,7 @@ function trackOf(words: WordGeometry[]) {
 type Track = ReturnType<typeof trackOf>
 
 /** How far along the track the point (x, y) is: on the nearest run of its own line. */
-function along(track: Track, x: number, y: number) {
+export function along(track: Track, x: number, y: number) {
   let best = track.runs[0]
   let nearest = Number.POSITIVE_INFINITY
   for (const run of track.runs) {
@@ -242,11 +235,11 @@ export function TimelineBracket() {
 }
 
 /** Text as letters the ripple can lift, each holding its regular width however heavy it gets. */
-function RippleText({ text }: { text: string }) {
+export function RippleText({ text }: { text: string }) {
   return text.split('').map((char, index) => <Glyph key={index} char={char} />)
 }
 
-function Timeline({
+export function Timeline({
   words,
   breathing,
   id,
@@ -401,285 +394,6 @@ function Timeline({
 }
 
 // =============================================================================================
-// Jakarta, sketched in the margin
-
-const [jakartaHead, jakartaTail] = around(aboutCopy.intro, 'Jakarta')
-const JAKARTA_OUTLINE =
-  'M26.3 36.4L33.3 54.6L40.5 70.7L51.5 70.8L56.3 73.8L56.5 75.9L57.3 77.3L55.8 79.4L53.2 79.8L53.4 80.7L53.9 80.8L53.1 81.2L53.3 85.3L55.9 86.2L55.2 86.6L55.9 86.9L55.5 89.1L57.4 89.4L57.6 90.9L58.0 91.1L57.9 91.8L58.2 91.8L57.9 92.7L58.6 93.0L58.5 93.6L59.1 93.9L59.7 95.7L62.0 95.6L61.3 97.7L60.8 98.1L60.9 99.3L64.0 98.6L64.2 97.1L65.4 97.7L65.4 98.5L65.9 98.8L66.5 98.4L66.5 99.0L67.5 99.4L67.3 99.8L67.8 99.5L68.8 100.0L69.1 99.0L69.8 99.2L70.2 95.6L70.1 94.6L69.3 94.2L68.9 91.8L70.1 91.1L71.8 91.1L72.1 88.9L73.7 87.3L73.7 79.8L64.7 0.0L31.0 15.3L26.3 36.4Z'
-const jakartaTime = new Intl.DateTimeFormat('en-US', {
-  timeZone: 'Asia/Jakarta',
-  hour: 'numeric',
-  minute: '2-digit',
-})
-const jakartaNow = () => jakartaTime.format(new Date()).toLowerCase().replace(' ', ' ')
-const leanSpring = cssSpring(swiftui.bouncy)
-
-/** Jakarta's time, re-read as each minute turns. */
-function useJakartaTime(active: boolean) {
-  const [time, setTime] = useState(jakartaNow)
-  useEffect(() => {
-    if (!active) return
-    let timer: ReturnType<typeof setTimeout>
-    const tick = () => {
-      setTime(jakartaNow())
-      timer = setTimeout(tick, 60_000 - (Date.now() % 60_000) + 20)
-    }
-    tick()
-    return () => clearTimeout(timer)
-  }, [active])
-  return time
-}
-
-function JakartaSketch() {
-  useHand()
-  const word = useRef<HTMLButtonElement>(null)
-  const box = useBox(word)
-  const onScreen = useOnScreen(word)
-  const time = useJakartaTime(onScreen)
-  const canHover = useCanHover()
-  const ring = useRef<Animation | null>(null)
-
-  // Pointing at the word pings the × once more, on top of its own slow ping.
-  const ping = () => {
-    const mark = word.current?.querySelector('[data-here]')
-    if (!mark || ring.current?.playState === 'running' || reducedMotion()) return
-    ring.current = mark.animate(
-      [
-        { scale: 0.4, opacity: 1 },
-        { scale: 2.6, opacity: 0 },
-      ],
-      { duration: 700, easing: 'cubic-bezier(0.2, 0.6, 0.35, 1)' },
-    )
-  }
-
-  return (
-    <div className="pt-16">
-      <Lead>
-        {jakartaHead}
-        <button
-          ref={word}
-          type="button"
-          aria-label={`Jakarta, where it’s ${time} now`}
-          // The server's minute can differ from the visitor's.
-          suppressHydrationWarning
-          onPointerEnter={(event) => {
-            if (canHover && event.pointerType === 'mouse') ping()
-          }}
-          onFocus={ping}
-          onClick={ping}
-          className="group relative inline-block cursor-default rounded-sm align-baseline text-[color:var(--ink-terracotta)] [--ink-terracotta:oklch(0.58_0.18_42)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring dark:[--ink-terracotta:oklch(0.78_0.15_52)]"
-        >
-          <span className="text-neutral-900 dark:text-neutral-100">Jakarta</span>
-          <BaselineProbe />
-          {box && <Dots width={box.width} y={box.baseline + 4} />}
-          {box && (
-            <Sketch
-              time={time}
-              pinging={onScreen}
-              x={box.width}
-              y={box.baseline - box.fontSize * 0.7}
-            />
-          )}
-        </button>
-        {jakartaTail}
-      </Lead>
-    </div>
-  )
-}
-
-function Dots({ width, y }: { width: number; y: number }) {
-  const ref = useRef<SVGSVGElement>(null)
-  const count = Math.floor(width / 4)
-  useLayoutEffect(() => {
-    const svg = ref.current
-    if (!svg || reducedMotion()) return
-    const animations = [...svg.children].map((dot, index) =>
-      dot.animate([{ opacity: 0 }, { opacity: 1 }], {
-        delay: LAND_AT + index * 12,
-        duration: 90,
-        fill: 'backwards',
-      }),
-    )
-    return () => cancelAll(animations)
-  }, [count])
-  const start = (width - (count - 1) * 4) / 2
-  return (
-    <svg
-      ref={ref}
-      aria-hidden="true"
-      className="pointer-events-none absolute top-0 left-0 overflow-visible"
-      width={width}
-      height={1}
-    >
-      {Array.from({ length: count }, (_, index) => (
-        <circle key={index} cx={start + index * 4} cy={y} r={0.9} className="fill-current" />
-      ))}
-    </svg>
-  )
-}
-
-/** The sketch up and to the right of the word: a leader, the outline with a wash, an ×, the time. */
-function Sketch({ time, pinging, x, y }: { time: string; pinging: boolean; x: number; y: number }) {
-  const ref = useRef<SVGSVGElement>(null)
-  // Everything sits above the word's line, so the sketch never covers the text.
-  const size = 56
-  const left = x - 6
-  const labelY = y - 8
-  const top = labelY - 16 - size
-  const scale = size / 100
-  const cross: Point = [left + 50 * scale, top + 52 * scale]
-  const leader = `M${x + 1} ${y - 2} C${x + 6} ${y - 8} ${x - 2} ${top + size - 2} ${left + 24} ${top + size - 4}`
-
-  // The pen draws it once, as the paragraph comes in. After that it stays.
-  useLayoutEffect(() => {
-    const svg = ref.current
-    if (!svg || reducedMotion()) return
-    const get = (name: string) => [...svg.querySelectorAll(`[data-${name}]`)]
-    const start = LAND_AT + 250
-    const fadeIn = (element: Element, delay: number) =>
-      element.animate([{ opacity: 0 }, { opacity: 1 }], {
-        delay,
-        duration: 400,
-        easing: 'ease-out',
-        fill: 'backwards',
-      })
-    const animations = [
-      ...get('leader').map((path) => drawStroke(path, { delay: start, duration: 200 })),
-      ...get('outline').map((path) =>
-        drawStroke(path, { delay: start + 200, duration: 700, easing: writeEase }),
-      ),
-      ...get('wash').map((path) => fadeIn(path, start + 800)),
-      ...get('cross').map((path, index) =>
-        drawStroke(path, { delay: start + 930 + index * 90, duration: 80, easing: 'linear' }),
-      ),
-      ...get('ring').map((ring) => fadeIn(ring, start + 1100)),
-      ...get('time').map((text) => writeIn(text, { delay: start + 1080, duration: 350 })),
-    ]
-    return () => cancelAll(animations)
-  }, [])
-
-  return (
-    <svg
-      ref={ref}
-      aria-hidden="true"
-      className="pointer-events-none absolute top-0 left-0 overflow-visible"
-      width={1}
-      height={1}
-    >
-      {/* Pointed at, the sketch leans in from the foot of its leader. */}
-      <g
-        className="group-hover:scale-[1.07] group-hover:-rotate-3 group-focus-visible:scale-[1.07] group-focus-visible:-rotate-3 motion-reduce:transition-none"
-        style={{
-          transformOrigin: `${x}px ${y}px`,
-          transition: [
-            cssTransition('rotate', leanSpring),
-            cssTransition('scale', leanSpring),
-          ].join(),
-        }}
-      >
-        <g fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
-          <path data-leader d={leader} pathLength={1} strokeDasharray="1 1" strokeWidth={1.25} />
-          <path
-            data-wash
-            d={JAKARTA_OUTLINE}
-            transform={`translate(${left} ${top}) scale(${scale})`}
-            fill="currentColor"
-            fillOpacity={0.2}
-            stroke="none"
-          />
-          <path
-            data-outline
-            d={JAKARTA_OUTLINE}
-            transform={`translate(${left} ${top}) scale(${scale})`}
-            pathLength={1}
-            strokeDasharray="1 1"
-            strokeWidth={1.5 / scale}
-          />
-          <g stroke="var(--ink-blue)" strokeWidth={1.7}>
-            <path
-              data-cross
-              d={`M${cross[0] - 2.8} ${cross[1] - 2.8} L${cross[0] + 2.8} ${cross[1] + 2.6}`}
-              pathLength={1}
-              strokeDasharray="1 1"
-            />
-            <path
-              data-cross
-              d={`M${cross[0] + 2.7} ${cross[1] - 2.9} L${cross[0] - 2.7} ${cross[1] + 2.8}`}
-              pathLength={1}
-              strokeDasharray="1 1"
-            />
-            <g data-ring>
-              <circle
-                cx={cross[0]}
-                cy={cross[1]}
-                r={5}
-                strokeWidth={1.1}
-                className="ink-ping"
-                style={{ animationPlayState: pinging ? 'running' : 'paused' }}
-              />
-            </g>
-            <circle
-              data-here
-              cx={cross[0]}
-              cy={cross[1]}
-              r={5}
-              strokeWidth={1.2}
-              opacity={0}
-              style={{ transformBox: 'fill-box', transformOrigin: 'center' }}
-            />
-          </g>
-        </g>
-        <TimeLabel time={time} x={left + size * 0.5 + 34} y={labelY} />
-      </g>
-    </svg>
-  )
-}
-
-/** The time in the sketch's hand; a new minute rubs the old digits out and writes the new. */
-function TimeLabel({ time, x, y }: { time: string; x: number; y: number }) {
-  const [shown, setShown] = useState(time)
-  const first = useRef(true)
-  const ref = useRef<SVGTextElement>(null)
-  useEffect(() => {
-    const text = ref.current
-    if (time === shown || !text) return
-    if (reducedMotion()) {
-      queueMicrotask(() => setShown(time))
-      return
-    }
-    const out = wipeOut(text, { duration: 250 })
-    void out.finished.then(
-      () => setShown(time),
-      () => {},
-    )
-    return () => out.cancel()
-  }, [time, shown])
-  useLayoutEffect(() => {
-    const text = ref.current
-    // The sketch's own entrance writes the first time in.
-    if (first.current) {
-      first.current = false
-      return
-    }
-    if (!text || reducedMotion()) return
-    const animation = writeIn(text, { duration: 350 })
-    return () => animation.cancel()
-  }, [shown])
-  return (
-    <text
-      ref={ref}
-      data-time
-      x={x}
-      y={y}
-      textAnchor="start"
-      className={cn(handFont, 'fill-neutral-600 text-[16px] dark:fill-neutral-300')}
-    >
-      {shown} here
-    </text>
-  )
-}
-
-// =============================================================================================
 
 export const concepts: InlineConcept[] = [
   {
@@ -687,18 +401,6 @@ export const concepts: InlineConcept[] = [
     name: 'Before, during, after: a pen timeline',
     lens: 'Hand-drawn',
     note: 'A blue pen line under “before, during, and after”: a tick, a red recording light that pings, a check. Hover the words or the Meeting.ai pill (or tab to it) and a ripple runs left to right: the letters turn heavier and brighter under it, the line shines and each mark swells as it passes.',
-    changed:
-      'Hover no longer redraws the line. It sends one ripple rightwards through the letters (bolder and brighter, each keeping its width so nothing shifts) and a shine along the line. The line is now blue ink with a bigger red light and check, so it reads at rest.',
     Demo: TimelineBracket,
-  },
-  {
-    id: 'ink-jakarta-sketch',
-    name: 'Jakarta, sketched in the margin',
-    lens: 'Hand-drawn',
-    note: 'A terracotta pen sketch above “Jakarta”: the city’s outline with a wash of colour, a blue × that pings where it is, and the live time there in handwriting. It draws itself once and stays. Hover or focus the word and the sketch leans in with an extra ping.',
-    changed:
-      'The sketch used to appear only on hover, in grey. Now it is drawn at rest, in colour, with the live time always showing; hover gets its own small lean and ping instead of redrawing it.',
-    credits: 'Jakarta boundary © OpenStreetMap contributors (ODbL). Caveat (OFL).',
-    Demo: JakartaSketch,
   },
 ]

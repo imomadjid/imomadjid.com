@@ -1,49 +1,40 @@
 import type { InlineConcept } from '../kit'
-import { PlayDough } from '../type/dough'
+import { Disciplines } from '../type/disciplines'
 import { FigmaHow } from '../type/figma-how'
 import { GeistHearts } from '../type/hearts'
-import { RecursiveTrio } from '../type/trio'
 
-// The type batch, part one: weight under the pointer, hearts in the dots, one family's three
-// personalities, and a word left selected in Figma.
+// The type batch, part one: hearts in the dots, the three disciplines set apart, and a word left
+// selected in Figma.
 
 export const concepts: InlineConcept[] = [
-  {
-    id: 'type-play-dough',
-    name: 'Play-dough weight under the pointer',
-    lens: 'Type play',
-    note: '“playing around with this site” is set in dough’s colours, berry through coral to tangerine, a little heavy and soft. Every few seconds a sheen passes slowly along it, lifting each letter’s weight a touch as it goes. Move the pointer through the phrase and the letters nearest it swell toward Allo 850 and deepen, like a thumb pressed into dough; the line never reflows. On touch, press and slide, or tap for one firm pass from where you tapped. The chip moves it to “design engineer” in the lead.',
-    changed:
-      'The phrase now shimmers by itself: a slow sheen crosses it every few seconds, so it looks like something to touch. It also has colour and a softer weight at rest, where it used to be plain text until hovered.',
-    Demo: PlayDough,
-  },
   {
     id: 'type-geist-hearts',
     name: 'Hearts in the dots',
     lens: 'Type play',
-    note: '“design engineer.” is set in Geist Serif with rose hearts for its dots (the font’s ELSH axis), which pop in one after another as the paragraph lands and then beat slowly, each a moment after the one before. Hover or focus the phrase and the hearts swell and hold. Click it to turn the hearts back into plain dots, and again to bring them back; the choice is kept for the session.',
+    note: '“design engineer.” is set in Geist Serif with rose hearts for its dots (the font’s ELSH axis), each about a third of the lowercase’s height across, so they read as hearts with nothing touched. They pop in one after another as the paragraph lands and then beat slowly, each a moment after the one before. Hover or focus the phrase and the hearts swell and hold. A click turns them into plain dots and the next brings them back; every visit starts with hearts.',
     changed:
-      'The intro’s new ending is in (“why I’d call myself a design engineer.”). The hearts are there at rest now, in a clearer rose, and they beat; before, they only showed on hover.',
+      'The hearts are drawn at more than twice the size, so at rest they are plainly hearts where they used to read as rose dots until hovered. They grow from the dot’s foot, so they still sit on the stem and the baseline. Turning them off with a click is no longer remembered: it always opens with hearts.',
     credits: 'Geist Serif by Vercel (SIL OFL 1.1).',
     Demo: GeistHearts,
   },
   {
     id: 'type-recursive-trio',
-    name: 'Three personalities, one family',
+    name: 'Three disciplines, one conclusion',
     lens: 'Type play',
-    note: 'design, engineering and product are one family, Recursive, in three personalities: a brushy casual in orange, a strict mono in blue and a semi-casual in green. They morph in as the paragraph lands, then each sways slowly along its own axis: the brush leans, the mono thickens, the semi-casual loosens. Hover one to push it to its extreme; the others carry on.',
+    note: 'Four quiet ways to set design, engineering and product apart and let “design engineer” land as what they add up to, on chips. Each keeps the three words in the text’s own colour and spends one accent, an orange-red, on the conclusion. Serif + mono (the default): design in Newsreader’s italic, engineering in Geist Mono, product in Allo bold, and “design engineer” is the first two set side by side in the accent. It is the default because the faces alone do the telling, with no added object, and the conclusion is literally made of its parts. One family: the same roles cut from Recursive alone (casual italic, mono, bold), turning out of its plain sans as the paragraph lands. Marks: Allo throughout, each word led by a small drawn mark (a curve between two anchor points, code brackets, a box), the first two paired before the conclusion. Underlines: a loose pencil stroke, a dashed measure between ticks and a solid bar draw in under the words, and under the conclusion the loose stroke straightens into a ruled line. Nothing moves by itself. Hover a discipline and its half of the conclusion keeps the accent while the other half gives it up.',
     changed:
-      'Each word has a clear colour of its own instead of a muted tint, and sways slowly at rest. Passing the personalities round by the commas is gone: it changed the words’ widths, which moved the line, and a hover no longer strips the other two.',
-    credits: 'Recursive by Arrow Type (SIL OFL 1.1), via Google Fonts.',
-    Demo: RecursiveTrio,
+      'The three colours and the swaying are gone. It is now four restrained variations on chips, each in the text’s colour with one accent, and “design engineer” is set as the conclusion of the three words, which round 2 left plain.',
+    credits:
+      'Newsreader by Production Type, Geist Mono by Vercel and Recursive by Arrow Type (all SIL OFL 1.1), via Google Fonts. The marks and underlines are original drawings.',
+    Demo: Disciplines,
   },
   {
     id: 'type-figma-how',
     name: 'Figma selection on “how” (font picker)',
     lens: 'Type play',
-    note: '“how” always sits in Figma’s blue selection frame, handles at its corners, as if it were still selected. Hover or tab to it and the face’s name tab and a glass toolbar appear. Click the word, the ‹ › buttons or the arrow keys to roll through eight faces (Averia, Fraunces, Instrument Serif, Avara, Corben, Katagami, kaeru kaeru, Allo); the left arrow steps back, and B toggles bold where the face has it. The pick is kept for the session.',
+    note: '“how” always sits in Figma’s blue selection frame, handles at its corners, as if it were still selected. Hover or tab to it and the face’s name appears on the frame’s blue tab, with a small glass toolbar of three buttons under it. Click the word, the ‹ › buttons or the arrow keys to roll through eight faces (Averia, Fraunces, Instrument Serif, Avara, Corben, Katagami, kaeru kaeru, Allo); the left arrow steps back, and the B button makes it bold where the face has a bold. The pick is kept for the session.',
     changed:
-      'The blue frame is there at rest and is the only hint: the “go on, pick one” copy and the chips are gone. The word’s place is now as wide as its widest face, so changing face no longer moves the sentence.',
+      'The glass toolbar no longer repeats the face’s name: the blue tab says it, and the bar is just ‹ › and B.',
     credits:
       'Averia Serif Libre, Fraunces, Corben via Google Fonts (OFL); Instrument Serif (OFL); Avara (Velvetyne, OFL); Katagami by Kevin Liu (OFL); kaeru kaeru (OFL); Departure Mono (OFL).',
     Demo: FigmaHow,

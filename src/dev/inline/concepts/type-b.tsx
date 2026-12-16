@@ -1,12 +1,5 @@
 import { play } from 'cuelume'
-import {
-  animate,
-  motion,
-  useMotionTemplate,
-  useMotionValue,
-  useReducedMotion,
-  useTransform,
-} from 'motion/react'
+import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 'motion/react'
 import type { Transition } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
@@ -304,7 +297,7 @@ function FungalMessy() {
 // Fast-paced, never still: the word leans into a run, a stride passing through its letters and
 // streaks racing back through them; the pointer's speed leans it further.
 
-const FAST = 'fast-paced'
+export const FAST = 'fast-paced'
 const LEAN_LIMIT = 14
 const dash = springOf(spring(0.24))
 const chase = springOf(swiftui.interactive)
@@ -312,7 +305,7 @@ const brake = springOf(swiftui.snappy)
 const DASH_STAGGER = 0.025
 
 /** The lean the pointer adds to each letter, over the lean the word rests at. */
-function createHurry(count: number) {
+export function createHurry(count: number) {
   const letters: (HTMLSpanElement | null)[] = []
   const state = {
     values: Array.from({ length: count }, () => 0),
@@ -414,12 +407,12 @@ function createHurry(count: number) {
   }
 }
 
-const fastTones = tw(
+export const fastTones = tw(
   '[--fast-a:#ff6a00] [--fast-b:#f0124a] dark:[--fast-a:#ff8a1f] dark:[--fast-b:#ff3d6e]',
 )
 // Each streak: how high it runs (em above the line's foot), how often it passes (s), when it
 // first does, and where along the word it rests when nothing moves (%).
-const streaks = [
+export const streaks = [
   { bottom: 0.66, every: 1.9, wait: -0.4, still: 2 },
   { bottom: 0.83, every: 2.7, wait: -1.6, still: 70 },
   { bottom: 0.99, every: 2.3, wait: -0.9, still: 34 },
@@ -538,132 +531,21 @@ function FastPaced() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// "Imo", entering as Dia's text does: a band of colour crosses the name and leaves it written, in
-// colours that keep flowing through it.
+// Steve Jobs, in Apple's old serif: his glasses, as a line icon, lead his name, the six colours
+// run under it, and his phrase is set as the name is.
 
-/** Half the band's width, as a share of the name's: wider than Dia's 17, for a three-letter word. */
-const BAND = 30
-const bandColours = [
-  'var(--dia-1)',
-  'var(--dia-2)',
-  'var(--dia-3)',
-  'var(--dia-glare)',
-  'var(--dia-4)',
-]
-const clear = 'linear-gradient(transparent, transparent)'
-/** The band at `position` along the name: Dia's five colours, and nothing either side. */
-const bandAt = (position: number) => {
-  const [from, to] = [position - BAND, position + BAND]
-  if (from >= 100) return clear
-  const stops = bandColours.map(
-    (colour, index) =>
-      `${colour} ${(from + (index / (bandColours.length - 1)) * (to - from)).toFixed(2)}%`,
-  )
-  return `linear-gradient(90deg, transparent ${from.toFixed(2)}%, ${stops.join(', ')}, transparent ${to.toFixed(2)}%)`
-}
-/** What the band has written so far: everything up to its leading edge. */
-const writtenAt = (position: number) => {
-  const to = position + BAND
-  return to >= 100
-    ? 'none'
-    : `linear-gradient(90deg, #000 ${to.toFixed(2)}%, transparent ${to.toFixed(2)}%)`
-}
-const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2)
-
-const diaTones = tw(
-  '[--dia-1:#b547b1] [--dia-2:#f2330f] [--dia-3:#f59700] [--dia-4:#0358f7] [--dia-glare:#c9c9ff] [--dia-tile:8em] dark:[--dia-1:#dc8bd9] dark:[--dia-2:#ff5a36] dark:[--dia-3:#ffb81f] dark:[--dia-4:#4a8cff] dark:[--dia-glare:#e1e1fe]',
-)
-// The colours it rests in: out from blue through orchid and red to amber and back the same way,
-// so no two that would mix to grey (amber and blue) ever meet, and the tile repeats unseen.
-const diaRest =
-  'linear-gradient(90deg, var(--dia-4), var(--dia-1), var(--dia-2), var(--dia-3), var(--dia-2), var(--dia-1), var(--dia-4))'
-
-function DiaName() {
-  const reduced = useReducedMotion()
-  const canHover = useCanHover()
-  const name = useRef<HTMLSpanElement>(null)
-  const ink = useRef<HTMLSpanElement>(null)
-  const live = useLive(name)
-  const [hot, setHot] = useState(false)
-  const sweep = useMotionValue(-BAND)
-  const band = useTransform(sweep, bandAt)
-  const written = useTransform(sweep, writtenAt)
-  const backgroundImage = useMotionTemplate`${band}, ${diaRest}`
-  const heavier = useSpringTransition(swiftui.snappy, 'font-variation-settings')
-
-  // With reduced motion the name is simply written, in its colours.
-  useEffect(() => {
-    if (reduced) {
-      sweep.set(100 + BAND)
-      return
-    }
-    const controls = animate(sweep, 100 + BAND, { duration: 1.2, delay: 0.3, ease: easeInOutCubic })
-    return () => controls.stop()
-  }, [reduced, sweep])
-
-  // Hover hurries the colours along and puts weight on the name; it doesn't run the band again.
-  const hurry = (on: boolean) => {
-    if (reduced) return
-    setHot(on)
-    for (const each of ink.current?.getAnimations() ?? []) each.updatePlaybackRate(on ? 5 : 1)
-  }
-
-  return (
-    <Lead>
-      Hey, I’m{' '}
-      <span
-        ref={name}
-        className={cn('relative inline-block whitespace-nowrap', diaTones)}
-        style={playing(live)}
-        onPointerEnter={(event) => {
-          if (canHover && event.pointerType === 'mouse') hurry(true)
-        }}
-        onPointerLeave={() => hurry(false)}
-      >
-        {/* The name's box at its resting weight. */}
-        <span
-          aria-hidden="true"
-          className="invisible"
-          style={{ fontVariationSettings: axes({ wght: 640 }) }}
-        >
-          Imo
-        </span>
-        {/* Laid over that box and centred on it, so the weight hover adds widens nothing. */}
-        <motion.span
-          ref={ink}
-          className="type-b-dia absolute top-0 left-1/2 -translate-x-1/2 bg-clip-text text-transparent motion-reduce:transition-none!"
-          style={{
-            backgroundImage,
-            maskImage: written,
-            WebkitMaskImage: written,
-            fontVariationSettings: axes({ wght: hot ? 800 : 640 }),
-            transition: heavier,
-          }}
-        >
-          Imo
-        </motion.span>
-      </span>
-      {aboutCopy.intro.slice('Hey, I’m Imo'.length)}
-    </Lead>
-  )
-}
-
-// ---------------------------------------------------------------------------------------------
-// Steve Jobs, in Apple's old serif: his glasses lead his name, the six colours run under it, and
-// his phrase is set as the name is.
-
-export const serifRegular = {
+const serifRegular = {
   style: 'normal',
   weight: '400',
   display: 'swap',
 } satisfies FontFaceDescriptors
-export const serifItalic = {
+const serifItalic = {
   style: 'italic',
   weight: '400',
   display: 'swap',
 } satisfies FontFaceDescriptors
 // The visual scout's setting of Instrument Serif beside Allo, so the x-heights agree.
-export const serif = {
+const serif = {
   fontFamily: "'Type B Serif', 'Instrument Serif', serif",
   fontSize: '1.24em',
   lineHeight: 1,
@@ -672,27 +554,13 @@ const TIGHT = '-0.022em'
 const LOOSE = '0.012em'
 /** Apple's six colours, in the order the old logo stacks them. */
 const sixColours = ['#61bb46', '#fdb827', '#f5821f', '#e03a3e', '#963d97', '#009ddc']
-const lensTones = tw(
-  '[--lens-rim:rgb(52_96_160/0.6)] [--lens-top:rgb(140_190_255/0.16)] [--lens:rgb(80_150_245/0.4)] dark:[--lens-rim:rgb(200_222_255/0.75)] dark:[--lens-top:rgb(215_232_255/0.22)] dark:[--lens:rgb(150_198_255/0.5)]',
-)
-
-const [academyLead] = split(aboutCopy.academy, 'It was what')
-const wordings = {
-  'Would call': aboutCopy.academy.slice(academyLead.length),
-  'Had a phrase':
-    'Steve Jobs had a phrase for it, “insanely great”: nothing else I’ve known in Indonesia comes close, and it felt a little like being at Apple Park.',
-  'As he’d say':
-    'It was great in the way you’d expect of Apple, “insanely great,” as Steve Jobs would say: unlike anything else I’ve known in Indonesia, and a little like being at Apple Park.',
-} as const
-type Wording = keyof typeof wordings
-// SAFETY: the keys of a literal object, in the order it lists them.
-const wordingNames = Object.keys(wordings) as Wording[]
+// The sentence around his name and around his phrase, which keeps its quotation marks and the
+// full stop inside them.
+const steveParts = aboutCopy.academy.split(/(Steve Jobs|“insanely great.”)/)
 
 export function SteveName({ landed }: { landed: boolean }) {
   const reduced = useReducedMotion()
   const canHover = useCanHover()
-  const root = useRef<HTMLSpanElement>(null)
-  const live = useLive(root)
   const [hot, setHot] = useState(false)
   const tighten = useSpringTransition(swiftui.smooth, 'letter-spacing')
   const draw = useSpringTransition(swiftui.smooth, 'transform')
@@ -700,12 +568,7 @@ export function SteveName({ landed }: { landed: boolean }) {
 
   return (
     <span
-      ref={root}
-      className={cn(
-        'relative inline-block whitespace-nowrap text-neutral-900 dark:text-neutral-100',
-        lensTones,
-      )}
-      style={playing(live)}
+      className="relative inline-block whitespace-nowrap text-neutral-900 dark:text-neutral-100"
       onPointerEnter={(event) => {
         if (!reduced && canHover && event.pointerType === 'mouse') setHot(true)
       }}
@@ -723,7 +586,7 @@ export function SteveName({ landed }: { landed: boolean }) {
         }
         transition={reduced ? { duration: 0 } : toMotion(swiftui.bouncy)}
       >
-        <SteveGlasses className="inline-block align-[-0.07em]" />
+        <SteveGlasses className="inline-block align-[-0.108em]" />
       </motion.span>
       <span className="relative isolate inline-block" style={serif}>
         {/* The name's box set tight, as it ends up. */}
@@ -767,7 +630,6 @@ function SteveSerif() {
   useFontFace('Type B Serif', labAsset('fonts/instrument-serif-regular.woff2'), serifRegular)
   useFontFace('Type B Serif', labAsset('fonts/instrument-serif-italic.woff2'), serifItalic)
   const reduced = useReducedMotion()
-  const [wording, setWording] = useState<Wording>('Would call')
   const [landed, setLanded] = useState(false)
 
   // With reduced motion the glasses, the tight setting and the colours are there at once.
@@ -777,28 +639,24 @@ function SteveSerif() {
   }, [reduced])
 
   return (
-    <div>
-      <Para>
-        {academyLead}
-        {wordings[wording].split(/(Steve Jobs|“insanely great,?”)/).map((part) =>
-          part === 'Steve Jobs' ? (
-            <SteveName key={part} landed={landed} />
-          ) : part.startsWith('“insanely') ? (
-            // His words, in the face his name is in.
-            <span
-              key={part}
-              className="text-neutral-900 italic dark:text-neutral-100"
-              style={{ ...serif, letterSpacing: '-0.012em' }}
-            >
-              {part}
-            </span>
-          ) : (
-            part
-          ),
-        )}
-      </Para>
-      <ChoiceChips label="Wording" options={wordingNames} value={wording} onChange={setWording} />
-    </div>
+    <Para>
+      {steveParts.map((part) =>
+        part === 'Steve Jobs' ? (
+          <SteveName key={part} landed={landed} />
+        ) : part.startsWith('“insanely') ? (
+          // His words, in the face his name is in.
+          <span
+            key={part}
+            className="text-neutral-900 italic dark:text-neutral-100"
+            style={{ ...serif, letterSpacing: '-0.012em' }}
+          >
+            {part}
+          </span>
+        ) : (
+          part
+        ),
+      )}
+    </Para>
   )
 }
 
@@ -808,8 +666,6 @@ export const concepts: InlineConcept[] = [
     name: '“wow.” inflates',
     lens: 'Type play',
     note: '“wow” is a glossy balloon made of Allo’s own letters at their heaviest, bobbing a little on the line. As the paragraph lands it fills out of the plain word. Hover squeezes it. Click (or Enter) pumps it up, three pumps at most, and the extra air seeps back out; a fourth pump lets it all out, down to the paragraph’s own “wow”, and it fills itself again. Chips change the balloon’s colour.',
-    changed:
-      'No second typeface: Honk is gone, and the balloon is Allo at 900 with an inflating filter, so the plain word swells into it without changing shape. It is inflated at rest now, in colour, and the line keeps the balloon’s box from the start.',
     credits:
       'The inflating filter follows the visual scout’s InflateFilters (blur, threshold, lighting), with every stage tied to one value.',
     Demo: InflatedWow,
@@ -819,8 +675,6 @@ export const concepts: InlineConcept[] = [
     name: 'Mycelium on “messy”',
     lens: 'Type play',
     note: '“messy” has gone off: it is set in Fungal, moss green, its mould breathing in and out, and three small mushrooms have come up out of its letters and sway. Hover and the mould takes the word over: the filaments run, the mushrooms grow and three more sprout; leave and it recedes. A click, a tap or Enter keeps it overgrown, and the next lets it go.',
-    changed:
-      'Mushrooms grow out of the letters (a fly agaric, a bolete and a bell cap, drawn for this), and the word is mouldy and green at rest instead of faintly fuzzy. The Climate Crisis variant is dropped.',
     credits:
       'Fungal by Hjalmar Nordwall (Bitstream Vera licence), self-hosted. The mushrooms are original drawings.',
     Demo: FungalMessy,
@@ -830,32 +684,17 @@ export const concepts: InlineConcept[] = [
     name: 'Fast-paced, never still',
     lens: 'Type play',
     note: '“fast-paced” is always running: it leans forward in orange running to hot pink, each letter trailing a smear, a stride passes through the letters one after another, and thin streaks race back through the word, cutting it as they pass. Sweep the pointer across it and the letters lean further with your speed (backwards if you go against them) and fall back when you stop; a click, a tap or Enter is a burst.',
-    changed:
-      'It moves by itself the whole time now (lean, stride, streaks) and has colour at rest; before, it stood upright in plain ink until you swept across it. With reduced motion it holds the lean, the colour and three still streaks.',
     Demo: FastPaced,
-  },
-  {
-    id: 'type-name-sweep',
-    name: '“Imo”, entering as Dia’s text does',
-    lens: 'Motion',
-    note: '“Imo” is written in by a band of colour that crosses it once, as on sanyam.sh (orchid, red, amber, a glare, blue), and what the band leaves is the name at weight 640 in those colours, which keep flowing through it slowly. Hover puts weight on the name and hurries the colours; it doesn’t run the band again.',
-    changed:
-      'Rebuilt as the Dia-style entrance: the light sweep, the face chips and the asleep preview are gone. The name stays in the band’s colours afterwards, so it isn’t plain text once the entrance is over.',
-    credits:
-      'The sweep is ported from Dia text (iconiqui.com/texts/dia-text), as sanyam.sh uses it: same colours, easing and 1.2 s crossing, with a wider band for a three-letter word.',
-    Demo: DiaName,
   },
   {
     id: 'type-steve-1984',
     name: 'Steve Jobs, in Apple’s old serif',
     lens: 'Type play',
-    note: 'Steve’s round rimless glasses lead his name, light crossing their lenses now and then; the name and his phrase are set in Instrument Serif, the open face nearest Apple Garamond, the name over Apple’s six colours. As the paragraph lands the glasses drop onto the line, the name pulls tight as the old ads set it, and the colours draw in. Hover pushes the glasses up and thickens the colours. Chips try three wordings of the sentence.',
+    note: 'Steve’s round glasses lead his name as a small line icon, its lenses as tall as the lowercase and standing on the baseline. The name and his phrase are set in Instrument Serif, the open face nearest Apple Garamond, the name over Apple’s six colours. As the paragraph lands the glasses drop onto the line, the name pulls tight as the old ads set it, and the colours draw in. Hover pushes the glasses up the nose and thickens the colours.',
     changed:
-      'Glasses before the name, the upright serif in place of the italic, the six colours under it, and “insanely great” set the same way. The caption bubble is gone. The sentence is the new copy, with two more wordings on chips.',
-    needs:
-      'Which wording to use. All three say the same confirmed things (insanely great, unlike anything else in Indonesia, a little like Apple Park); “nothing else comes close” in the second is a stronger way of putting it.',
+      'The glasses are redrawn as a line icon in Tabler’s manner (24 unit grid, 2 unit stroke, round ends, no fill) in place of the tinted lenses with their reflections and passing glint. The sentence is the new Academy copy and the wording chips are gone.',
     credits:
-      'Instrument Serif by Rodrigo Fuenzalida and Jordan Egstad (OFL), self-hosted. The glasses follow the visual scout’s RoundGlasses. The six colours are the old Apple logo’s, as plain bands; no Apple artwork is used.',
+      'Instrument Serif by Rodrigo Fuenzalida and Jordan Egstad (OFL), self-hosted. The glasses are an original drawing, not a Tabler icon. The six colours are the old Apple logo’s, as plain bands; no Apple artwork is used.',
     Demo: SteveSerif,
   },
 ]

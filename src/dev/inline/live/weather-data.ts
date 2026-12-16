@@ -3,7 +3,8 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { JAKARTA } from './shared'
 
 // Jakarta's weather now, from Open-Meteo (keyless, CORS-open, CC BY 4.0). One request for the
-// page, kept in sessionStorage for a quarter of an hour, which is how often the data steps.
+// page, kept in sessionStorage for a quarter of an hour, which is how often the data steps. Day
+// and night are not told apart: each sky has one illustration.
 
 /** What the sky is doing, as the concept draws it. */
 export const skies = [
@@ -20,12 +21,10 @@ export type Sky = (typeof skies)[number]
 
 export type JakartaWeather = {
   sky: Sky
-  day: boolean
   /** The WMO code's own words, lower case: `light rain`. */
   label: string
   /** °C, rounded. */
   temperature: number
-  feelsLike: number
 }
 
 export type WeatherState =
@@ -60,36 +59,27 @@ const codes = new Map<number, readonly [Sky, string]>([
   [99, ['storm', 'a thunderstorm']],
 ])
 
-const ENDPOINT = `https://api.open-meteo.com/v1/forecast?latitude=${JAKARTA.lat}&longitude=${JAKARTA.lon}&current=temperature_2m,apparent_temperature,is_day,weather_code&timezone=Asia%2FJakarta`
+const ENDPOINT = `https://api.open-meteo.com/v1/forecast?latitude=${JAKARTA.lat}&longitude=${JAKARTA.lon}&current=temperature_2m,weather_code&timezone=Asia%2FJakarta`
 const STORE = 'inline-lab:jakarta-weather'
 const FRESH = 15 * 60_000
 const TIMEOUT = 4000
 
 /** The part of Open-Meteo's forecast answer the concept asks for. */
-export type OpenMeteoAnswer = {
+type OpenMeteoAnswer = {
   current?: {
     temperature_2m?: number
-    apparent_temperature?: number
-    /** 1 by day, 0 by night. */
-    is_day?: number
     weather_code?: number
   }
 }
 type Kept = { at: number; body: OpenMeteoAnswer }
 
 /** Open-Meteo's answer as the concept reads it, or undefined if it holds no current weather. */
-export function readWeather(body: OpenMeteoAnswer): JakartaWeather | undefined {
+function readWeather(body: OpenMeteoAnswer): JakartaWeather | undefined {
   const temperature = body.current?.temperature_2m
   const code = body.current?.weather_code
   if (!Number.isFinite(temperature) || temperature === undefined || code === undefined) return
   const [sky, label] = codes.get(code) ?? ['overcast', 'overcast']
-  return {
-    sky,
-    label,
-    day: body.current?.is_day === 1,
-    temperature: Math.round(temperature),
-    feelsLike: Math.round(body.current?.apparent_temperature ?? temperature),
-  }
+  return { sky, label, temperature: Math.round(temperature) }
 }
 
 let state: WeatherState = { status: 'loading' }
@@ -139,7 +129,7 @@ function refresh() {
       set({ status: 'live', weather })
     })
     .catch(() => {
-      // Stale weather is worse than none: fall back to what the clock alone can say.
+      // Stale weather is worse than none: the word goes plain.
       set({ status: 'offline' })
     })
     .finally(() => {

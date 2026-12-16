@@ -1,29 +1,28 @@
 import { play } from 'cuelume'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 
 import { cn } from '#/lib/utils'
 
-import { aboutCopy, Lead } from '../kit'
+import { aboutCopy, labAsset, Lead } from '../kit'
 import { ambientAttr, useAmbient } from './ambient'
-import {
-  Chip,
-  ChipRow,
-  GlassLayer,
-  figures,
-  sunPosition,
-  useCanHover,
-  useJakartaTime,
-} from './shared'
+import { Chip, ChipRow, GlassLayer, figures, useCanHover } from './shared'
 import { skies, useJakartaWeather } from './weather-data'
 import type { Sky, WeatherState } from './weather-data'
 
-import './live-a.css'
+import './weather.css'
 
-// Jakarta's weather, happening on the word: the sun turning over it, clouds drifting across its
-// top, rain falling through its letters, all the time, whatever the sky over Jakarta is doing now
-// (Open-Meteo). The word takes the weather's colour. Everything is laid over the word, so the
-// line it sits in never changes.
+// Jakarta's weather, happening on the word: one small 3D illustration per sky (Fluent UI Emoji
+// 3D, in layers), parked over the word and moving calmly, all the time, whatever the sky over
+// Jakarta is doing now (Open-Meteo). A cloud's rain falls behind the letters. The word takes the
+// weather's colour. Everything is laid over the word, so the line it sits in never changes.
+
+const art = {
+  sun: labAsset('weather/layer-sun.png'),
+  cloud: labAsset('weather/layer-cloud.png'),
+  stormCloud: labAsset('weather/layer-cloud-storm.png'),
+  bolt: labAsset('weather/layer-bolt.png'),
+} as const
 
 /** A repeatable 0 to 1 for the `index`th thing of a kind: the same on the server and the client. */
 const scatter = (index: number, salt: number) => {
@@ -31,191 +30,176 @@ const scatter = (index: number, salt: number) => {
   return value - Math.floor(value)
 }
 
-/** How many drops are falling at once under `sky`: none unless it rains. */
-function rainfall(sky: Sky) {
-  if (sky === 'drizzle') return 7
-  if (sky === 'rain') return 14
-  if (sky === 'heavy rain') return 24
-  if (sky === 'storm') return 20
-  return 0
-}
+/** What each sky is made of: its clouds, how many drops fall at once and how long one takes. */
+const scenes = {
+  clear: {
+    sun: true,
+    cloud: undefined,
+    behind: false,
+    drops: 0,
+    fall: 0,
+    bolt: false,
+    mist: false,
+  },
+  'partly cloudy': {
+    sun: true,
+    cloud: 'pale',
+    behind: false,
+    drops: 0,
+    fall: 0,
+    bolt: false,
+    mist: false,
+  },
+  overcast: {
+    sun: false,
+    cloud: 'pale',
+    behind: true,
+    drops: 0,
+    fall: 0,
+    bolt: false,
+    mist: false,
+  },
+  haze: { sun: false, cloud: 'pale', behind: false, drops: 0, fall: 0, bolt: false, mist: true },
+  drizzle: {
+    sun: false,
+    cloud: 'pale',
+    behind: false,
+    drops: 4,
+    fall: 1500,
+    bolt: false,
+    mist: false,
+  },
+  rain: {
+    sun: false,
+    cloud: 'pale',
+    behind: false,
+    drops: 7,
+    fall: 1100,
+    bolt: false,
+    mist: false,
+  },
+  'heavy rain': {
+    sun: false,
+    cloud: 'storm',
+    behind: false,
+    drops: 11,
+    fall: 900,
+    bolt: false,
+    mist: false,
+  },
+  storm: {
+    sun: false,
+    cloud: 'storm',
+    behind: false,
+    drops: 9,
+    fall: 950,
+    bolt: true,
+    mist: false,
+  },
+} satisfies Record<
+  Sky,
+  {
+    sun: boolean
+    cloud: 'pale' | 'storm' | undefined
+    behind: boolean
+    drops: number
+    fall: number
+    bolt: boolean
+    mist: boolean
+  }
+>
 
-type Drop = { key: number; front: boolean; style: CSSProperties }
-function dropsFor(count: number): Drop[] {
+type Drop = { key: number; style: CSSProperties }
+/** `count` drops spread evenly under the cloud, each on its own beat. */
+function dropsFor(count: number, fall: number): Drop[] {
   return Array.from({ length: count }, (_, index) => {
-    const duration = 720 + scatter(index, 1) * 380
+    const duration = fall * (0.92 + scatter(index, 1) * 0.2)
+    // Even slots across the cloud's base, shuffled a little, so drops never bunch up.
+    const slot = (index + 0.5) / count + (scatter(index, 3) - 0.5) * (0.4 / count)
+    // Every other beat of the golden ratio, so neighbours never fall side by side.
+    const beat = (index * 0.618) % 1
     return {
       key: index,
-      front: scatter(index, 2) < 0.4,
       // SAFETY: CSSProperties has no index for custom properties; these are strings.
       style: {
-        '--x': `${(scatter(index, 3) * 104 - 2).toFixed(1)}%`,
-        '--length': `${(0.2 + scatter(index, 4) * 0.16).toFixed(2)}em`,
+        '--x': `${(slot * 1.04 - 0.4).toFixed(2)}em`,
+        '--length': `${(0.24 + scatter(index, 4) * 0.12).toFixed(2)}em`,
         '--duration': `${duration.toFixed(0)}ms`,
-        '--delay': `${(-scatter(index, 5) * duration * 3).toFixed(0)}ms`,
-        '--still': scatter(index, 6).toFixed(2),
+        '--delay': `${(-beat * duration).toFixed(0)}ms`,
+        '--still': (0.12 + ((index * 0.382 + 0.1) % 1) * 0.6).toFixed(2),
       } as CSSProperties,
     }
   })
 }
 
-function Rain({ drops, front }: { drops: Drop[]; front: boolean }) {
-  return (
-    <span className={cn('livea-wx-layer', front ? 'z-10' : '-z-10')}>
-      {drops
-        .filter((drop) => drop.front === front)
-        .map((drop) => (
-          <span key={drop.key} style={drop.style}>
-            <span className="livea-drop" />
-            <span className="livea-ripple" />
-          </span>
-        ))}
-    </span>
-  )
-}
-
-/** A soft cloud: three lobes on a flat base, shaded from `--livea-cloud-hi` down to `-lo`. */
-function Cloud({
-  fill,
-  className,
-  style,
-}: {
-  fill: string
-  className?: string
-  style: CSSProperties
-}) {
-  return (
-    <svg viewBox="0 0 26 15" className={cn('livea-cloud', className)} style={style}>
-      <g fill={`url(#${fill})`}>
-        <circle cx="8" cy="9.6" r="4.6" />
-        <circle cx="14" cy="6.8" r="6" />
-        <circle cx="20" cy="10" r="4.2" />
-        <rect x="3.4" y="9.6" width="20.8" height="4.6" rx="2.3" />
-      </g>
-    </svg>
-  )
-}
-
-function Sun({ dim }: { dim: boolean }) {
-  return (
-    <svg viewBox="-12 -12 24 24" className={cn('livea-sun', dim && 'livea-sun-dim')}>
-      {!dim && (
-        <g className="livea-sun-rays">
-          {[0, 45, 90, 135, 180, 225, 270, 315].map((turn) => (
-            <line key={turn} x1="0" y1="-7.6" x2="0" y2="-10.2" transform={`rotate(${turn})`} />
-          ))}
-        </g>
-      )}
-      <circle r="5.2" className="livea-sun-disc" />
-    </svg>
-  )
-}
-
-function Moon({ dim }: { dim: boolean }) {
-  return (
-    <svg viewBox="-12 -12 24 24" className={cn('livea-moon', dim && 'livea-sun-dim')}>
-      <path d="M2.6-7.4A7.6 7.6 0 1 0 7.4 3.8 6.2 6.2 0 0 1 2.6-7.4Z" />
-    </svg>
-  )
-}
-
-const STAR = 'M0-4C.5-1.2 1.2-.5 4 0 1.2.5.5 1.2 0 4-.5 1.2-1.2.5-4 0-1.2-.5-.5-1.2 0-4Z'
-const stars = [
-  { left: '6%', bottom: '1.02em', size: '0.36em', period: '4.3s', delay: '-1s' },
-  { left: '36%', bottom: '0.86em', size: '0.26em', period: '5.6s', delay: '-3s' },
-  { left: '58%', bottom: '1.14em', size: '0.3em', period: '3.7s', delay: '-2s' },
+// Fog's bars of mist, lying across the foot of the cloud: from the cloud's middle (em), up from
+// the cloud's base (em), their width (em) and the seconds one slide takes.
+const mist = [
+  { x: -1.02, y: 0.04, width: 1.36, duration: 11, delay: 0 },
+  { x: -0.3, y: 0.24, width: 1.18, duration: 13, delay: -5 },
+  { x: -0.86, y: 0.44, width: 0.94, duration: 9, delay: -2 },
 ]
 
-// Clouds across the word's top, by how much of the sky they take: left edge, lift, width (em),
-// and the seconds one drift takes.
-const banks = {
-  one: [{ left: '44%', lift: 0.76, width: 1.15, drift: 13 }],
-  bank: [
-    { left: '-4%', lift: 0.78, width: 1.2, drift: 14 },
-    { left: '62%', lift: 0.74, width: 1.25, drift: 17 },
-    { left: '28%', lift: 0.86, width: 1.45, drift: 11 },
-  ],
-} satisfies Record<string, { left: string; lift: number; width: number; drift: number }[]>
-
-/** The sky over the word for `sky`, behind its letters and (rain, haze) in front of them. */
-function Weather({ sky, day }: { sky: Sky; day: boolean }) {
-  const id = `wx${useId().replace(/[^a-zA-Z0-9]/g, '')}`
-  const drops = dropsFor(rainfall(sky))
-  const clouds =
-    sky === 'partly cloudy' ? banks.one : sky === 'clear' || sky === 'haze' ? [] : banks.bank
-  const body = sky === 'clear' || sky === 'partly cloudy' || sky === 'haze'
+function Layer({ src, className }: { src: string; className: string }) {
   return (
-    <span aria-hidden="true" className="contents">
-      <span className="livea-wx-layer -z-10">
-        <svg width="0" height="0" className="absolute">
-          <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="1" y2="15">
-            <stop offset="0" stopColor="var(--livea-cloud-hi)" />
-            <stop offset="1" stopColor="var(--livea-cloud-lo)" />
-          </linearGradient>
-        </svg>
-        {body && (day ? <Sun dim={sky === 'haze'} /> : <Moon dim={sky === 'haze'} />)}
-        {!day &&
-          sky === 'clear' &&
-          stars.map((star) => (
-            <svg
-              key={star.left}
-              viewBox="-4 -4 8 8"
-              className="livea-star"
-              style={{
-                left: star.left,
-                bottom: star.bottom,
-                width: star.size,
-                height: star.size,
-                animationDuration: star.period,
-                animationDelay: star.delay,
-              }}
-            >
-              <path d={STAR} />
-            </svg>
-          ))}
-        {clouds.map((cloud) => (
-          <Cloud
-            key={cloud.left}
-            fill={id}
-            style={{
-              left: cloud.left,
-              bottom: `${cloud.lift}em`,
-              width: `${cloud.width}em`,
-              animationDuration: `${cloud.drift}s`,
-              animationDelay: `${-cloud.drift * 0.4}s`,
-            }}
-          />
-        ))}
-      </span>
-      {sky === 'storm' && (
-        <span className="livea-wx-layer z-10">
-          <svg viewBox="0 0 10 16" className="livea-bolt">
-            <path d="M6.2 0 1 8.6h3.3L2.9 16 9 6.6H5.5Z" />
-          </svg>
-        </span>
-      )}
-      {drops.length > 0 && <Rain drops={drops} front={false} />}
-      {drops.length > 0 && <Rain drops={drops} front />}
-      {sky === 'haze' && (
-        <span className="livea-wx-layer z-10">
-          <span className="livea-haze" style={{ bottom: '0.06em', animationDuration: '13s' }} />
-          <span
-            className="livea-haze"
-            style={{ bottom: '0.34em', animationDuration: '17s', animationDelay: '-6s' }}
-          />
-          <span
-            className="livea-haze"
-            style={{ bottom: '0.66em', animationDuration: '11s', animationDelay: '-3s' }}
-          />
-        </span>
-      )}
+    <span className={cn('wx-art', className)}>
+      <img src={src} alt="" draggable={false} decoding="async" />
     </span>
   )
 }
 
-type Shown = { sky: Sky; day: boolean; says: string } | undefined
+/** The sky over the word for `sky`: its rain, and over that its sun, clouds, mist and bolt. */
+function Weather({ sky }: { sky: Sky }) {
+  const scene = scenes[sky]
+  return (
+    <span aria-hidden="true" className="contents">
+      {scene.drops > 0 && (
+        <span className="wx-sky -z-30">
+          {dropsFor(scene.drops, scene.fall).map((drop) => (
+            <span key={drop.key} className="wx-drop" style={drop.style} />
+          ))}
+        </span>
+      )}
+      <span className="wx-sky -z-10">
+        {scene.sun && (
+          <span className="wx-art wx-sun">
+            <img src={art.sun} alt="" draggable={false} decoding="async" className="wx-sun-rays" />
+            <img src={art.sun} alt="" draggable={false} decoding="async" className="wx-sun-disc" />
+          </span>
+        )}
+        {scene.behind && <Layer src={art.stormCloud} className="wx-cloud wx-cloud-behind" />}
+        {scene.cloud && (
+          <Layer
+            src={scene.cloud === 'storm' ? art.stormCloud : art.cloud}
+            className={cn('wx-cloud', scene.cloud === 'pale' && 'wx-pale')}
+          />
+        )}
+        {scene.mist &&
+          mist.map((bar) => (
+            <span
+              key={bar.y}
+              className="wx-mist"
+              // SAFETY: CSSProperties has no index for custom properties; these are strings.
+              style={
+                {
+                  '--x': `${bar.x}em`,
+                  '--y': `${bar.y}em`,
+                  '--w': `${bar.width}em`,
+                  '--duration': `${bar.duration}s`,
+                  '--delay': `${bar.delay}s`,
+                } as CSSProperties
+              }
+            />
+          ))}
+        {scene.bolt && <Layer src={art.bolt} className="wx-bolt" />}
+      </span>
+    </span>
+  )
+}
 
-/** "Jakarta" under its own weather. `shown` undefined (still loading) is the plain word. */
+type Shown = { sky: Sky; says: string } | undefined
+
+/** "Jakarta" under its own weather. `shown` undefined (loading, or offline) is the plain word. */
 function WeatherWord({ shown }: { shown: Shown }) {
   const canHover = useCanHover()
   const root = useRef<HTMLButtonElement>(null)
@@ -239,7 +223,7 @@ function WeatherWord({ shown }: { shown: Shown }) {
     }
   }, [pinned])
 
-  const rainy = shown !== undefined && rainfall(shown.sky) > 0
+  const rainy = shown !== undefined && scenes[shown.sky].drops > 0
   return (
     <button
       ref={root}
@@ -247,9 +231,8 @@ function WeatherWord({ shown }: { shown: Shown }) {
       aria-label={shown ? `Jakarta: ${shown.says}` : 'Jakarta'}
       aria-expanded={open}
       data-sky={shown?.sky}
-      data-day={shown ? shown.day : undefined}
       data-ambient={ambientAttr(running)}
-      className="livea-wx relative isolate inline-block cursor-default rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+      className="wx relative isolate inline-block cursor-default rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
       onPointerEnter={(event) => event.pointerType === 'mouse' && canHover && setHovered(true)}
       onPointerLeave={() => setHovered(false)}
       onFocus={(event) => event.currentTarget.matches(':focus-visible') && setHovered(true)}
@@ -262,17 +245,17 @@ function WeatherWord({ shown }: { shown: Shown }) {
         setPinned((was) => !was)
       }}
     >
-      {shown && <Weather key={`${shown.sky} ${shown.day}`} sky={shown.sky} day={shown.day} />}
+      {shown && <Weather key={shown.sky} sky={shown.sky} />}
       {/* The word keeps its wet width, so the line never moves as it gets wet and dries. */}
       <span aria-hidden="true" className="inline-grid [&>*]:[grid-area:1/1]">
         <span className="invisible font-[520]">Jakarta</span>
-        <span className={cn('livea-wx-word', rainy && 'font-[520]')}>Jakarta</span>
+        <span className={cn('wx-word', rainy && 'font-[520]')}>Jakarta</span>
       </span>
       {shown && (
         <span
           aria-hidden="true"
           className={cn(
-            'pointer-events-none absolute bottom-[calc(100%+0.35em)] left-1/2 isolate z-30 -translate-x-1/2 rounded-full px-2.5 py-1 text-[12px] leading-4 font-medium whitespace-nowrap text-neutral-700 transition-[opacity,translate] duration-150 dark:text-neutral-200',
+            'pointer-events-none absolute bottom-[calc(100%+0.75em)] left-1/2 isolate z-30 -translate-x-1/2 rounded-full px-2.5 py-1 text-[12px] leading-4 font-medium whitespace-nowrap text-neutral-700 transition-[opacity,translate] duration-150 dark:text-neutral-200',
             figures,
             open ? 'opacity-100' : 'translate-y-0.5 opacity-0',
           )}
@@ -285,39 +268,25 @@ function WeatherWord({ shown }: { shown: Shown }) {
   )
 }
 
-/** What the clock alone can say: the sun or the moon, with nothing claimed about the weather. */
-function byTheClock(time: ReturnType<typeof useJakartaTime>): Shown {
-  if (!time) return undefined
-  return {
-    sky: 'clear',
-    day: sunPosition(time.now).elevation > -0.833,
-    says: `${time.h12} in Jakarta`,
-  }
-}
-
-function liveShown(state: WeatherState, time: ReturnType<typeof useJakartaTime>): Shown {
-  if (state.status === 'loading') return undefined
-  if (state.status === 'offline') return byTheClock(time)
-  const { sky, day, temperature, label } = state.weather
-  return { sky, day, says: `${temperature}° and ${label} right now` }
+/** Live weather as the word shows it; nothing while it loads, and nothing claimed offline. */
+function liveShown(state: WeatherState): Shown {
+  if (state.status !== 'live') return undefined
+  const { sky, temperature, label } = state.weather
+  return { sky, says: `${temperature}° and ${label} right now` }
 }
 
 const [before, after] = aboutCopy.intro.split('Jakarta')
 
 export function WeatherDemo() {
   const state = useJakartaWeather()
-  const time = useJakartaTime()
   const [preview, setPreview] = useState<Sky | 'live'>('live')
-  const [night, setNight] = useState(false)
   const shown: Shown =
-    preview === 'live'
-      ? liveShown(state, time)
-      : { sky: preview, day: !night, says: `${preview}, ${night ? 'night' : 'day'} (a preview)` }
+    preview === 'live' ? liveShown(state) : { sky: preview, says: `${preview} (a preview)` }
   const live =
     state.status === 'live'
-      ? `${state.weather.temperature}°, ${state.weather.label}, ${state.weather.day ? 'day' : 'night'}`
+      ? `${state.weather.temperature}°, ${state.weather.label}`
       : state.status === 'offline'
-        ? 'Open-Meteo unreachable: the clock’s sun or moon'
+        ? 'Open-Meteo unreachable: the plain word'
         : 'asking Open-Meteo'
 
   return (
@@ -336,9 +305,6 @@ export function WeatherDemo() {
             {sky}
           </Chip>
         ))}
-        <Chip pressed={night} onClick={() => setNight((was) => !was)}>
-          at night
-        </Chip>
       </ChipRow>
     </>
   )

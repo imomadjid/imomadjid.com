@@ -23,6 +23,7 @@ import {
 import type { PreviewCity } from './shared'
 
 import './live-a.css'
+import './flight-arc.css'
 
 // A flight from Jakarta to the visitor: a plane crossing a dashed arc again and again, slowly,
 // leaving a coloured trail that runs from Jakarta's red into the visitor's blue, beside the
@@ -262,6 +263,8 @@ function Flight({ city }: { city: City }) {
             <circle cx={FROM.x} cy={FROM.y} r={2} className="livea-flight-from" />
             <circle cx={TO.x} cy={TO.y} r={2} className="livea-flight-to" />
             <g ref={plane} style={{ opacity: 0 }}>
+              {/* The plane's white rim, as a die-cut sticker has: the same outline, stroked. */}
+              <path d={PLANE} className="livea-flight-rim" />
               <path d={PLANE} className="livea-flight-plane" />
             </g>
           </svg>

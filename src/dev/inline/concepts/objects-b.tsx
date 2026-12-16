@@ -1,28 +1,19 @@
 import type { InlineConcept } from '../kit'
-import { meetingTrio } from '../objects/meeting'
-import { scalesDemo } from '../objects/scales'
+import { docDraftDemo } from '../objects/docdraft'
 
-// The "objects" batch, part two: objects that tell the work's story.
+// The "objects" batch, part two: DocDraft's own object.
 
 export const concepts: InlineConcept[] = [
   {
     id: 'objects-scales',
-    name: 'Scales that tip under stress, then settle',
+    name: 'A document that drafts itself',
     lens: '3D objects',
-    note: 'A die-cut sticker of a balance scale after “legal situations”, gold on indigo with a white rim, stuck on a little askew. It starts tipped and springs level as the paragraph lands (anxious, then calm), then barely sways. Hover it and the sticker lifts, its nearest corner curls and the beam tips toward your pointer; hover “high-stress, anxious” to tip it and “help Americans” to level it. Click to drop a weight on the lighter pan.',
+    note: 'A small cream page right after “DocDraft”, in DocDraft’s own colours, lying a little askew and never quite flat. Its blue lines write themselves a word at a time, then a signature, then a gold seal lands: it drafts as it comes into view and again every twelve seconds. Hover lifts it off the line; a press, or Enter, drafts it afresh. The chips swap in two of DocDraft’s own painted desk objects instead, a signed document on its navy pad and the fountain pen, which float and lift the same way.',
     changed:
-      'Now a die-cut sticker with a white rim and soft shadow whose corner peels under the pointer, drawn in colour so it shows at rest; the clay and hairline looks are gone.',
-    credits: 'Peel after ui-topia’s sticker-peel, by way of the lab’s stickers helpers.',
-    Demo: scalesDemo,
-  },
-  {
-    id: 'objects-meeting-trio',
-    name: 'Before, during, after: a meeting in three objects',
-    lens: '3D objects',
-    note: 'A calendar with a reminder on its corner, a mic with its levels up and a chat bubble mid-reply, after “before”, “during” and “after”. They play as one story, left to right, as the paragraph lands and every eight seconds after. Hover one and it lifts and stays live; hover “meetings” to run the story; click the mic.',
-    changed:
-      'The pale clay became colour (Fluent’s calendar and mic, a blue bubble) and each detail now shows at rest: the reminder dot, the green levels, the typing dots. The story replays by itself.',
-    credits: 'Fluent UI Emoji 3D (MIT); bubble drawn in SVG.',
-    Demo: meetingTrio,
+      'The scales are gone: nothing on docdraft.ai is courtroom. In their place, right after “DocDraft”, is something from its own desk, three to pick from: a page that drafts itself (drawn here), DocDraft’s painted document, and its painted pen.',
+    needs:
+      'The two painted takes are DocDraft’s own artwork, copied from docdraft.ai and not open-licence: confirm you may show them on your site. The drafting page is drawn here and needs nothing.',
+    credits: 'Painted document and pen: DocDraft’s artwork, from docdraft.ai.',
+    Demo: docDraftDemo,
   },
 ]

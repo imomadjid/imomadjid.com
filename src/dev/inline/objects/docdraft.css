@@ -1,0 +1,109 @@
+/* DocDraft's graphic: a page that drafts itself, and DocDraft's own painted will and pen. */
+
+/* The page lies on the line a little askew, lit from above; a pointer picks it up. */
+.objects-doc {
+  rotate: var(--doc-tilt, 3deg);
+  filter: drop-shadow(0 0.5px 0.6px rgb(70 50 10 / 0.28))
+    drop-shadow(0 2px 3px rgb(70 50 10 / 0.14));
+  transition:
+    rotate 0.5s cubic-bezier(0.3, 1.3, 0.5, 1),
+    scale 0.5s cubic-bezier(0.3, 1.3, 0.5, 1),
+    translate 0.5s cubic-bezier(0.3, 1.3, 0.5, 1),
+    filter 0.3s ease-out;
+}
+.dark .objects-doc {
+  filter: brightness(0.94) drop-shadow(0 0.5px 0.8px rgb(0 0 0 / 0.7))
+    drop-shadow(0 2px 4px rgb(0 0 0 / 0.5));
+}
+@media (hover: hover) {
+  .objects-doc-hold:hover .objects-doc {
+    rotate: var(--doc-lift-tilt, 0deg);
+    scale: 1.14;
+    translate: 0 -0.08em;
+    filter: drop-shadow(0 0.5px 0.6px rgb(70 50 10 / 0.2))
+      drop-shadow(0 5px 7px rgb(70 50 10 / 0.2));
+  }
+  .dark .objects-doc-hold:hover .objects-doc {
+    filter: brightness(1) drop-shadow(0 0.5px 0.8px rgb(0 0 0 / 0.6))
+      drop-shadow(0 6px 9px rgb(0 0 0 / 0.6));
+  }
+}
+
+/* Its own slow motion, in a wrapper so the pointer's lift lays over it: a sheet on a desk, never
+   quite flat. */
+@keyframes objects-doc-float {
+  from {
+    transform: translateY(0) rotate(0deg);
+  }
+  to {
+    transform: translateY(-0.035em) rotate(var(--doc-sway, 1.4deg));
+  }
+}
+.objects-doc-float {
+  animation: objects-doc-float var(--doc-period, 6.5s) ease-in-out infinite alternate;
+}
+
+/* Drafting: each line writes itself along its length, the signature is signed, the seal lands. */
+@keyframes objects-doc-write {
+  0% {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+  /* A round cap shows as a dot before its stroke has any length, so the stroke fades in. */
+  12% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+@keyframes objects-doc-seal {
+  0% {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.objects-doc-ink {
+  transition: opacity 0.32s ease-out;
+}
+.objects-doc-ink.clearing {
+  opacity: 0;
+}
+.objects-doc-line {
+  stroke-dasharray: 1;
+  animation: objects-doc-write var(--doc-for, 0.42s) cubic-bezier(0.3, 0, 0.3, 1) var(--doc-at, 0s)
+    both;
+}
+.objects-doc-seal {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: objects-doc-seal 0.4s cubic-bezier(0.2, 0.8, 0.3, 1) var(--doc-at, 0s) both;
+}
+
+/* Off screen, or in a hidden tab, everything waits where it is. */
+.objects-doc-waiting .objects-doc-float,
+.objects-doc-waiting .objects-doc-line,
+.objects-doc-waiting .objects-doc-seal {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .objects-doc,
+  .objects-doc-ink {
+    transition: none;
+  }
+  .objects-doc-float,
+  .objects-doc-line,
+  .objects-doc-seal {
+    animation: none;
+  }
+}

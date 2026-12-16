@@ -3,9 +3,18 @@ import type { GlimmScopeHandle } from 'glimm/react'
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode, Ref } from 'react'
 
-// A glimm wave over a block of text, from a word in it: where the browser draws HTML into a
-// canvas (Chrome 157 and later) the text bends under the band, and elsewhere glimm sweeps the
-// band alone over the same box.
+import { useDark } from './pen'
+
+// A glimm wave over a block of text, out of a word on its last line: where the browser draws HTML
+// into a canvas (Chrome 157 and later) the text bends under the band, and elsewhere glimm sweeps
+// the band alone over the same box.
+//
+// glimm's band always enters at an edge of its box and crosses it; a point only sets which way it
+// runs and where its curve centres. So the box's foot sits just under the last line, the band
+// rises from it with its curve centred on the word, and the curve is deep: the band's middle
+// comes up through the word first and its arms spread out along the lines after it, as a ring
+// growing out of the word would. Past |x| of half the box from the word glimm's curve goes
+// straight, with a seam, so the wave fades out before its arms get there.
 //
 // Text drawn through the canvas comes out a touch heavier than the page's own, so the text is
 // only in the canvas while a wave runs: a press puts it there, and the wave's end takes it out.
@@ -15,11 +24,13 @@ import type { ReactNode, Ref } from 'react'
  * band fades out over it rather than ending on an edge.
  */
 const PAD = 40
-const fade = `linear-gradient(to right, transparent, #000 ${PAD}px calc(100% - ${PAD}px), transparent), linear-gradient(to bottom, transparent, #000 ${PAD}px calc(100% - ${PAD}px), transparent)`
+/** Under the text there is less: the wave leaves from the box's foot, which sits by the last line. */
+const FOOT = 14
+const fade = `linear-gradient(to right, transparent, #000 ${PAD}px calc(100% - ${PAD}px), transparent), linear-gradient(to bottom, transparent, #000 ${PAD}px calc(100% - ${FOOT}px), transparent)`
 
 export type WaveHandle = {
   /** Sends a wave out of `from`, with `change` landing behind the band. False if one is running. */
-  play: (from: Element, change: () => void) => boolean
+  play: (from: Element, change?: () => void) => boolean
 }
 
 /** The colour painted behind `element`: the first ancestor's background that isn't clear. */
@@ -29,21 +40,6 @@ function backdropOf(element: Element | null) {
     if (color && color !== 'transparent' && !/,\s*0\)$/.test(color)) return color
   }
   return undefined
-}
-
-const isDark = () => document.documentElement.classList.contains('dark')
-
-/** Whether the page is in its dark theme (`.dark` on the root), followed as it changes. */
-function useDark() {
-  const [dark, setDark] = useState(false)
-  useEffect(() => {
-    const read = () => setDark(isDark())
-    read()
-    const observer = new MutationObserver(read)
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
-    return () => observer.disconnect()
-  }, [])
-  return dark
 }
 
 export function GlimmBox({ children, ref }: { children: ReactNode; ref: Ref<WaveHandle> }) {
@@ -120,7 +116,7 @@ export function GlimmBox({ children, ref }: { children: ReactNode; ref: Ref<Wave
       // copies of the text behind when it is replayed mid-sweep without HTML-in-Canvas.)
       if (busy.current) return false
       if (!scope.current || !box.current) {
-        change()
+        change?.()
         return true
       }
       // Moving the text into the canvas and back takes focus off the word; it is handed back.
@@ -176,18 +172,19 @@ export function GlimmBox({ children, ref }: { children: ReactNode; ref: Ref<Wave
   }))
 
   const inner = (
-    <div ref={content} style={{ padding: PAD, background: armed?.backdrop }}>
+    <div ref={content} style={{ padding: PAD, paddingBottom: FOOT, background: armed?.backdrop }}>
       {children}
     </div>
   )
   return (
-    <div ref={box} style={{ margin: -PAD, height }}>
+    <div ref={box} style={{ margin: -PAD, marginBottom: -FOOT, height }}>
       {near ? (
         <GlimmScope
           ref={scope}
-          direction="origin"
-          curve={0.22}
-          sweepMs={1800}
+          direction="btt"
+          curve={2.4}
+          sweepMs={3200}
+          fade={[0.2, 0.66]}
           gatherMs={420}
           palette="spectrum"
           brightness={dark ? 0.85 : 1.15}

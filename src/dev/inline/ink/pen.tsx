@@ -1,19 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { RefObject, SVGProps } from 'react'
 
-import { tw } from '#/lib/tw'
-
-import { useGoogleFonts } from '../kit'
-
 import './ink.css'
 
 // The "ink" batch's pen: paths that draw and erase like the site's signature and wand hint, a
-// seeded wobble for hand-drawn marks, and a handwriting reveal.
+// seeded wobble for hand-drawn marks, and what the batch measures and asks of the page.
 
 /** When an accent moves: the lab's "after the paragraph has come in", in ms after mount. */
 export const LAND_AT = 700
 
-/** The pen's curves: the shaft's quick stroke and the handwriting's even pace. */
+/** The pen's curves: the shaft's quick stroke and a line written at an even pace. */
 const penEase = 'cubic-bezier(0.4, 0, 0.7, 1)'
 export const writeEase = 'cubic-bezier(0.3, 0.1, 0.6, 1)'
 
@@ -133,28 +129,6 @@ export function drawStroke(
   })
 }
 
-/** Writes text in left to right, as the wand hint does. Its resting state is written. */
-export function writeIn(
-  element: Element,
-  { delay = 0, duration }: { delay?: number; duration: number },
-) {
-  return element.animate(
-    [{ clipPath: 'inset(-20% 100% -20% -5%)' }, { clipPath: 'inset(-20% -5% -20% -5%)' }],
-    { delay, duration, easing: writeEase, fill: 'backwards' },
-  )
-}
-
-/** Wipes written text away at an even speed, left to right, and holds it gone. */
-export function wipeOut(
-  element: Element,
-  { delay = 0, duration }: { delay?: number; duration: number },
-) {
-  return element.animate(
-    [{ clipPath: 'inset(-20% -5% -20% -5%)' }, { clipPath: 'inset(-20% -5% -20% 105%)' }],
-    { delay, duration, easing: 'linear', fill: 'forwards' },
-  )
-}
-
 type PenPathProps = Omit<SVGProps<SVGPathElement>, 'ref'> & {
   d: string
   /** ms after mount. */
@@ -197,20 +171,6 @@ export function PenPath({
     />
   )
 }
-
-// ---------------------------------------------------------------------------------------------
-// Handwriting
-
-/**
- * Loads Caveat for the notes. The site's own Caveat is pinned at 500 and cut to lowercase, so
- * the notes ask for 460, which only Google's variable face covers: digits and capitals work.
- */
-export function useHand() {
-  useGoogleFonts('Caveat:wght@400..700')
-}
-
-/** The notes' face: Caveat at 460 (see useHand). */
-export const handFont = tw("[font-family:'Caveat',cursive] [font-weight:460]")
 
 // ---------------------------------------------------------------------------------------------
 // Measuring
@@ -274,6 +234,21 @@ export function useCanHover() {
     () => window.matchMedia(hoverQuery).matches,
     () => false,
   )
+}
+
+const isDark = () => document.documentElement.classList.contains('dark')
+
+/** Whether the page is in its dark theme (`.dark` on the root), followed as it changes. */
+export function useDark() {
+  const [dark, setDark] = useState(false)
+  useEffect(() => {
+    const read = () => setDark(isDark())
+    read()
+    const observer = new MutationObserver(read)
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
+    return () => observer.disconnect()
+  }, [])
+  return dark
 }
 
 /** Whether `ref`'s element is on screen. */

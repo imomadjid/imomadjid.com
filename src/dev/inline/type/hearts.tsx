@@ -7,20 +7,12 @@ import { cn } from '#/lib/utils'
 
 import { Lead, aboutCopy, labAsset, useFontFace } from '../kit'
 import { useCalm, useLive } from '../work/live'
-import {
-  ALLO_EX,
-  LAND_AT,
-  axes,
-  cssVars,
-  useCanHover,
-  useSessionValue,
-  useSpringTransition,
-} from './shared'
+import { ALLO_EX, LAND_AT, axes, cssVars, useCanHover, useSpringTransition } from './shared'
 
 import './type-a.css'
 
 // Hearts in the dots: “design engineer.” in Geist Serif, whose ELSH axis turns its dots into
-// hearts. They are rose, and they beat.
+// hearts. They are rose, large enough to read as hearts with nothing touched, and they beat.
 
 const geistSerif = { weight: '400', display: 'swap' } satisfies FontFaceDescriptors
 const phrase = 'design engineer.'
@@ -38,8 +30,9 @@ export function GeistHearts() {
   const canHover = useCanHover()
   const host = useRef<HTMLButtonElement>(null)
   const live = useLive(host)
-  const [kept, setKept] = useSessionValue('hearts', '1')
-  const hearts = kept === '1'
+  // Hearts are how it always starts: a click turns them to plain dots only until the next visit,
+  // so nobody has to bring them back.
+  const [hearts, setHearts] = useState(true)
   const [near, setNear] = useState(false)
   // How many dots have turned into hearts: one after another as the paragraph lands.
   const [landed, setLanded] = useState(0)
@@ -86,7 +79,7 @@ export function GeistHearts() {
         }}
         onBlur={() => setNear(false)}
         onClick={() => {
-          setKept(hearts ? '0' : '1')
+          setHearts(!hearts)
           play('toggle', { direction: hearts ? 'back' : 'forward' })
         }}
       >
