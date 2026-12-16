@@ -1,6 +1,9 @@
+import { Fragment, createElement, isValidElement } from 'react'
 import type { CSSProperties } from 'react'
 
 import { SampleButton } from '#/components/doohickey-sample'
+import { writing } from '#/components/doohickey-writing'
+import type { WritingBlock } from '#/components/doohickey-writing'
 import { WordReveal } from '#/components/word-reveal'
 import { type Doohickey, cardFill, doohickeyById, madeLabel } from '#/lib/doohickeys'
 import { figuresClass } from '#/lib/figures'
@@ -27,7 +30,7 @@ export function DoohickeyCover({ id }: { id: string }) {
         >
           {doohickey?.sample === 'button' && <SampleButton inCard />}
         </div>
-        <DoohickeyText name={doohickey?.name} made={doohickey?.made} />
+        <DoohickeyText id={id} name={doohickey?.name} made={doohickey?.made} />
       </div>
     </div>
   )
@@ -38,31 +41,53 @@ const slot = (index: number): CSSProperties & { '--enter-index': number } => ({
   '--enter-index': index,
 })
 
-/** Lorem ipsum until the real doohickeys go in. */
-const placeholder = [
-  'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.',
-  'Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.',
+/** A paragraph's runs as they are: passed as separate children, they need no keys. */
+const inline = (runs: Extract<WritingBlock, { kind: 'paragraph' }>['runs']) =>
+  createElement(Fragment, null, ...runs)
+
+/** A block's name: a code block's id, or a paragraph's own words. */
+const blockKey = (block: WritingBlock) =>
+  block.kind === 'figure'
+    ? block.id
+    : block.runs.map((run) => (isValidElement(run) ? '' : run)).join('')
+
+/** Lorem ipsum for the doohickeys with nothing written yet. */
+const placeholder: readonly WritingBlock[] = [
+  {
+    kind: 'paragraph',
+    runs: [
+      'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.',
+    ],
+  },
+  {
+    kind: 'paragraph',
+    runs: [
+      'Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.',
+    ],
+  },
 ]
 
 /**
- * The open doohickey's name and what it says, under the open card in the homepage's column (34rem
+ * The open doohickey's name and what it says (src/components/doohickey-writing.tsx), under the open card in the homepage's column (34rem
  * wide, centred, in from the screen's sides as the page is), set as the homepage's intro is. The
  * name is the card's caption grown (a shared element, `title`): it flies from under the card, so
  * its box is as wide as its text and as tall for its size as the caption's (`text-sm`'s 20/14),
  * and scaling one into the other keeps the letters' shape. Across from it, when it was made, set as
  * the Gallery's camera label is (all caps, semibold, tabular slashed figures), fading in with the
  * rest of the open card (`data-doohickey-fade`). With `enter`, the paragraphs come in as
- * the About section's do, word by word out of a soft blur (`WordReveal`), a slot apart from the
- * mount, so the first starts as the card nears its size; without it (the cover, and the view on a
+ * the About section's do, word by word out of a soft blur (`WordReveal`), and a code block out
+ * of the blur whole, a slot apart from the mount, so the first starts as the card nears its size; without it (the cover, and the view on a
  * direct visit, which takes over from the cover) they are simply there. Closing, they go back into
  * the blur as the card leaves (`data-doohickey-leave`, doohickey-flight.ts).
  */
 export function DoohickeyText({
+  id,
   name,
   made,
   titleId,
   enter = false,
 }: {
+  id: string
   name?: string
   made?: Doohickey['made']
   titleId?: string
@@ -91,11 +116,21 @@ export function DoohickeyText({
         )}
       </div>
       <div data-doohickey-leave>
-        {placeholder.map((text, index) => (
-          <p key={text} className="mt-4" style={slot(index + 1)}>
-            {enter ? <WordReveal>{text}</WordReveal> : text}
-          </p>
-        ))}
+        {(writing.get(id) ?? placeholder).map((block, index) =>
+          block.kind === 'figure' ? (
+            <div
+              key={blockKey(block)}
+              className={cn('mt-5', enter && 'animate-enter')}
+              style={slot(index + 1)}
+            >
+              {block.node}
+            </div>
+          ) : (
+            <p key={blockKey(block)} className="mt-4" style={slot(index + 1)}>
+              {enter ? <WordReveal>{block.runs}</WordReveal> : inline(block.runs)}
+            </p>
+          ),
+        )}
       </div>
     </div>
   )

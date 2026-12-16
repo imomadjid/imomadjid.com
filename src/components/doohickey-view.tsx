@@ -228,6 +228,12 @@ export default function DoohickeyView({
   const progress = useMotionValue(0)
   const [flight] = useState(() => new DoohickeyFlight(progress, { landed: setLanded, closed }))
   const rootRef = useRef<HTMLElement>(null)
+  const scrollerRef = useRef<HTMLDivElement>(null)
+
+  // A step starts the next doohickey at its top, its card in view.
+  useLayoutEffect(() => {
+    scrollerRef.current?.scrollTo({ top: 0 })
+  }, [shownId])
   const setRoot = useCallback(
     (root: HTMLElement | null) => {
       rootRef.current = root
@@ -292,6 +298,8 @@ export default function DoohickeyView({
       return
     }
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    // Something in the open card that takes the arrows itself (the essay's comparison) has them.
+    if (event.defaultPrevented) return
     // Not with a modifier (Alt+Left is the browser's Back), nor a held key's repeats.
     if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey || event.repeat) return
     event.preventDefault()
@@ -332,34 +340,41 @@ export default function DoohickeyView({
     >
       {/* The page's colour, covering the page behind as the card grows. */}
       <div data-flight="backdrop" className="fixed inset-0 bg-surface-1" />
-      {/* The card, growing into the open card. Its box is set as it grows, not scaled, so its
-          corners keep their radius at any size. */}
+      {/* The open card and its text scroll together, as a page of its own: the card scrolls away
+          as the text is read. Landed, it scrolls; in flight it only keeps its scroll (hidden is
+          still a scroll container), so a close takes off from where the card has scrolled to. The
+          flight places the card in its frame (src/lib/doohickey-flight.ts). */}
       <div
-        data-flight="frame"
-        aria-hidden="true"
-        className={`pointer-events-none fixed ${cardFill}`}
-      />
-      {/* What the open card holds, at its full size, cropped to the card. */}
-      <div data-flight="content" className="fixed">
-        <DoohickeyContent id={shownId} direction={direction} reduceMotion={reduceMotion} />
-      </div>
-      {/* Its name and text under it, in the homepage's column. Landed, it scrolls if the screen
-          is short; in flight it can't, or it would clip the name flying in from the card. */}
-      <div
-        data-flight="caption"
+        ref={scrollerRef}
+        data-flight="scroller"
         className={cn(
-          'fixed inset-x-0 bottom-0',
-          landed && !closing && 'overflow-y-auto overscroll-contain',
+          'fixed inset-0',
+          landed && !closing ? 'overflow-y-auto overscroll-contain' : 'overflow-hidden',
         )}
       >
-        {/* Keyed, so a step's text comes in afresh. */}
-        <DoohickeyText
-          key={shownId}
-          name={doohickey?.name}
-          made={doohickey?.made}
-          titleId="doohickey-title"
-          enter={shownId !== quietId}
+        {/* The card, growing into the open card. Its box is set as it grows, not scaled, so its
+            corners keep their radius at any size. */}
+        <div
+          data-flight="frame"
+          aria-hidden="true"
+          className={`pointer-events-none absolute ${cardFill}`}
         />
+        {/* What the open card holds, at its full size, cropped to the card. */}
+        <div data-flight="content" className="absolute">
+          <DoohickeyContent id={shownId} direction={direction} reduceMotion={reduceMotion} />
+        </div>
+        {/* Its name and text under it, in the homepage's column. */}
+        <div data-flight="caption">
+          {/* Keyed, so a step's text comes in afresh. */}
+          <DoohickeyText
+            key={shownId}
+            id={shownId ?? ''}
+            name={doohickey?.name}
+            made={doohickey?.made}
+            titleId="doohickey-title"
+            enter={shownId !== quietId}
+          />
+        </div>
       </div>
       <DoohickeyControls shown={landed && !closing} onBack={requestClose} swipe={swipe} />
     </section>
