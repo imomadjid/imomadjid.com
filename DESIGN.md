@@ -135,9 +135,11 @@ fitted to captures from iOS, not drawn by eye: change a value by refitting, not 
 
 ### Static glass
 
-A CSS surface: the `glass-surface` utility (`src/theme.css`) stacks its layers, and `shadow-glass`
-adds the hairline, rim light, edge crescents and drop shadow. Both draw from tokens in
-`src/styles.css`. Both themes are fitted to iOS 27 simulator captures of untinted `.regular`
+A CSS surface: the `glass-surface` utility (`src/theme.css`) draws it in its `::before` and
+`::after`, the surface itself keeping only its hover and press colour. `::after` frosts what's
+behind and stacks the fill layers and the shadow (the hairline, rim light, edge crescents and drop
+shadow) over the frost; in dark, `::before` first pulls the backdrop's brights down past a knee.
+All of it draws from tokens in `src/styles.css`. Both themes are fitted to iOS 27 simulator captures of untinted `.regular`
 glass at 3x (`tools/glass-tints`, its `plain` swatch, scored by `plainfit.py`).
 
 - **Light** is a white fill, opaque in a thin top and bottom shine and about 60% opaque in the
@@ -148,6 +150,36 @@ glass at 3x (`tools/glass-tints`, its `plain` swatch, scored by `plainfit.py`).
   13% alpha (`--glass-fill-dark`), fitted on `#1c1c1e` and black and weighted toward the site's
   `#171717` wall. Keep it a white alpha fill; `mix-blend-mode: plus-lighter` breaks under the
   buttons' `isolate`.
+- **The frost** (`--glass-frost`, `blur(12px) saturate(2)` in both themes) and, in dark, the
+  **knee** (`--glass-knee-dark`: the backdrop clipped at 80 by two `brightness()` steps, at 40% under the frost; Safari
+  merges neighbouring brightness steps without clamping, so a `blur(0.5px)` between them, hidden
+  by the frost, makes it clamp) are fitted to the Photos captures over the Tokyo
+  street (`tools/glass-compare`) and to the tint amount captures over three bands of the same
+  photo, together with the light fill's opacity: inside the glass, away from the symbols, mean
+  error 11.2 to 4.1 levels in light and 29.7 to 5.5 in dark on the phone stage, and 11.0 to 3.7
+  and 24.2 to 4.7 on the desktop stage. iOS's dark glass follows its backdrop nearly 1:1 below about 80 and at under
+  half the slope above; filters only scale, so the knee is a layer of its own. On a flat wall both
+  change nothing (blur leaves a flat colour as it is, and the site's dark wall is under the knee),
+  so the flat fits above hold. With nothing behind them, inside a filtered or fading ancestor (an
+  entrance), both come out clear rather than grey. The two layers are pseudo-elements, not
+  `z-index: -1` siblings, because most surfaces are `-z-10` and so their own stacking context, and
+  a child's `backdrop-filter` can't see its parent's: the frost has to be the layer the fill sits
+  on.
+- **Tint amount** follows iOS 27's Tint Amount slider (Settings, Appearance, Liquid Glass), from
+  Clear at 0% to Tinted at 100%; the fills and frost above are its 50% default. Over content the
+  slider mostly moves the frost, from `blur(1px)` at 0% to `blur(15px)` at 100% (the photo's
+  detail left inside the glass falls by about 20 times), and light glass's body lets more through
+  the clearer it is, which only content or `#808080` shows: a near-white fill looks the same over
+  white at any opacity. Above 50% iOS lays the scheme's base under the glass and, in dark, dims
+  its added light midway, and at 100% dark's knee drops to 20%. `glass-0`, `glass-25`,
+  `glass-75` and `glass-100` swap in the fill (`--glass-fill-<scheme>-<amount>`, written by
+  `tools/glass-tints/amount.ts` from `src/lib/glass-amount.ts`) and the frost
+  (`--glass-frost-<amount>`). Fitted to captures at each level over white, `#f2f1f6`, `#808080`,
+  `#1c1c1e` and black and over three bands of the Tokyo photo (`tools/glass-tints`, the photo
+  backdrops and a no-glass mode added to a scratch copy of its fixture): within 1.2 levels on the
+  light flats and 2 on the dark ones at every level, and over the photo within 7.7 (light) and
+  8.6 (dark) at 0%, falling to 1.3 and 3.2 at 100%. At 0% what remains is mostly the rim's
+  lensing, which a filter can't bend.
 - The theme follows the Sunlit scene's tone (`data-scene-tone`), not only the `.dark` class, so
   glass turns with the text at sunset.
 - **Pressed**, the surface pulls in 1 px per side: 180 ms on `cubic-bezier(0.23, 1, 0.32, 1)` out,
@@ -197,3 +229,42 @@ server-painted cover are a faint fill on the wall (`cardFill` in `src/lib/doohic
 are glass. They were glass once, lit by the light's shader as panes standing 28 px off the wall
 and checked against a ray-traced reference; that is in the history (`acc629d` to `3c7935a`) if a
 glass object on the wall is ever wanted again.
+
+## Icons
+
+### Two sets
+
+The site draws its icons from two sets, and picks by the icon, not by where it sits.
+
+- **Tabler** (`@tabler/icons-react`) for the simple ones: a single line or two that already read
+  at a glance, such as arrows, chevrons, close, an external link or a menu. Splitting them into
+  two tones would only thin them. Size them to the 18 px grid wherever they sit beside a duo
+  icon.
+- **Fill Duo** (the `duotone-icons` skill, from
+  [imomadjid/duotone-icons](https://github.com/imomadjid/duotone-icons)) for the richer ones,
+  where there is a body to fill and a detail to set on it: the theme toggle's monitor, sun and
+  moon, and the code block's copy (two sheets) and copied (a check on a round body). The body is
+  filled at 40%, the details are solid on top, on an 18 px grid. Draw them with the skill, lint
+  and preview them with its scripts, and keep them next to their component on the shared wrapper
+  in `src/components/duo-icon.tsx`.
+
+Don't mix the two in one control: both icons a control swaps between come from the same set.
+
+### Swapping icons in place
+
+When a control's icon stands for its state and the state changes (the theme toggle's three
+themes, the copy button's copy and copied), the icons share one cell and swap in place, so the
+change reads as a distinct morph rather than a cut:
+
+- The one going shrinks to a quarter, blurs to 4 px and fades out; the one coming grows from a
+  quarter out of the same blur and fades in. They cross in the middle.
+- 300 ms on `cubic-bezier(0.22, 1, 0.36, 1)`, an expo-style ease-out, so the new icon arrives
+  quickly and settles. A curve, not a spring: a state swap has no momentum to carry, and a
+  second press only swaps again. This is our own tuning, not Apple's.
+- With reduced motion they only crossfade, over 120 ms; nothing scales or blurs.
+- It swaps the same way back (the copy button returns to copy after 1.6 s).
+
+`iconSwap` and `iconShown` in `src/lib/icon-swap.ts` hold it: stack every icon in an 18 px cell
+with `iconSwap`, and give the one on show `iconShown`. The theme toggle sets it from the
+document's theme attribute rather than React state, so the server's HTML already shows the right
+icon.

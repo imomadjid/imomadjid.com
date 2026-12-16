@@ -17,3 +17,6 @@ __pycache__/
 
 # Local dev server log
 dev.log
+
+# Working copies Claude Code agents make for their own branches
+.claude/worktrees/
