@@ -11,6 +11,7 @@ import SwiftUI
 //                                 where Photos puts them, to check them against Photos itself
 //   -layer glass           the controls in glass, with their symbols, over the photo
 //   -layer backdrop        the photo alone
+//   -backdrop solid        the site's plain wall in place of the photo (glass layer only)
 //   -layer ink             the symbols and title alone, over -ground black|white, so
 //                          process.py can pull them out with their alpha for the CSS half
 // The light and dark looks follow the simulator's appearance (simctl ui appearance).
@@ -46,6 +47,13 @@ struct Fixture: View {
   private var stageName: String { defaults.string(forKey: "stage") ?? "phone" }
   private var layer: Layer { Layer(rawValue: defaults.string(forKey: "layer") ?? "") ?? .glass }
   private var ground: Color { defaults.string(forKey: "ground") == "white" ? .white : .black }
+  /// `-backdrop solid` sets the glass on the site's plain wall instead of the photo: #fafafa in
+  /// light, #171717 in dark (--surface-1 in src/styles.css), where pseudo glass is meant to sit.
+  private var solid: Bool { defaults.string(forKey: "backdrop") == "solid" }
+  private var wall: Color {
+    scheme == .dark ? Color(red: 23 / 255, green: 23 / 255, blue: 23 / 255)
+      : Color(red: 250 / 255, green: 250 / 255, blue: 250 / 255)
+  }
 
   var body: some View {
     let stage = stageName == "desktop" ? Stage.desktop : stageName == "photos" ? Stage.photos : Stage.phone
@@ -53,7 +61,7 @@ struct Fixture: View {
     ZStack(alignment: .topLeading) {
       Color(white: 0.5)
       ZStack(alignment: .topLeading) {
-        if layer == .ink { ground } else { photo(stage) }
+        if layer == .ink { ground } else if solid { wall } else { photo(stage) }
         if layer != .backdrop { Controls(glass: layer == .glass, stage: stage) }
       }
       .frame(width: stage.size.width, height: stage.size.height, alignment: .topLeading)
