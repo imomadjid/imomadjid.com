@@ -213,3 +213,42 @@ server-painted cover are a faint fill on the wall (`cardFill` in `src/lib/doohic
 are glass. They were glass once, lit by the light's shader as panes standing 28 px off the wall
 and checked against a ray-traced reference; that is in the history (`acc629d` to `3c7935a`) if a
 glass object on the wall is ever wanted again.
+
+## Icons
+
+### Two sets
+
+The site draws its icons from two sets, and picks by the icon, not by where it sits.
+
+- **Tabler** (`@tabler/icons-react`) for the simple ones: a single line or two that already read
+  at a glance, such as arrows, chevrons, close, an external link or a menu. Splitting them into
+  two tones would only thin them. Size them to the 18 px grid wherever they sit beside a duo
+  icon.
+- **Fill Duo** (the `duotone-icons` skill, from
+  [imomadjid/duotone-icons](https://github.com/imomadjid/duotone-icons)) for the richer ones,
+  where there is a body to fill and a detail to set on it: the theme toggle's monitor, sun and
+  moon, and the code block's copy (two sheets) and copied (a check on a round body). The body is
+  filled at 40%, the details are solid on top, on an 18 px grid. Draw them with the skill, lint
+  and preview them with its scripts, and keep them next to their component on the shared wrapper
+  in `src/components/duo-icon.tsx`.
+
+Don't mix the two in one control: both icons a control swaps between come from the same set.
+
+### Swapping icons in place
+
+When a control's icon stands for its state and the state changes (the theme toggle's three
+themes, the copy button's copy and copied), the icons share one cell and swap in place, so the
+change reads as a distinct morph rather than a cut:
+
+- The one going shrinks to a quarter, blurs to 4 px and fades out; the one coming grows from a
+  quarter out of the same blur and fades in. They cross in the middle.
+- 300 ms on `cubic-bezier(0.22, 1, 0.36, 1)`, an expo-style ease-out, so the new icon arrives
+  quickly and settles. A curve, not a spring: a state swap has no momentum to carry, and a
+  second press only swaps again. This is our own tuning, not Apple's.
+- With reduced motion they only crossfade, over 120 ms; nothing scales or blurs.
+- It swaps the same way back (the copy button returns to copy after 1.6 s).
+
+`iconSwap` and `iconShown` in `src/lib/icon-swap.ts` hold it: stack every icon in an 18 px cell
+with `iconSwap`, and give the one on show `iconShown`. The theme toggle sets it from the
+document's theme attribute rather than React state, so the server's HTML already shows the right
+icon.
