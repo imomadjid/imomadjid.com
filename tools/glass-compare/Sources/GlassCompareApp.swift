@@ -50,7 +50,8 @@ struct Fixture: View {
     .ignoresSafeArea()
   }
 
-  /// Blurred as Control Center blurs what's behind it, so the glass sits over a smooth field.
+  /// Softened a little, as a photo's background is: pseudo glass doesn't blur, so a sharper one shows
+  /// the frost it lacks.
   @ViewBuilder private func wallpaper(_ stage: Stage) -> some View {
     let name = isDesktop ? "macbook-pro" : (scheme == .dark ? "iphone-black" : "iphone-silver")
     let image = UIImage(contentsOfFile: Bundle.main.path(forResource: name, ofType: "png", inDirectory: "Wallpapers") ?? "") ?? UIImage()
@@ -63,7 +64,7 @@ struct Fixture: View {
         Image(uiImage: image).resizable().frame(width: width, height: width * aspect)
       }
       .frame(width: stage.size.width, height: stage.size.height, alignment: .topTrailing)
-      .blur(radius: 18, opaque: true)
+      .blur(radius: 6, opaque: true)
     } else {
       // The top of the wallpaper at the phone's own width (402 pt), its middle across the stage.
       let width: CGFloat = 402
@@ -72,7 +73,7 @@ struct Fixture: View {
         Image(uiImage: image).resizable().frame(width: width, height: width * aspect)
       }
       .frame(width: stage.size.width, height: stage.size.height, alignment: .top)
-      .blur(radius: 18, opaque: true)
+      .blur(radius: 6, opaque: true)
     }
   }
 }
@@ -111,7 +112,8 @@ struct Modules: View {
   private func round(_ symbol: String) -> some View {
     Image(systemName: symbol)
       .font(.system(size: 24, weight: .medium))
-      .foregroundStyle(.primary)
+      .symbolRenderingMode(.hierarchical)
+      .foregroundStyle(.white)
       .frame(width: unit, height: unit)
       .modifier(Glass(on: glass, shape: Circle()))
   }
@@ -125,16 +127,17 @@ struct Modules: View {
           Image(systemName: "moon.fill")
             .font(.system(size: 22, weight: .medium))
             // Grey, as the sliders' symbols on white: dark glass drains a colour to white.
+            .symbolRenderingMode(.hierarchical)
             .foregroundStyle(Color(white: 0.42))
         }
         .padding(.leading, 7)
       Spacer(minLength: 0)
       Text("Focus")
         .font(.system(size: 17, weight: .semibold))
-        .foregroundStyle(.primary)
+        .foregroundStyle(.white)
       Image(systemName: "chevron.up.chevron.down")
         .font(.system(size: 12, weight: .semibold))
-        .foregroundStyle(.secondary)
+        .foregroundStyle(.white.opacity(0.6))
         .padding(.leading, 6)
         .padding(.trailing, 16)
     }
@@ -148,6 +151,7 @@ struct Modules: View {
       Rectangle().fill(.white).frame(height: height * level)
       Image(systemName: symbol)
         .font(.system(size: 24, weight: .medium))
+        .symbolRenderingMode(.hierarchical)
         .foregroundStyle(Color(white: 0.42))
         .padding(.bottom, 22)
     }
