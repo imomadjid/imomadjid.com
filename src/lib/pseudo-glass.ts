@@ -75,11 +75,11 @@ export function pseudoGlassSnippet(stylesCss: string): string {
 }
 
 /**
- * What the snippet weighs once a CSS minifier has been over it (Lightning CSS, which Tailwind
- * builds with), in KB to a tenth, and gzipped. The essay quotes it; pseudo-glass.test.ts measures
+ * What the snippet weighs as written (`sourceKb`), and once a CSS minifier has been over it
+ * (Lightning CSS, which Tailwind builds with), in KB to a tenth, and gzipped. The essay quotes it; pseudo-glass.test.ts measures
  * it again from the stylesheet.
  */
-export const snippetSize = { kb: '1.4', gzipKb: '0.5' }
+export const snippetSize = { sourceKb: '2.8', kb: '1.4', gzipKb: '0.5' }
 
 /** A highlighted token: its text and its colour, by index into the snippet's palette. */
 export type SnippetToken = [text: string, color: number]
