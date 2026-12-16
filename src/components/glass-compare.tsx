@@ -43,14 +43,13 @@ const frame = tw('pointer-events-none absolute inset-0 size-full select-none')
  *  sit and the two should all but match. */
 type CompareBackdrop = 'photo' | 'solid'
 
-/** A layer shown for one backdrop. As the toggle switches, the one going blurs out and fades
- *  while the one coming comes into focus out of the same blur, as the page's entrances do (8 px,
- *  `enter-focus` in src/styles.css), over 400 ms on a curve: a switch has no momentum. With
- *  reduced motion it switches at once. */
+/** A layer shown for one backdrop, crossfading as the toggle switches over 300 ms on a curve (a
+ *  switch has no momentum), or switching at once with reduced motion. No blur: the iOS half is one
+ *  capture with its glass baked in, so a blur would soften its controls along with the backdrop. */
 const backdropLayer = (shown: boolean) =>
   cn(
-    'transition-[opacity,filter] duration-400 ease-out motion-reduce:transition-none',
-    !shown && 'opacity-0 blur-[8px]',
+    'transition-opacity duration-300 ease-out motion-reduce:transition-none',
+    !shown && 'opacity-0',
   )
 
 /** A capture for each theme, one shown at a time; the hidden one isn't loaded. */
