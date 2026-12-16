@@ -76,6 +76,52 @@ export function GlassFixture() {
       </section>
 
       <section className="space-y-5">
+        <h2 className="border-b border-border pb-2 text-title font-medium">Tint amount</h2>
+        <p className="text-body text-muted-foreground">
+          After iOS 27's Tint Amount slider (Settings, Appearance, Liquid Glass), from Clear (0%) to
+          Tinted (100%), in the geometry of the reference frames above. iOS's glass doesn't change
+          on these flat backdrops below its 50% default, so up to 50 this is the default glass;
+          glass-75 and glass-100 turn it more opaque, which shows most over content.
+        </p>
+        <div className="flex flex-wrap gap-6">
+          {tintBackdrops.map((backdrop) => (
+            <div key={backdrop.name} className="space-y-1">
+              <p className="text-caption text-muted-foreground">{backdrop.name}</p>
+              {tintAmounts.map((amount) => (
+                <div
+                  key={amount.name}
+                  data-glass-amount-capture={`${backdrop.name}-${amount.name}`}
+                  inert
+                  className={cn(
+                    'relative h-[108px] w-[393px]',
+                    backdrop.className,
+                    amount.className,
+                  )}
+                >
+                  <Button
+                    glass="static"
+                    aria-label={`Glass at tint amount ${amount.name}`}
+                    className="absolute top-[23.85px] left-[20.483px] h-[63.1px] w-[352.033px] rounded-full p-0"
+                  />
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-3 rounded-xl bg-[url(/og.jpg)] bg-cover bg-center p-6">
+          {tintAmounts.map((amount) => (
+            <Button
+              key={amount.name}
+              glass="static"
+              className={cn('rounded-full', amount.className)}
+            >
+              {amount.name}
+            </Button>
+          ))}
+        </div>
+      </section>
+
+      <section className="space-y-5">
         <h2 className="border-b border-border pb-2 text-title font-medium">Tinted buttons</h2>
         <p className="text-body text-muted-foreground">
           The same tint-* class with glass on and off, at a strong and a light palette step.
@@ -148,6 +194,16 @@ const tintSwatches = [
   { name: 'amber-500', full: 'tint-amber-500', light: 'tint-amber-100' },
   { name: 'green-500', full: 'tint-green-500', light: 'tint-green-100' },
   { name: 'blue-600', full: 'tint-blue-600', light: 'tint-blue-100' },
+]
+
+// Tint amounts as iOS's slider sets them, Clear (0) to Tinted (100), default 50; up to 50 the
+// glass is the default, so those have no class.
+const tintAmounts = [
+  { name: '0', className: '' },
+  { name: '25', className: '' },
+  { name: '50', className: '' },
+  { name: '75', className: 'glass-75' },
+  { name: '100', className: 'glass-100' },
 ]
 
 const tintBackdrops = [

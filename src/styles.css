@@ -298,6 +298,58 @@
     inset 0 1px 0 rgb(255 255 255 / 0.625), inset 0 -0.4px 0 rgb(255 255 255 / 0.625),
     inset 16px 0 8px -8px rgb(0 0 0 / 0.016), inset -16px 0 8px -8px rgb(0 0 0 / 0.016),
     0 9px 12px -2px rgb(0 0 0 / 0.018);
+  /* Tint amount fills (glass-75, glass-100), after iOS 27's Tint Amount slider (Settings,
+     Appearance, Liquid Glass), from Clear at 0% to Tinted at 100%, the fills above being its 50%
+     default. Written by tools/glass-tints/amount.ts from the fills above and the model in
+     src/lib/glass-amount.ts, fitted to iOS 27 simulator captures at 0 to 100%: below 50% iOS
+     doesn't change on these flat backdrops, and above it lays the scheme's base under the glass
+     (and in dark dims its added light midway), folded into each stop here. Scored as plainfit.py
+     scores the fills above, light and dark: 0.74 and 0.92 levels at 75%, 0.76 and 0.90 at 100%,
+     where the default fill scores 0.86 and 6.67, and 1.40 and 7.16. */
+  --glass-fill-light-75: linear-gradient(
+    to bottom,
+    rgb(255 255 255 / 1) 0.5px,
+    rgb(254 254 254 / 0.93) 0.7px,
+    rgb(252.1 252.1 252.1 / 0.764) 1px,
+    rgb(252.2 252.2 252.2 / 0.659) 2px,
+    rgb(251.3 251.3 251.3 / 0.659) 2.5px,
+    rgb(249.4 249.4 249.4 / 0.659) 3.7px,
+    rgb(247.6 247.6 247.6 / 0.659) 5.3px,
+    rgb(245.7 245.7 245.7 / 0.659) 12%,
+    rgb(245.7 245.7 245.7 / 0.659) 20%,
+    rgb(248.5 248.5 248.5 / 0.659) 24.5%,
+    rgb(251.3 251.3 251.3 / 0.659) 30%,
+    rgb(252.2 252.2 252.2 / 0.659) 34%,
+    rgb(252.2 252.2 252.2 / 0.659) calc(100% - 3.5px),
+    rgb(251.3 251.3 251.3 / 0.676) calc(100% - 2.8px),
+    rgb(251.3 251.3 251.3 / 0.676) calc(100% - 2.4px),
+    rgb(252.2 252.2 252.2 / 0.676) calc(100% - 1.9px),
+    rgb(252.2 252.2 252.2 / 0.729) calc(100% - 1.18px),
+    rgb(254 254 254 / 0.948) calc(100% - 0.86px),
+    rgb(255 255 255 / 1) calc(100% - 0.63px)
+  );
+  --glass-fill-light-100: linear-gradient(
+    to bottom,
+    rgb(255 255 255 / 1) 0.5px,
+    rgb(254 254 254 / 0.96) 0.7px,
+    rgb(252.5 252.5 252.5 / 0.865) 1px,
+    rgb(252.7 252.7 252.7 / 0.805) 2px,
+    rgb(252 252 252 / 0.805) 2.5px,
+    rgb(250.5 250.5 250.5 / 0.805) 3.7px,
+    rgb(248.9 248.9 248.9 / 0.805) 5.3px,
+    rgb(247.4 247.4 247.4 / 0.805) 12%,
+    rgb(247.4 247.4 247.4 / 0.805) 20%,
+    rgb(249.7 249.7 249.7 / 0.805) 24.5%,
+    rgb(252 252 252 / 0.805) 30%,
+    rgb(252.7 252.7 252.7 / 0.805) 34%,
+    rgb(252.7 252.7 252.7 / 0.805) calc(100% - 3.5px),
+    rgb(251.9 251.9 251.9 / 0.815) calc(100% - 2.8px),
+    rgb(251.9 251.9 251.9 / 0.815) calc(100% - 2.4px),
+    rgb(252.7 252.7 252.7 / 0.815) calc(100% - 1.9px),
+    rgb(252.6 252.6 252.6 / 0.845) calc(100% - 1.18px),
+    rgb(254 254 254 / 0.97) calc(100% - 0.86px),
+    rgb(255 255 255 / 1) calc(100% - 0.63px)
+  );
   /* Tinted glass, fitted to iOS 27 simulator captures at 3x (tools/glass-tints): an opaque
      tint under a soft-light edge shine, the same in both themes (see the glass-surface
      utility). Over a tint iOS drops the white glints and, in
@@ -401,6 +453,70 @@
   --glass-shadow-dark:
     inset 0 1px 0 rgb(255 255 255 / 0.06), inset 0 -1px 0 rgb(255 255 255 / 0.06),
     -0.5px 0 0 0 rgb(0 0 0 / 0.7), 0.5px 0 0 0 rgb(0 0 0 / 0.7), 0 5px 6px 0 rgb(0 0 0 / 0.022);
+  --glass-fill-dark-75: linear-gradient(
+    to bottom,
+    rgb(144.5 144.5 144.5 / 0.501) 0.28px,
+    rgb(125.8 125.8 125.8 / 0.446) 0.61px,
+    rgb(106.6 106.6 106.6 / 0.4) 0.94px,
+    rgb(100 100 100 / 0.387) 1.28px,
+    rgb(97 97 97 / 0.381) 1.61px,
+    rgb(94.2 94.2 94.2 / 0.376) 1.96px,
+    rgb(92.6 92.6 92.6 / 0.373) 2.28px,
+    rgb(91 91 91 / 0.37) 2.61px,
+    rgb(89.3 89.3 89.3 / 0.367) 3.11px,
+    rgb(87.6 87.6 87.6 / 0.364) 3.76px,
+    rgb(85.9 85.9 85.9 / 0.361) 4.61px,
+    rgb(82.8 82.8 82.8 / 0.356) 5.26px,
+    rgb(80.6 80.6 80.6 / 0.352) 11%,
+    rgb(80.6 80.6 80.6 / 0.352) 24%,
+    rgb(81.9 81.9 81.9 / 0.354) 26%,
+    rgb(82.8 82.8 82.8 / 0.356) 34%,
+    rgb(82.8 82.8 82.8 / 0.356) calc(100% - 7.15px),
+    rgb(84.6 84.6 84.6 / 0.359) calc(100% - 5.85px),
+    rgb(85.9 85.9 85.9 / 0.361) calc(100% - 4.5px),
+    rgb(87.6 87.6 87.6 / 0.364) calc(100% - 3.65px),
+    rgb(89.3 89.3 89.3 / 0.367) calc(100% - 3px),
+    rgb(91 91 91 / 0.37) calc(100% - 2.5px),
+    rgb(92.6 92.6 92.6 / 0.373) calc(100% - 2.15px),
+    rgb(94.2 94.2 94.2 / 0.376) calc(100% - 1.85px),
+    rgb(97 97 97 / 0.381) calc(100% - 1.5px),
+    rgb(100 100 100 / 0.387) calc(100% - 1.15px),
+    rgb(106.6 106.6 106.6 / 0.4) calc(100% - 0.83px),
+    rgb(125.8 125.8 125.8 / 0.446) calc(100% - 0.5px),
+    rgb(144.5 144.5 144.5 / 0.501) calc(100% - 0.17px)
+  );
+  --glass-fill-dark-100: linear-gradient(
+    to bottom,
+    rgb(120.2 120.2 120.2 / 0.698) 0.28px,
+    rgb(97.8 97.8 97.8 / 0.665) 0.61px,
+    rgb(77.6 77.6 77.6 / 0.637) 0.94px,
+    rgb(71.3 71.3 71.3 / 0.629) 1.28px,
+    rgb(68.5 68.5 68.5 / 0.626) 1.61px,
+    rgb(66 66 66 / 0.622) 1.96px,
+    rgb(64.5 64.5 64.5 / 0.621) 2.28px,
+    rgb(63 63 63 / 0.619) 2.61px,
+    rgb(61.6 61.6 61.6 / 0.617) 3.11px,
+    rgb(60.1 60.1 60.1 / 0.615) 3.76px,
+    rgb(58.6 58.6 58.6 / 0.613) 4.61px,
+    rgb(56 56 56 / 0.61) 5.26px,
+    rgb(54.1 54.1 54.1 / 0.608) 11%,
+    rgb(54.1 54.1 54.1 / 0.608) 24%,
+    rgb(55.2 55.2 55.2 / 0.609) 26%,
+    rgb(56 56 56 / 0.61) 34%,
+    rgb(56 56 56 / 0.61) calc(100% - 7.15px),
+    rgb(57.5 57.5 57.5 / 0.612) calc(100% - 5.85px),
+    rgb(58.6 58.6 58.6 / 0.613) calc(100% - 4.5px),
+    rgb(60.1 60.1 60.1 / 0.615) calc(100% - 3.65px),
+    rgb(61.6 61.6 61.6 / 0.617) calc(100% - 3px),
+    rgb(63 63 63 / 0.619) calc(100% - 2.5px),
+    rgb(64.5 64.5 64.5 / 0.621) calc(100% - 2.15px),
+    rgb(66 66 66 / 0.622) calc(100% - 1.85px),
+    rgb(68.5 68.5 68.5 / 0.626) calc(100% - 1.5px),
+    rgb(71.3 71.3 71.3 / 0.629) calc(100% - 1.15px),
+    rgb(77.6 77.6 77.6 / 0.637) calc(100% - 0.83px),
+    rgb(97.8 97.8 97.8 / 0.665) calc(100% - 0.5px),
+    rgb(120.2 120.2 120.2 / 0.698) calc(100% - 0.17px)
+  );
   /* Glass cards in dark (glass-card), fitted to iOS 27 simulator captures of
      .regular.tint(.black.opacity(0.5)) on 352 pt cards over #171717 (tools/glass-doohickey).
      iOS lays the tint over the glass's added light and keeps the rim light above it, so the
@@ -442,6 +558,8 @@
   --glass-shadow: var(--glass-shadow-light);
   --glass-tint-ring: var(--glass-tint-ring-light);
   --glass-tint-shadow: var(--glass-tint-shadow-light);
+  --glass-fill-75: var(--glass-fill-light-75);
+  --glass-fill-100: var(--glass-fill-light-100);
   --glass-tint-lift: var(--glass-tint-lift-light);
   --glass-card-shade: transparent;
   --glass-card-shadow: var(--glass-shadow-light);
@@ -518,6 +636,8 @@
   --glass-shadow: var(--glass-shadow-dark);
   --glass-tint-ring: var(--glass-tint-ring-dark);
   --glass-tint-shadow: var(--glass-tint-shadow-dark);
+  --glass-fill-75: var(--glass-fill-dark-75);
+  --glass-fill-100: var(--glass-fill-dark-100);
   --glass-tint-lift: var(--glass-tint-lift-dark);
   --glass-card-shade: var(--glass-card-shade-dark);
   --glass-card-shadow: var(--glass-card-shadow-dark);
@@ -530,6 +650,8 @@
   --glass-shadow: var(--glass-shadow-light);
   --glass-tint-ring: var(--glass-tint-ring-light);
   --glass-tint-shadow: var(--glass-tint-shadow-light);
+  --glass-fill-75: var(--glass-fill-light-75);
+  --glass-fill-100: var(--glass-fill-light-100);
   --glass-tint-lift: var(--glass-tint-lift-light);
   --glass-card-shade: transparent;
   --glass-card-shadow: var(--glass-shadow-light);
