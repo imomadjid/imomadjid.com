@@ -1,5 +1,5 @@
 // The Pseudo Glass doohickey's snippet: the site's own static glass (src/styles.css), written out
-// as one Tailwind utility a reader can paste. It is built from the stylesheet, so it can't drift
+// as one plain CSS class a reader can paste, with dark mode following the system. It is built from the stylesheet, so it can't drift
 // from what the site draws: tools/pseudo-glass/highlight.ts highlights it into
 // pseudo-glass-snippet.json, and pseudo-glass.test.ts fails when the two disagree.
 
@@ -63,39 +63,41 @@ export function pseudoGlassSnippet(stylesCss: string): string {
   const value = (name: string) => tokenValue(stylesCss, name)
   return [
     '/* Static Liquid Glass, fitted to iOS 27.',
-    '   Give it a shape, such as rounded-full. */',
-    '@utility pseudo-glass {',
+    '   Give it a shape, such as border-radius: 9999px. */',
+    '.pseudo-glass {',
     '  position: relative;',
     '  isolation: isolate;',
+    '}',
     '',
-    '  /* Behind the content: the frost, then the fill. */',
-    '  &::before,',
-    '  &::after {',
-    "    content: '';",
-    '    position: absolute;',
-    '    inset: 0;',
-    '    z-index: -1;',
-    '    border-radius: inherit;',
-    '    pointer-events: none;',
+    '/* Behind the content: the frost, then the fill. */',
+    '.pseudo-glass::before,',
+    '.pseudo-glass::after {',
+    "  content: '';",
+    '  position: absolute;',
+    '  inset: 0;',
+    '  z-index: -1;',
+    '  border-radius: inherit;',
+    '  pointer-events: none;',
+    '}',
+    '',
+    '.pseudo-glass::after {',
+    `  -webkit-backdrop-filter: ${value(tokens.frost)};`,
+    `  backdrop-filter: ${value(tokens.frost)};`,
+    declaration('background-image', value(tokens.fillLight), '  '),
+    declaration('box-shadow', value(tokens.shadowLight), '  '),
+    '}',
+    '',
+    '@media (prefers-color-scheme: dark) {',
+    '  /* Brights pulled down past a knee, under the frost. */',
+    '  .pseudo-glass::before {',
+    `    -webkit-backdrop-filter: ${value(tokens.knee)};`,
+    `    backdrop-filter: ${value(tokens.knee)};`,
+    `    opacity: ${value(tokens.kneeShare)};`,
     '  }',
     '',
-    '  &::after {',
-    `    backdrop-filter: ${value(tokens.frost)};`,
-    declaration('background-image', value(tokens.fillLight), '    '),
-    declaration('box-shadow', value(tokens.shadowLight), '    '),
-    '  }',
-    '',
-    '  @variant dark {',
-    '    /* Brights pulled down past a knee, under the frost. */',
-    '    &::before {',
-    `      backdrop-filter: ${value(tokens.knee)};`,
-    `      opacity: ${value(tokens.kneeShare)};`,
-    '    }',
-    '',
-    '    &::after {',
-    declaration('background-image', value(tokens.fillDark), '      '),
-    declaration('box-shadow', value(tokens.shadowDark), '      '),
-    '    }',
+    '  .pseudo-glass::after {',
+    declaration('background-image', value(tokens.fillDark), '    '),
+    declaration('box-shadow', value(tokens.shadowDark), '    '),
     '  }',
     '}',
     '',
@@ -104,10 +106,10 @@ export function pseudoGlassSnippet(stylesCss: string): string {
 
 /**
  * What the snippet weighs as written (`sourceKb`), and once a CSS minifier has been over it
- * (Lightning CSS, which Tailwind builds with), in KB to a tenth, and gzipped. The essay quotes it; pseudo-glass.test.ts measures
+ * (Lightning CSS), in KB to a tenth, and gzipped. The essay quotes it; pseudo-glass.test.ts measures
  * it again from the stylesheet.
  */
-export const snippetSize = { sourceKb: '3.5', kb: '1.6', gzipKb: '0.6' }
+export const snippetSize = { sourceKb: '3.5', kb: '1.7', gzipKb: '0.7' }
 
 /** A highlighted token: its text and its colour, by index into the snippet's palette. */
 export type SnippetToken = [text: string, color: number]
