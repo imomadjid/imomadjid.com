@@ -1,6 +1,8 @@
 /* Scan src/ only: agent skills and docs elsewhere in the repo would otherwise emit utilities. */
 @import 'tailwindcss' source('.');
 @import './theme.css';
+/* The About section's treatments, one sheet per package (src/components/about/about.css). */
+@import './components/about/about.css';
 
 /* The playground and the vendored FF components get their utilities from the dev-only
    src/dev/dev.css. Drop a file from these lists once a production page renders it, and move

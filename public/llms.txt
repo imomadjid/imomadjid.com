@@ -2,11 +2,11 @@
 
 > Software engineer at DocDraft, based in Jakarta.
 
-Hey, I’m Imo. I’m a software engineer based in Jakarta, but in the fast-paced, messy world of tech we’re in, I like to think my love for design, engineering, and product makes me worthy of being called a design engineer.
+Hey, I’m Imo. I’m a software engineer based in Jakarta, but in the fast-paced, messy world of tech we’re in, my love for design, engineering, and product is why I’d call myself a design engineer.
 
 I’m a software engineer at DocDraft (https://docdraft.ai), building experiences that help Americans through high-stress, anxious legal situations. Before that, I was a UX engineer at Meeting.ai (https://meeting.ai), where I designed and built apps across web and mobile that use AI before, during, and after meetings.
 
-I was lucky enough to get selected for the Apple Developer Academy (https://developeracademy.apps.binus.ac.id/), where I learned to build native experiences for the Apple ecosystem alongside world-class developers and mentors.
+I was selected for the Apple Developer Academy (https://developeracademy.apps.binus.ac.id/), where I learned to build native experiences for the Apple ecosystem alongside world-class developers and mentors, in an environment Steve Jobs would call “insanely great.”
 
 I want you to guess my taste in design and engineering from just playing around with this site: https://imomadjid.com/
 
@@ -27,3 +27,7 @@ I want you to guess my taste in design and engineering from just playing around 
 - [GitHub](https://github.com/imomadjid)
 - [LinkedIn](https://www.linkedin.com/in/imomadjid/)
 - [X](https://x.com/imomadjid)
+
+## Credits
+
+- [Credits](https://imomadjid.com/credits): the fonts, maps, imagery, data and libraries the site uses, and their licences.

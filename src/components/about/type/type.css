@@ -1,0 +1,298 @@
+/* The type package's faces, keyframes and rules (see ../about.css): the disciplines and the
+   hearts in the intro, Steve Jobs's serif in the Academy paragraph, and Figma's selection on
+   “how” and the glow-in-the-dark ink in the Taste paragraph. */
+
+/* Faces shown at rest, each a subset of the glyphs it sets (public/fonts/<family>/, with its
+   licence). The homepage preloads them (typeFontPreloads in ./faces.ts), so they are there
+   before their words come into focus. The faces only the picker on “how” shows are registered
+   from script on first need (./how-faces.ts). */
+@font-face {
+  font-family: 'About Newsreader';
+  src: url('/fonts/newsreader/newsreader-italic-subset.woff2') format('woff2');
+  font-weight: 470;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'About Geist Mono';
+  src: url('/fonts/geist-mono/geist-mono-subset.woff2') format('woff2');
+  font-weight: 470;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Geist Serif with its ELSH axis, which turns the dots of i and the full stop into hearts. */
+@font-face {
+  font-family: 'About Geist Serif';
+  src: url('/fonts/geist-serif/geist-serif-hearts-subset.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'About Instrument Serif';
+  src: url('/fonts/instrument-serif/instrument-serif-regular-subset.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'About Instrument Serif';
+  src: url('/fonts/instrument-serif/instrument-serif-italic-subset.woff2') format('woff2');
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+/* The face “how” rests in. */
+@font-face {
+  font-family: 'About Averia Serif Libre';
+  src: url('/fonts/averia-serif-libre/averia-italic-subset.woff2') format('woff2');
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+/* How charged the glowing ink is, 0 to 1, written by LastingImpression as the charge moves. */
+@property --type-glow-level {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+/* 0 on the light wall and 1 on the dark, and on its way between them as the wall turns. */
+@property --type-glow-night {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+@layer components {
+  /* Hearts in the dots: an i in two copies, its stem and its dot, so the dot can be rose and
+     beat. The cut and the dot's place are Geist Serif's own (its dot spans 607 to 717 of 1000
+     above the baseline over a 545 stem, at 1.0302 of the font size once its x-height matches
+     Allo's), placed from the line's middle so they hold at any leading. */
+  .type-heart {
+    position: relative;
+    display: inline-block;
+    --type-heart-cut: calc(0.5lh - 0.228em);
+  }
+
+  .type-heart-stem {
+    display: block;
+    clip-path: inset(var(--type-heart-cut) -1em -1em -1em);
+  }
+
+  /* The dot grows from its foot, up and to both sides, so a heart of any size stands on the
+     stem as the dot did and never sinks into it. */
+  .type-heart-dot {
+    position: absolute;
+    inset: 0;
+    clip-path: inset(-1em -1em calc(100% - var(--type-heart-cut)) -1em);
+    transform-origin: 51% calc(0.5lh - 0.262em);
+    transition:
+      color 240ms ease,
+      scale var(--type-heart-duration, 0.5s) var(--type-heart-easing, ease);
+  }
+
+  /* The full stop is all dot. It grows from its foot too, and away from the word, so it stays
+     on the baseline and clear of the r. */
+  .type-heart-stop {
+    display: inline-block;
+    transform-origin: 30% calc(0.5lh + 0.362em);
+    transition:
+      color 240ms ease,
+      scale var(--type-heart-duration, 0.5s) var(--type-heart-easing, ease);
+  }
+
+  /* A heart the size of the dot it replaces reads as a dot at text size, so it is drawn at more
+     than twice that: about a third of the x-height across, a heart at a glance. */
+  .type-hearts[data-hearts] [data-heart='on'] {
+    color: oklch(0.63 0.24 14);
+    scale: 2.3;
+  }
+
+  .type-hearts[data-hearts]:where(
+      .dark *:not([data-scene-tone='day'] *),
+      [data-scene-tone='night'] *
+    )
+    [data-heart='on'] {
+    color: oklch(0.69 0.235 13);
+  }
+
+  /* A slow heartbeat, each dot a moment after the one before, only while on screen. */
+  .type-hearts[data-hearts][data-live] [data-heart='on'] {
+    animation: type-heart-beat 2.8s cubic-bezier(0.3, 0, 0.3, 1) infinite;
+    animation-delay: calc(var(--type-heart-index, 0) * 140ms);
+  }
+
+  /* Under the pointer, or keyboard focus, the hearts swell and hold. */
+  .type-hearts[data-hearts][data-near] [data-heart='on'] {
+    scale: 2.9;
+  }
+
+  /* Figma's selection on “how”: a face rolls in as the last one rolls out, a letter at a
+     time. */
+  .type-roll-in {
+    animation: type-roll-in var(--type-roll-duration, 0.5s) var(--type-roll-easing, ease) backwards;
+  }
+
+  .type-roll-out {
+    animation: type-roll-out var(--type-roll-duration, 0.5s) var(--type-roll-easing, ease) forwards;
+  }
+
+  /* The selection frame arriving round the word, once, as the word comes into focus. */
+  .type-select-in {
+    animation: type-select-in 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+
+  /* Glow-in-the-dark ink. On the light wall the words are their own charge bar: the charged
+     part, from the left, is a full green and the rest is washed out. On the dark wall there is
+     no bar: every letter glows, and the charge is only how bright. */
+  .type-glow {
+    --type-glow-ink: oklch(0.7 0.05 152);
+    --type-glow-lit: oklch(0.6 0.2 148);
+    --type-glow-halo-a: 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent;
+    --type-glow-halo-b: 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent;
+    --type-glow-night: 0;
+    transition: --type-glow-night 0.5s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .type-glow:where(.dark *:not([data-scene-tone='day'] *), [data-scene-tone='night'] *) {
+    --type-glow-ink: oklch(0.62 0.07 152);
+    --type-glow-lit: oklch(0.94 0.17 146);
+    --type-glow-halo-a:
+      0 0 2px oklch(0.9 0.2 146 / 0.75), 0 0 8px oklch(0.86 0.22 146 / 0.5),
+      0 0 18px oklch(0.8 0.22 146 / 0.22);
+    --type-glow-halo-b:
+      0 0 3px oklch(0.9 0.2 146 / 0.9), 0 0 11px oklch(0.86 0.22 146 / 0.62),
+      0 0 24px oklch(0.8 0.22 146 / 0.32);
+    --type-glow-night: 1;
+  }
+
+  .type-glow-base {
+    color: var(--type-glow-ink);
+    transition: color 0.3s ease;
+  }
+
+  /* The charged copy over the base one. Its box reaches 0.75em past the word on every side, so
+     the halo is whole. On the light wall a mask cuts it off where the charge ends: --from and
+     --span are the word's place in the phrase, so the charge runs through the words as through
+     one bar. On the dark wall the mask opens all the way, past the box, and the copy's opacity
+     follows the charge instead: the glow of the whole phrase falls toward the dull ink under
+     it, and a quarter of it always stays. */
+  .type-glow-lit {
+    --pad: 0.75em;
+    --edge: 0.45em;
+    --fill: calc(var(--type-glow-level) + (1 - var(--type-glow-level)) * var(--type-glow-night));
+    --local: clamp(0, (var(--fill) - var(--from, 0)) / var(--span, 1), 1);
+    --stop: calc(
+      var(--pad) + (100% - 2 * var(--pad) + var(--edge)) * var(--local) + var(--pad) *
+        var(--type-glow-night)
+    );
+    margin: calc(-1 * var(--pad));
+    padding: var(--pad);
+    color: var(--type-glow-lit);
+    opacity: calc(1 - var(--type-glow-night) * 0.75 * (1 - var(--type-glow-level)));
+    text-shadow: var(--type-glow-halo-a);
+    pointer-events: none;
+    mask-image: linear-gradient(
+      90deg,
+      #000 calc(var(--stop) - var(--edge)),
+      transparent var(--stop)
+    );
+    transition:
+      color 0.3s ease,
+      filter 0.35s ease;
+  }
+
+  /* The glow breathes, slowly, while the phrase is on screen. */
+  .type-glow:where(.dark *:not([data-scene-tone='day'] *), [data-scene-tone='night'] *)[data-live]
+    .type-glow-lit {
+    animation: type-glow-breathe 3.4s ease-in-out infinite alternate;
+  }
+
+  /* On the dark wall, a hover (or keyboard focus) flares it. */
+  @media (hover: hover) {
+    .type-glow:where(.dark *:not([data-scene-tone='day'] *), [data-scene-tone='night'] *):hover
+      .type-glow-lit {
+      filter: drop-shadow(0 0 5px oklch(0.88 0.22 146 / 0.7));
+    }
+  }
+
+  .type-glow:where(
+      .dark *:not([data-scene-tone='day'] *),
+      [data-scene-tone='night'] *
+    ):focus-visible
+    .type-glow-lit {
+    filter: drop-shadow(0 0 5px oklch(0.88 0.22 146 / 0.7));
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .type-glow {
+      transition: none;
+    }
+
+    .type-roll-in,
+    .type-roll-out {
+      animation-duration: 150ms;
+      animation-timing-function: ease;
+      --type-roll: 0;
+    }
+
+    .type-select-in {
+      animation: none;
+    }
+  }
+}
+
+@keyframes type-heart-beat {
+  0%,
+  36%,
+  100% {
+    transform: scale(1);
+  }
+  9% {
+    transform: scale(1.2);
+  }
+  18% {
+    transform: scale(1.03);
+  }
+  26% {
+    transform: scale(1.12);
+  }
+}
+
+@keyframes type-roll-in {
+  from {
+    translate: 0 calc(0.7em * var(--type-roll, 1));
+    opacity: 0;
+  }
+}
+
+@keyframes type-roll-out {
+  to {
+    translate: 0 calc(-0.7em * var(--type-roll, 1));
+    opacity: 0;
+  }
+}
+
+@keyframes type-select-in {
+  from {
+    scale: 1.25 1.4;
+    opacity: 0;
+  }
+}
+
+@keyframes type-glow-breathe {
+  from {
+    text-shadow: var(--type-glow-halo-a);
+  }
+  to {
+    text-shadow: var(--type-glow-halo-b);
+  }
+}
