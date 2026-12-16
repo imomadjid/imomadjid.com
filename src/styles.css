@@ -90,6 +90,17 @@
   }
 }
 
+/* A figure (an image, a block of code): large, so a lighter blur over a shorter time than a
+   paragraph's, which over a whole picture read as still loading. Our own tuning. */
+@utility animate-enter-figure {
+  animation: enter-fade 600ms ease-out backwards;
+  animation-delay: calc(var(--enter-index, 0) * var(--enter-step));
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation-name: enter-focus-soft;
+  }
+}
+
 @keyframes enter-fade {
   from {
     opacity: 0;
@@ -101,6 +112,20 @@
     opacity: 0;
     filter: blur(8px);
   }
+}
+
+@keyframes enter-focus-soft {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+  }
+}
+
+/* A doohickey's block that started below the fold as it opened (DoohickeyText) is simply there:
+   its entrance would play out of sight. */
+[data-enter-skip],
+[data-enter-skip] .animate-enter-word {
+  animation: none;
 }
 
 /* The signature's entrance is the pen drawing it from its --enter-index slot; reduced motion
