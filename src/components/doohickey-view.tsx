@@ -298,6 +298,8 @@ export default function DoohickeyView({
       return
     }
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    // Something in the open card that takes the arrows itself (the essay's comparison) has them.
+    if (event.defaultPrevented) return
     // Not with a modifier (Alt+Left is the browser's Back), nor a held key's repeats.
     if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey || event.repeat) return
     event.preventDefault()

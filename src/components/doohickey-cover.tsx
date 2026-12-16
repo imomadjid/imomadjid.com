@@ -47,7 +47,7 @@ const inline = (runs: Extract<WritingBlock, { kind: 'paragraph' }>['runs']) =>
 
 /** A block's name: a code block's id, or a paragraph's own words. */
 const blockKey = (block: WritingBlock) =>
-  block.kind === 'code'
+  block.kind === 'figure'
     ? block.id
     : block.runs.map((run) => (isValidElement(run) ? '' : run)).join('')
 
@@ -117,13 +117,13 @@ export function DoohickeyText({
       </div>
       <div data-doohickey-leave>
         {(writing.get(id) ?? placeholder).map((block, index) =>
-          block.kind === 'code' ? (
+          block.kind === 'figure' ? (
             <div
               key={blockKey(block)}
               className={cn('mt-5', enter && 'animate-enter')}
               style={slot(index + 1)}
             >
-              {block.code}
+              {block.node}
             </div>
           ) : (
             <p key={blockKey(block)} className="mt-4" style={slot(index + 1)}>

@@ -1,18 +1,19 @@
 import type { ReactElement, ReactNode } from 'react'
 
 import { CodeBlock } from '#/components/code-block'
+import { GlassCompare } from '#/components/glass-compare'
 import { snippetSize } from '#/lib/pseudo-glass'
 import { highlightedSnippet } from '#/lib/pseudo-glass-highlighted'
 
 // What each open doohickey says under its card, by id (src/lib/doohickeys.ts), in Imo's words.
 // A paragraph is runs of text and inline links, which `WordReveal` brings in word by word, a link
-// whole; a code block comes in as one piece.
+// whole; a figure (a code block, an illustration) comes in as one piece.
 
 type Run = string | ReactElement
 
 export type WritingBlock =
   | { kind: 'paragraph'; runs: Run[] }
-  | { kind: 'code'; id: string; code: ReactNode }
+  | { kind: 'figure'; id: string; node: ReactNode }
 
 /** A link out of the site, underlined in the text it sits in. */
 function TextLink({ href, children }: { href: string; children: string }) {
@@ -40,6 +41,7 @@ const pseudoGlass: readonly WritingBlock[] = [
   paragraph(
     'My approach here is purposely different, in that it rejects using any dependencies or libraries to create the Liquid Glass effect. The design follows iOS 27’s Liquid Glass rather than iOS 26’s: side by side they’re noticeably different, and 27’s is more reminiscent of the old Aqua interface. Every gradient stop and shadow here was fitted row by row against iOS 27 simulator captures, on light and dark backgrounds. But using only CSS leaves an important part of Liquid Glass unanswered: how do the lensing, specular highlights, chromatic aberration and all the other goodies work? Well, that’s why it’s called pseudo glass.',
   ),
+  { kind: 'figure', id: 'glass-compare', node: <GlassCompare /> },
   paragraph(
     'Remember the Phone app’s keypad? Just like it, this sits on a flat, static, solid background with no content moving underneath, and that’s the only reason it can get away with looking like Liquid Glass. My thinking was: why do we need a full-blown, interactive library for an element that only uses Liquid Glass for how it looks standing still?',
   ),
@@ -52,9 +54,9 @@ const pseudoGlass: readonly WritingBlock[] = [
     'Here’s a snippet of the CSS, so you can apply it to any element on a flat background as a Tailwind utility class:',
   ),
   {
-    kind: 'code',
+    kind: 'figure',
     id: 'pseudo-glass-utility',
-    code: <CodeBlock label="Pseudo glass utility, Tailwind CSS" snippet={highlightedSnippet} />,
+    node: <CodeBlock label="Pseudo glass utility, Tailwind CSS" snippet={highlightedSnippet} />,
   },
 ]
 
