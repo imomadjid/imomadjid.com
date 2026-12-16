@@ -347,7 +347,7 @@ function CompareSlider({
 
 // One stage point in the box's own width, which the CSS half's lengths are counted in.
 const stageUnit = {
-  phone: tw('[--u:calc(100cqw/342)]'),
+  phone: tw('[--u:calc(100cqw/362)]'),
   desktop: tw('[--u:calc(100cqw/544)]'),
 } satisfies Record<CompareStageName, string>
 
