@@ -1,5 +1,6 @@
 import {
   Aperture,
+  Blocks,
   BookOpen,
   Clapperboard,
   Component,
@@ -21,6 +22,12 @@ export const devPages = [
     label: 'Overview',
     icon: LayoutGrid,
     description: 'Index of the local test pages.',
+  },
+  {
+    to: '/dev/about-parts',
+    label: 'About parts',
+    icon: Blocks,
+    description: "The About section's treatments as production builds them, in light and dark.",
   },
   {
     to: '/dev/components',

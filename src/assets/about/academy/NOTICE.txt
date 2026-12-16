@@ -1,0 +1,23 @@
+Apple default wallpapers (tiny copies, WebP)
+
+These images are Apple's default wallpapers. They are copyright Apple Inc. and are
+not licensed for redistribution; they are used here at Imo Madjid's direction, only
+as tiny device-screen fills (a few dozen pixels across) in his portfolio's inline
+device illustration (src/components/about/academy/device-drawing.tsx). Apple, iPhone,
+iPad, iPadOS, MacBook Pro and macOS are trademarks of Apple Inc. This site is not
+affiliated with or endorsed by Apple. Remove them on request from Apple.
+
+Collected 16 December 2026. Apple does not publish these as downloads; each was
+taken from a press site that extracted it from Apple's software or marketing assets,
+then downscaled to cover its device's screen at 3x (with the 1.14 hover scale).
+
+File                               Device / OS                           Source
+iphone-18-pro-burgundy.webp        iPhone 18 Pro, Burgundy (Lock Screen) iclarified.com/102105
+iphone-duo-outer-light.webp        iPhone Duo outer display, light       iclarified.com/102102
+iphone-duo-outer-dark.webp         iPhone Duo outer display, dark        iclarified.com/102102
+ipad-pro-landscape.webp            iPad Pro (M4 and M5), landscape       iclarified.com/93538
+macbook-pro-proled.webp            MacBook Pro with PROLED XDR Display   iclarified.com/103161
+
+The WWDC25 "hellllllo" and pixel Clarus stickers (hello-sticker.tsx, clarus-sticker.tsx)
+are not image files: they were redrawn by hand for this site from Apple's pictures of
+its WWDC25 sticker set. The designs are Apple's; Clarus the dogcow is Apple's character.

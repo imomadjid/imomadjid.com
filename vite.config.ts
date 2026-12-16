@@ -1,4 +1,4 @@
-import { appendFile, writeFile } from 'node:fs/promises'
+import { appendFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { cloudflare } from '@cloudflare/vite-plugin'
@@ -65,13 +65,19 @@ const devSite = process.env.CLOUDFLARE_ENV === 'dev'
 // It also keeps the dev site, a copy of production, out of search results. Prerendered pages and
 // other files are served as static assets before the Worker runs, so their header comes from
 // _headers. robots.txt still lets crawlers in, or they would never see the noindex.
+// The /dev/inline lab's assets (public/inline-lab) ship only where the lab does: a production
+// build drops them from its client output, as nothing outside /dev reads them.
 const devTools = (): Plugin => ({
   name: 'dev-tools',
   config: (_, { command }) => ({
     define: { 'import.meta.env.DEV_TOOLS': JSON.stringify(command === 'serve' || devSite) },
   }),
   async writeBundle({ dir }) {
-    if (!devSite || this.environment.name !== 'client' || !dir) return
+    if (this.environment.name !== 'client' || !dir) return
+    if (!devSite) {
+      await rm(join(dir, 'inline-lab'), { recursive: true, force: true })
+      return
+    }
     await appendFile(
       join(dir, '_headers'),
       '\n# dev.imomadjid.com stays out of search results.\n/*\n  X-Robots-Tag: noindex\n',
