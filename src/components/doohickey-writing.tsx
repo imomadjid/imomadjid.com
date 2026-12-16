@@ -1,0 +1,64 @@
+import type { ReactElement, ReactNode } from 'react'
+
+import { CodeBlock } from '#/components/code-block'
+import { snippetSize } from '#/lib/pseudo-glass'
+import { highlightedSnippet } from '#/lib/pseudo-glass-highlighted'
+
+// What each open doohickey says under its card, by id (src/lib/doohickeys.ts), in Imo's words.
+// A paragraph is runs of text and inline links, which `WordReveal` brings in word by word, a link
+// whole; a code block comes in as one piece.
+
+type Run = string | ReactElement
+
+export type WritingBlock =
+  | { kind: 'paragraph'; runs: Run[] }
+  | { kind: 'code'; id: string; code: ReactNode }
+
+/** A link out of the site, underlined in the text it sits in. */
+function TextLink({ href, children }: { href: string; children: string }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      className="text-neutral-900 underline decoration-neutral-300 decoration-1 underline-offset-[0.2em] transition-[color,text-decoration-color] duration-180 hover:decoration-current motion-reduce:transition-none dark:text-neutral-100 dark:decoration-neutral-600"
+    >
+      {children}
+    </a>
+  )
+}
+
+const paragraph = (...runs: Run[]): WritingBlock => ({ kind: 'paragraph', runs })
+
+const pseudoGlass: readonly WritingBlock[] = [
+  paragraph(
+    <TextLink href="https://developer.apple.com/design/human-interface-guidelines/materials">
+      Apple’s guidelines
+    </TextLink>,
+    ' say Liquid Glass is for controls and navigation, not content. Content scrolling underneath is what gives it a sense of depth, but the only glass Apple says actually needs a busy background behind it is the extra-clear kind. The Phone app’s keypad, for example, is just a grid of glass buttons sitting on a plain background. So it’s pretty justified to use Liquid Glass on literally any surface, static or otherwise. And with recent advancements in WebGL and SVG filters, the web has become a wellspring of people trying to imitate and recreate Liquid Glass in the browser.',
+  ),
+  paragraph(
+    'My approach here is purposely different, in that it rejects using any dependencies or libraries to create the Liquid Glass effect. The design follows iOS 27’s Liquid Glass rather than iOS 26’s: side by side they’re noticeably different, and 27’s is more reminiscent of the old Aqua interface. But using only CSS leaves an important part of Liquid Glass unanswered: how do the lensing, specular highlights, chromatic aberration and all the other goodies work? Well, that’s why it’s called pseudo glass.',
+  ),
+  paragraph(
+    'Remember the Phone app’s keypad? Just like it, this sits on a flat, static, solid background with no content moving underneath, and that’s the only reason it can get away with looking like Liquid Glass. There are no special light manipulation effects going on, and that’s on purpose. My thinking was: why do we need a full-blown, interactive library for an element that only uses Liquid Glass for how it looks standing still?',
+  ),
+  paragraph(
+    'This implementation is drastically smaller than a popular Liquid Glass ',
+    <TextLink href="https://x.com/bilalgursen777/status/2129351528339087486">library</TextLink>,
+    `. That one draws every control as a refracting lens in WebGL2, and its engine file alone is about 181 KB of source. Pseudo glass is about ${snippetSize.kb} KB of CSS for light and dark mode together, around ${snippetSize.gzipKb} KB gzipped: no JavaScript, no canvas, not even a backdrop-filter, and nothing running every frame. The tradeoff is that you lose all the actual light and glass features of the real thing.`,
+  ),
+  paragraph(
+    'Here’s a snippet of the CSS, so you can apply it to any element as a Tailwind utility class:',
+  ),
+  {
+    kind: 'code',
+    id: 'pseudo-glass-utility',
+    code: <CodeBlock label="Pseudo glass utility, Tailwind CSS" snippet={highlightedSnippet} />,
+  },
+]
+
+/** What a doohickey says, by its id; none for the ones with nothing written yet. */
+export const writing: ReadonlyMap<string, readonly WritingBlock[]> = new Map([
+  ['pseudo-glass', pseudoGlass],
+])

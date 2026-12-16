@@ -4,7 +4,7 @@ import type { CSSProperties } from 'react'
 // table-of-contents.tsx). The Doohickeys row is the hinge. Opening, it rises to sit under the logo,
 // and everything below it rises with it as one block, by as far: the rows below fade out as it
 // goes, top-down, and the doohickeys fade in where they were, so the row under Doohickeys becomes
-// Untitled 1, and so on. The rows above it fade where they are as it passes them, the nearest
+// the first doohickey, and so on. The rows above it fade where they are as it passes them, the nearest
 // first. Closing runs it back. Nothing moves sideways. Our own timing: a beat of 35 ms between
 // rows, 240 ms fades, the moves on the contents' `.smooth`, all at once.
 
