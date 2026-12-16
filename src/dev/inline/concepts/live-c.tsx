@@ -12,7 +12,7 @@ export const concepts: InlineConcept[] = [
     changed:
       'The face now grows on the hands’ own keyframes and curve instead of its own spring, with no hold up close, and fades out on its way at you instead of flying back; the photo stays in the row throughout.',
     needs:
-      'The hands image came from Pinterest; its licence is unknown, so swap it for one Imo owns before this ships. (The lab holds a cut-out copy of it, hands-cutout.webp, with the white background removed so it works on dark pages.) The avatar file is 144 px, so the face is soft as it comes at you: a copy of the photo at about 1000 px would keep it sharp. Five pokes, each within 0.7 s of the last, is my guess at “spams”.',
+      'Imo keeps the hands image (from Pinterest; the lab holds a cut-out copy, hands-cutout.webp, with the white background removed so it works on dark pages) and the 144 px avatar, soft as it comes at you. Five pokes, each within 0.7 s of the last, is my guess at “spams”.',
     credits: 'Imo’s avatar from the homepage; hands photo of unknown origin (see above).',
     Demo: AvatarDemo,
   },

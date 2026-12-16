@@ -12,7 +12,7 @@ export const concepts: InlineConcept[] = [
     changed:
       'Fluent’s single cloud is replaced by art drawn here in its style and composed as a scene: two or three clouds at different depths, one in front of the word. Rain is now a particle system with splashes, lightning lights the cloud and the word now and then instead of a bolt always hanging there, haze drifts in soft bands, and a rate-limited Open-Meteo shows the last or usual sky instead of plain text.',
     needs:
-      'Open-Meteo’s free tier is for non-commercial use and asks for a credit (CC BY 4.0): Imo to confirm the portfolio counts and where the credit goes. In production the Worker could ask and cache it, so the page never waits on a third party. The fallback’s “usual sky” (rain on wet-season afternoons, grey otherwise; fair in the dry season) is a rough reading of Jakarta’s climate, not data.',
+      'Open-Meteo’s free tier asks for a credit (CC BY 4.0), which goes on a credits page. In production the Worker could ask and cache it, so the page never waits on a third party. The fallback’s “usual sky” (rain on wet-season afternoons, grey otherwise; fair in the dry season) is a rough reading of Jakarta’s climate, not data.',
     credits:
       'Weather data by Open-Meteo.com (CC BY 4.0); code-drawn art after Microsoft’s Fluent UI Emoji 3D weather icons; after jrl.design’s Buenos Aires blossoms.',
     Demo: WeatherDemo,
