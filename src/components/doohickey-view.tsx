@@ -355,6 +355,7 @@ export default function DoohickeyView({
         {/* Keyed, so a step's text comes in afresh. */}
         <DoohickeyText
           key={shownId}
+          id={shownId ?? ''}
           name={doohickey?.name}
           made={doohickey?.made}
           titleId="doohickey-title"

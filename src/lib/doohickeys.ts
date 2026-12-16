@@ -22,10 +22,12 @@ export type Doohickey = {
   sample?: 'button'
 }
 
-// Placeholders until the real doohickeys go in.
+// What each says is in src/components/doohickey-writing.tsx. The Untitled ones are placeholders
+// until the real doohickeys go in.
 export const doohickeys: readonly Doohickey[] = [
-  // The first holds a sample button, to try the shared element with.
-  { id: 'untitled-1', name: 'Untitled 1', made: { year: 2026, month: 12 }, sample: 'button' },
+  // The site's static glass, written up; its card holds a glass button, which flies as a shared
+  // element.
+  { id: 'pseudo-glass', name: 'Pseudo Glass', made: { year: 2026, month: 12 }, sample: 'button' },
   { id: 'untitled-2', name: 'Untitled 2', made: { year: 2026, month: 12 } },
   { id: 'untitled-3', name: 'Untitled 3', made: { year: 2026, month: 12 } },
   { id: 'untitled-4', name: 'Untitled 4', made: { year: 2026, month: 12 } },
