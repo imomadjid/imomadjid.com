@@ -1,11 +1,17 @@
 import { labAsset } from '../kit'
-import { earthGlobe, earthStack, jakartaPlace } from '../live/earth-data'
+import { earthViews, jakartaPlace } from '../live/earth-data'
 
-// The Earth as one textured sphere, drawn in a fragment shader: the whole world from NASA's Blue
-// Marble, with the lab's closer views of Indonesia, western Java and Jakarta laid into it where
-// they belong, so one camera can pull in from the whole globe to the city's bay without ever
-// changing picture. Lit as the planet is now: daylight where the sun is up, city lights where it
-// isn't, twilight between.
+// The Earth as one sphere drawn in a fragment shader, as a vector map in Apple Maps' palette:
+// a flat sea, land tinted by what grows on it (forest, open land, desert, ice, built-up), thin
+// borders and, closer in, the main roads. The whole world is one texture, and the lab's closer
+// views of Indonesia, western Java and Jakarta's bay are laid into it where they belong, so one
+// camera can pull in from the whole globe to the city without ever changing picture.
+//
+// The textures hold data, not colours (tools in public/inline-lab/map/NOTICE.txt): red is land
+// (antialiased), green the distance to the nearest border or road in texels (over 8), blue the
+// land cover (0 built-up or ice, 0.25 bare, 0.5 open land, 1 forest). The shader colours them in
+// the page's theme, and draws the lines from their distance at a constant width on screen, so a
+// road stays a hairline however far the camera has pulled in.
 
 const radians = (degrees: number) => (degrees * Math.PI) / 180
 /** Web Mercator's y for a latitude, in the units the shader measures the closer views in. */
@@ -21,10 +27,15 @@ const smoothstep = (from: number, to: number, x: number) => {
   return t * t * (3 - 2 * t)
 }
 
-/** The closer views, widest first, and how wide each is on the ground, in radians. */
-const insets = earthStack.map((view) => ({
-  day: view.day,
-  night: view.night,
+/** The textures, in public/inline-lab/map/. */
+const files = {
+  world: 'vector-world.webp',
+  worldSmall: 'vector-world-small.webp',
+  insets: ['vector-indonesia.webp', 'vector-west-java.webp', 'vector-jakarta.webp'],
+}
+
+/** The closer views, widest first (their bounds are the satellite views'), and how wide each is. */
+const insets = [earthViews.indonesia, earthViews.westJava, earthViews.jakarta].map((view) => ({
   bounds: [
     radians(view.bounds.west),
     radians(view.bounds.east),
@@ -35,10 +46,59 @@ const insets = earthStack.map((view) => ({
 }))
 /** How much of the window a view must fill before it shows: [none below, all above]. */
 const insetFades: [number, number][] = [
-  [0.55, 0.95],
-  [0.3, 0.62],
-  [0.3, 0.62],
+  [0.5, 0.9],
+  [0.3, 0.6],
+  [0.3, 0.6],
 ]
+
+type Rgb = [number, number, number]
+const hex = (value: string): Rgb => [
+  Number.parseInt(value.slice(1, 3), 16) / 255,
+  Number.parseInt(value.slice(3, 5), 16) / 255,
+  Number.parseInt(value.slice(5, 7), 16) / 255,
+]
+
+/**
+ * Apple Maps' palette, sampled from maps.apple.com's standard map in December 2026 (sea, open
+ * land, forest, desert and ice from the world and Java views, built-up ground and roads from
+ * Jakarta's bay), in both its light and dark appearances.
+ */
+const palettes = {
+  light: {
+    sea: hex('#8dd7f6'),
+    ice: hex('#f4f4f2'),
+    urban: hex('#eeecef'),
+    desert: hex('#f3eacd'),
+    open: hex('#e3edc6'),
+    forest: hex('#c0df9f'),
+    border: hex('#a9a293'),
+    road: hex('#a3abc3'),
+    air: hex('#ffffff'),
+  },
+  dark: {
+    sea: hex('#213782'),
+    ice: hex('#55779c'),
+    urban: hex('#313e54'),
+    desert: hex('#6f7360'),
+    open: hex('#356f5f'),
+    forest: hex('#0d6b62'),
+    border: hex('#9fb0c8'),
+    road: hex('#a3b1d8'),
+    air: hex('#5d86ff'),
+  },
+}
+export type EarthTheme = keyof typeof palettes
+const colourNames = [
+  'sea',
+  'ice',
+  'urban',
+  'desert',
+  'open',
+  'forest',
+  'border',
+  'road',
+  'air',
+] as const satisfies readonly (keyof typeof palettes.light)[]
 
 const vertex = `#version 300 es
 in vec2 corner;
@@ -47,27 +107,57 @@ void main() {
 }`
 
 // `place` finds a point in a closer view and how much of that view to show there (it fades out
-// over its edge, `soft` of its width and height). The world's texture wraps at 180 E, where its mip level would jump: the
-// derivatives come from whichever of two unwrappings is continuous there.
+// over its edge, `soft` of its width and height). The world's texture wraps at 180 E, where its
+// mip level would jump: the derivatives come from whichever of two unwrappings is continuous.
 const fragment = `#version 300 es
 precision highp float;
 uniform vec2 size;
 uniform float radius;
 uniform float window;
+uniform float ratio;
 uniform mat3 basis;
-uniform vec3 sun;
 uniform vec3 pinAt;
 uniform float pin;
-uniform sampler2D day0, day1, day2, day3, night0, night1, night2, night3;
+uniform sampler2D world, view1, view2, view3;
 uniform vec4 bounds1, bounds2, bounds3;
 uniform vec3 show;
+uniform vec3 sea, ice, urban, desert, open, forest, border, road, air;
+uniform float dark;
 out vec4 colour;
 const float PI = 3.141592653589793;
+const float LINE_RANGE = 8.0;
 
 vec3 place(vec4 bounds, float soft, float lon, float y) {
   vec2 uv = vec2((lon - bounds.x) / (bounds.y - bounds.x), (bounds.z - y) / (bounds.z - bounds.w));
   vec2 edge = smoothstep(0.0, soft, uv) * smoothstep(0.0, soft, 1.0 - uv);
   return vec3(uv, edge.x * edge.y);
+}
+
+// Land cover into colour: 0 is built-up ground (or ice), 0.25 bare, 0.5 open land, 1 forest.
+vec3 cover(float c, vec3 zero, vec3 bare) {
+  if (c < 0.25) return mix(zero, bare, c / 0.25);
+  if (c < 0.5) return mix(bare, open, (c - 0.25) / 0.25);
+  return mix(open, forest, (c - 0.5) / 0.5);
+}
+
+// One level's map at a point: its texel, how many texels a screen pixel spans there, whether
+// its lines are roads, and whether its bare ground is a desert (else built-up).
+vec3 shade(vec3 t, float spread, float roads, float wild) {
+  vec3 zero = wild > 0.5 ? ice : urban;
+  vec3 bare = wild > 0.5 ? desert : mix(urban, open, 0.5);
+  vec3 ground = mix(sea, cover(t.b, zero, bare), t.r);
+  // A line a constant width on screen, from its distance in texels; once a pixel spans several
+  // texels the field is averaged away, and the lines fade out as the map's do when zoomed out.
+  float width = (roads > 0.5 ? 1.0 : 0.75) * ratio;
+  float away = t.g * LINE_RANGE / max(spread, 1e-4);
+  float line = clamp(width * 0.5 + 0.5 - away, 0.0, 1.0) * (1.0 - smoothstep(1.6, 4.0, spread));
+  line *= roads > 0.5 ? 0.95 : (dark > 0.5 ? 0.45 : 0.6);
+  return mix(ground, roads > 0.5 ? road : border, line);
+}
+
+float spreadOf(vec2 uv, sampler2D map) {
+  vec2 texels = vec2(textureSize(map, 0));
+  return max(length(dFdx(uv) * texels), length(dFdy(uv) * texels));
 }
 
 void main() {
@@ -85,36 +175,35 @@ void main() {
   float u = lon / (2.0 * PI) + 0.5;
   float turned = fract(u + 0.5) - 0.5;
   bool seam = fwidth(u) > fwidth(turned);
-  vec2 world = vec2(u, v);
-  vec2 dx = seam ? dFdx(vec2(turned, v)) : dFdx(world);
-  vec2 dy = seam ? dFdy(vec2(turned, v)) : dFdy(world);
-  // Blue Marble's sea is darker and greyer than the closer views', and its land darker: the sea
-  // is regraded to theirs (a fit to both at the same places) and the land lifted a little.
-  vec3 lit = textureGrad(day0, world, dx, dy).rgb;
-  float sea = smoothstep(0.02, 0.12, lit.b - lit.g);
-  lit = mix(pow(lit, vec3(0.8)), lit * vec3(0.66, 0.78, 0.78) + vec3(0.041, 0.101, 0.221), sea);
-  vec3 dark = textureGrad(night0, world, dx, dy).rgb;
+  vec2 at = vec2(u, v);
+  vec2 dx = seam ? dFdx(vec2(turned, v)) : dFdx(at);
+  vec2 dy = seam ? dFdy(vec2(turned, v)) : dFdy(at);
+  vec2 texels = vec2(textureSize(world, 0));
+  float spread = max(length(dx * texels), length(dy * texels));
+  vec3 ground = shade(textureGrad(world, at, dx, dy).rgb, spread, 0.0, 1.0);
 
   float y = log(tan(PI / 4.0 + lat / 2.0));
-  vec3 at = place(bounds1, 0.13, lon, y);
-  lit = mix(lit, texture(day1, at.xy).rgb, at.z * show.x);
-  dark = mix(dark, texture(night1, at.xy).rgb, at.z * show.x);
-  at = place(bounds2, 0.1, lon, y);
-  lit = mix(lit, texture(day2, at.xy).rgb, at.z * show.y);
-  dark = mix(dark, texture(night2, at.xy).rgb, at.z * show.y);
-  at = place(bounds3, 0.06, lon, y);
-  lit = mix(lit, texture(day3, at.xy).rgb, at.z * show.z);
-  dark = mix(dark, texture(night3, at.xy).rgb, at.z * show.z);
+  vec3 inset = place(bounds1, 0.1, lon, y);
+  if (inset.z * show.x > 0.0) {
+    vec3 here = shade(texture(view1, inset.xy).rgb, spreadOf(inset.xy, view1), 0.0, 1.0);
+    ground = mix(ground, here, inset.z * show.x);
+  }
+  inset = place(bounds2, 0.1, lon, y);
+  if (inset.z * show.y > 0.0) {
+    vec3 here = shade(texture(view2, inset.xy).rgb, spreadOf(inset.xy, view2), 1.0, 0.0);
+    ground = mix(ground, here, inset.z * show.y);
+  }
+  inset = place(bounds3, 0.06, lon, y);
+  if (inset.z * show.z > 0.0) {
+    vec3 here = shade(texture(view3, inset.xy).rgb, spreadOf(inset.xy, view3), 1.0, 0.0);
+    ground = mix(ground, here, inset.z * show.z);
+  }
 
-  // Day into night through a band of twilight; the limb darkens a little and the air along it
-  // shows blue, as in a photograph of the planet. Close in, the ground faces the eye and
-  // neither shows.
-  float night = smoothstep(0.14, -0.14, dot(n, sun));
-  // The night side is lifted in its shadows, as moonlight would, and its lights left alone.
-  vec3 moonlit = dark * (1.0 + 0.9 * pow(1.0 - dark, vec3(3.0)));
-  vec3 ground = mix(lit * (0.78 + 0.22 * z), moonlit, night);
-  vec3 air = mix(vec3(0.56, 0.78, 1.0), vec3(0.12, 0.24, 0.52), night);
-  ground = mix(ground, air, pow(1.0 - z, 3.0) * 0.6);
+  // The globe is a ball: its limb shades a little and the air along it brightens, as Apple's
+  // globe does. Close in, the ground faces the eye and neither shows.
+  float limb = pow(1.0 - z, 2.0);
+  ground *= 1.0 - limb * (dark > 0.5 ? 0.25 : 0.12);
+  ground = mix(ground, air, pow(1.0 - z, 4.0) * (dark > 0.5 ? 0.35 : 0.45));
 
   // Jakarta: a red dot with a white ring, a constant size on screen.
   float away = length(n - pinAt) * radius;
@@ -125,7 +214,7 @@ void main() {
 }`
 
 const images = new Map<string, Promise<HTMLImageElement>>()
-/** One of the lab's map images, loaded and decoded once for every globe on the page. */
+/** One of the lab's map textures, loaded and decoded once for every globe on the page. */
 function mapImage(file: string) {
   let image = images.get(file)
   if (!image) {
@@ -138,18 +227,14 @@ function mapImage(file: string) {
   return image
 }
 
-/** Starts loading the world, so a globe made later is drawn with its land from its first frame. */
+/** Starts loading the small world, so a globe in the line has its land from its first frame. */
 export function warmWorld() {
-  void mapImage(earthGlobe.day).catch(() => {})
-  void mapImage(earthGlobe.night).catch(() => {})
+  void mapImage(files.worldSmall).catch(() => {})
 }
 
-/** Starts loading the closer views, so they are there by the time a globe pulls in to them. */
+/** Starts loading the dive's textures, so they are there by the time a press asks for them. */
 export function warmEarth() {
-  for (const view of insets) {
-    void mapImage(view.day).catch(() => {})
-    void mapImage(view.night).catch(() => {})
-  }
+  for (const file of [files.world, ...files.insets]) void mapImage(file).catch(() => {})
 }
 
 export type EarthPose = {
@@ -161,8 +246,8 @@ export type EarthPose = {
   window: number
   /** Jakarta's dot's radius in CSS pixels; 0 for none. */
   pin: number
-  /** Where the sun is overhead, in degrees. */
-  sun: { lon: number; lat: number }
+  /** The page's theme, which the map's palette follows. */
+  theme: EarthTheme
 }
 
 export type Earth = {
@@ -182,9 +267,9 @@ function compile(gl: WebGL2RenderingContext, type: number, source: string) {
  * A globe in `host`, `size` CSS pixels across and drawn at `ratio` device pixels to one. It
  * makes its own canvas and takes it away again, with its WebGL context (a page keeps only so
  * many, and a context given back can't be had again on the same canvas, so React mustn't own
- * it). `closer` also loads the views of Indonesia, western Java and Jakarta; a small globe that
- * never pulls in leaves them out. `onChange` is called when a texture arrives and the globe
- * wants drawing again. Null where WebGL 2 isn't there.
+ * it). `closer` loads the full world and the views of Indonesia, western Java and Jakarta; a
+ * small globe that never pulls in takes the small world alone. `onChange` is called when a
+ * texture arrives and the globe wants drawing again. Null where WebGL 2 isn't there.
  */
 export function createEarth(
   host: HTMLElement,
@@ -223,17 +308,14 @@ export function createEarth(
   const uniform = (name: string) => gl.getUniformLocation(program, name)
   const sharper = gl.getExtension('EXT_texture_filter_anisotropic')
   let alive = true
-  /** Which closer views have both their textures, and when each arrived. */
+  /** When each closer view arrived. */
   const arrived: (number | null)[] = [null, null, null]
 
-  /** A texture in `unit` that is one flat pixel until its image arrives. */
-  const texture = (
-    unit: number,
-    sampler: string,
-    file: string | null,
-    flat: number[],
-    wrap: boolean,
-  ) => {
+  /**
+   * A texture in `unit`, a single texel of `flat` until its image arrives. The image is data,
+   * so the browser must hand it over untouched: no colour management, no premultiplying.
+   */
+  const texture = (unit: number, sampler: string, file: string | null, flat: number[]) => {
     const made = gl.createTexture()
     gl.activeTexture(gl.TEXTURE0 + unit)
     gl.bindTexture(gl.TEXTURE_2D, made)
@@ -256,11 +338,17 @@ export function createEarth(
         gl.activeTexture(gl.TEXTURE0 + unit)
         gl.bindTexture(gl.TEXTURE_2D, made)
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false)
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
+        gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE)
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image)
         gl.generateMipmap(gl.TEXTURE_2D)
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap ? gl.REPEAT : gl.CLAMP_TO_EDGE)
+        gl.texParameteri(
+          gl.TEXTURE_2D,
+          gl.TEXTURE_WRAP_S,
+          unit === 0 ? gl.REPEAT : gl.CLAMP_TO_EDGE,
+        )
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
         if (sharper) gl.texParameterf(gl.TEXTURE_2D, sharper.TEXTURE_MAX_ANISOTROPY_EXT, 4)
         return true
@@ -269,43 +357,53 @@ export function createEarth(
     )
   }
 
-  // The sea's blue by day and by night stand in until the world arrives.
-  void texture(0, 'day0', earthGlobe.day, [24, 76, 150, 255], true).then((ok) => ok && onChange())
-  void texture(4, 'night0', earthGlobe.night, [6, 12, 30, 255], true).then((ok) => ok && onChange())
+  // Open sea stands in until the world arrives (land 0, no line near, open cover).
+  const sea = [0, 255, 128, 255]
+  void texture(0, 'world', closer ? files.world : files.worldSmall, sea).then(
+    (ok) => ok && onChange(),
+  )
   for (const [index, view] of insets.entries()) {
-    const both = [
-      texture(1 + index, `day${1 + index}`, closer ? view.day : null, [0, 0, 0, 255], false),
-      texture(5 + index, `night${1 + index}`, closer ? view.night : null, [0, 0, 0, 255], false),
-    ]
     gl.uniform4fv(uniform(`bounds${1 + index}`), view.bounds)
-    void Promise.all(both).then(([day, night]) => {
-      if (!day || !night || !alive) return
-      arrived[index] = performance.now()
-      onChange()
-    })
+    void texture(1 + index, `view${1 + index}`, closer ? files.insets[index]! : null, sea).then(
+      (ok) => {
+        if (!ok || !alive) return
+        arrived[index] = performance.now()
+        onChange()
+      },
+    )
   }
   gl.uniform3fv(uniform('pinAt'), direction(jakartaPlace.lon, jakartaPlace.lat))
+  gl.uniform1f(uniform('ratio'), ratio)
 
   const locations = {
     size: uniform('size'),
     radius: uniform('radius'),
     window: uniform('window'),
     basis: uniform('basis'),
-    sun: uniform('sun'),
     pin: uniform('pin'),
     show: uniform('show'),
+    dark: uniform('dark'),
   }
+  const colours = colourNames
+  const colourAt = new Map(colours.map((name) => [name, uniform(name)]))
+  let painted: EarthTheme | null = null
 
   return {
     draw(pose) {
       if (!alive || gl.isContextLost()) return
+      if (painted !== pose.theme) {
+        painted = pose.theme
+        for (const name of colours)
+          gl.uniform3fv(colourAt.get(name) ?? null, palettes[pose.theme][name])
+        gl.uniform1f(locations.dark, pose.theme === 'dark' ? 1 : 0)
+      }
       const out = direction(pose.lon, pose.lat)
       const lon = radians(pose.lon)
       const lat = radians(pose.lat)
       const east = [-Math.sin(lon), Math.cos(lon), 0]
       const north = [-Math.sin(lat) * Math.cos(lon), -Math.sin(lat) * Math.sin(lon), Math.cos(lat)]
       // A closer view comes in as it fills the window, over a fifth of a second if its
-      // textures arrive when it is already due.
+      // texture arrives when it is already due.
       const now = performance.now()
       let settling = false
       const show = insets.map((view, index) => {
@@ -322,7 +420,6 @@ export function createEarth(
       gl.uniform1f(locations.radius, pose.radius * ratio)
       gl.uniform1f(locations.window, pose.window * ratio)
       gl.uniformMatrix3fv(locations.basis, false, [...east, ...north, ...out])
-      gl.uniform3fv(locations.sun, direction(pose.sun.lon, pose.sun.lat))
       gl.uniform1f(locations.pin, pose.pin * ratio)
       gl.uniform3fv(locations.show, show)
       gl.clearColor(0, 0, 0, 0)

@@ -6,9 +6,10 @@ import type { SpringState } from '#/lib/flight-springs'
 import { spring } from '#/lib/transition'
 
 import { labAsset } from '../kit'
+import { BrowserWindow } from './browser-window'
 import { AcademyPara, WorkPara } from './copy'
 import { useCalm } from './live'
-import { SafariWindow, WINDOW } from './safari-window'
+import { WINDOW } from './safari-window'
 import type { Site } from './safari-window'
 import { Pill } from './shared'
 import type { CompanyKey } from './shared'
@@ -18,7 +19,7 @@ import type { CompanyKey } from './shared'
 // a spring with a little give, leaning into its move as something carried does. From the
 // keyboard, or a tap, it stands over the pill.
 
-const sites: readonly (Site<CompanyKey> & { href?: string })[] = [
+export const sites: readonly (Site<CompanyKey> & { href?: string })[] = [
   { key: 'docdraft', host: 'docdraft.ai', shot: { light: labAsset('work/docdraft.webp') } },
   {
     key: 'meetingAi',
@@ -32,35 +33,35 @@ const sites: readonly (Site<CompanyKey> & { href?: string })[] = [
     key: 'apple',
     host: 'developeracademy.apps.binus.ac.id',
     href: 'https://developeracademy.apps.binus.ac.id/',
-    shot: null,
+    shot: { light: labAsset('work/academy.webp') },
   },
 ]
-const hrefOf = (company: CompanyKey) => sites.find((site) => site.key === company)?.href
+export const hrefOf = (company: CompanyKey) => sites.find((site) => site.key === company)?.href
 
 // How long the pointer rests on a pill before its window opens, and how long after leaving it
 // goes: long enough that crossing a pill on the way elsewhere opens nothing.
-const OPEN_AFTER = 110
-const CLOSE_AFTER = 90
+export const OPEN_AFTER = 110
+export const CLOSE_AFTER = 90
 // The window's foot stands this far above the pill, or below it where there is no room above.
 // By the pointer it rides between NEAR and FAR as the pointer goes from the pill's foot to its
 // top, a part of the pointer's own rise.
-const GAP = 10
-const NEAR = 6
-const FAR = 16
+export const GAP = 10
+export const NEAR = 6
+export const FAR = 16
 /** Kept clear of the viewport's edges. */
-const EDGE = 8
+export const EDGE = 8
 // Under the pointer the window has to clear the cursor's arrow as well.
-const CURSOR = 22
+export const CURSOR = 22
 // Following: a spring with a little bounce, so the window trails the pointer and gives as it
 // stops. Arriving and leaving: no bounce, as anything that lands in place (DESIGN.md).
-const follow = springOf(spring(0.4, 0.3))
-const arrive = springOf(spring(0.26))
-const leave = springOf(spring(0.2))
+export const follow = springOf(spring(0.4, 0.3))
+export const arrive = springOf(spring(0.26))
+export const leave = springOf(spring(0.2))
 /** Degrees the window leans per px/s it is carried at, and the most it leans. */
-const LEAN = 0.0042
-const MOST_LEAN = 3.5
+export const LEAN = 0.0042
+export const MOST_LEAN = 3.5
 /** The size it grows from. */
-const FROM = 0.9
+export const FROM = 0.9
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value))
 
@@ -305,7 +306,7 @@ export function BrowserPreview() {
         <WorkPara pill={pill} />
         <AcademyPara pill={pill} />
       </div>
-      <SafariWindow ref={win} sites={sites} current={current} />
+      <BrowserWindow ref={win} sites={sites} current={current} />
     </div>
   )
 }

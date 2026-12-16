@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import type { RefObject, SVGProps } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import type { RefObject } from 'react'
 
 import './ink.css'
 
@@ -9,9 +9,8 @@ import './ink.css'
 /** When an accent moves: the lab's "after the paragraph has come in", in ms after mount. */
 export const LAND_AT = 700
 
-/** The pen's curves: the shaft's quick stroke and a line written at an even pace. */
+/** The pen's curve: the shaft's quick stroke. */
 const penEase = 'cubic-bezier(0.4, 0, 0.7, 1)'
-export const writeEase = 'cubic-bezier(0.3, 0.1, 0.6, 1)'
 
 // ---------------------------------------------------------------------------------------------
 // Seeded wobble
@@ -81,35 +80,6 @@ export function wobbleLine(
   return smoothPath(points)
 }
 
-/** A wavy underline `width` wide, about `waves` crests, each crest's height jittered. */
-export function squiggle(
-  width: number,
-  {
-    seed,
-    waves = 5,
-    amplitude = 1.6,
-    jitterY = 1.2,
-    y = 0,
-  }: {
-    seed: number
-    waves?: number
-    amplitude?: number
-    jitterY?: number
-    y?: number
-  },
-) {
-  const random = mulberry32(seed)
-  const points: Point[] = [[0, y + jitter(random) * 0.4]]
-  const steps = waves * 2
-  for (let index = 1; index <= steps; index++) {
-    const x = (index / steps) * width + jitter(random) * (width / steps) * 0.18
-    const crest = index % 2 === 0 ? amplitude : -amplitude
-    const last = index === steps
-    points.push([last ? width : x, y + (last ? 0 : crest + jitter(random) * jitterY)])
-  }
-  return smoothPath(points, 0.9)
-}
-
 // ---------------------------------------------------------------------------------------------
 // Drawing and erasing
 
@@ -129,88 +99,10 @@ export function drawStroke(
   })
 }
 
-type PenPathProps = Omit<SVGProps<SVGPathElement>, 'ref'> & {
-  d: string
-  /** ms after mount. */
-  delay?: number
-  duration?: number
-  easing?: string
-}
-
-/**
- * A pen stroke that draws itself on as it mounts: `pathLength` 1, round caps and joins, in
- * `currentColor`. Remount it (a new `key`) to draw it again. Reduced motion shows it drawn.
- */
-export function PenPath({
-  d,
-  delay = 0,
-  duration = 400,
-  easing = penEase,
-  strokeWidth = 1.5,
-  ...rest
-}: PenPathProps) {
-  const ref = useRef<SVGPathElement>(null)
-  useLayoutEffect(() => {
-    const path = ref.current
-    if (!path || reducedMotion() || duration <= 0) return
-    const animation = drawStroke(path, { delay, duration, easing })
-    return () => animation.cancel()
-  }, [d, delay, duration, easing])
-  return (
-    <path
-      ref={ref}
-      d={d}
-      pathLength={1}
-      strokeDasharray="1 1"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={strokeWidth}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      {...rest}
-    />
-  )
-}
-
 // ---------------------------------------------------------------------------------------------
 // Measuring
 
-export type Box = { width: number; height: number; baseline: number; fontSize: number }
-
-/**
- * The size of an inline-block word and where its baseline sits, measured from a zero-size probe
- * on the baseline (`<BaselineProbe />` inside it), kept up to date as fonts load and the column
- * resizes.
- */
-export function useBox(ref: RefObject<HTMLElement | null>) {
-  const [box, setBox] = useState<Box | null>(null)
-  useLayoutEffect(() => {
-    const element = ref.current
-    if (!element) return
-    const measure = () => {
-      const probe = element.querySelector<HTMLElement>('[data-ink-baseline]')
-      const rect = element.getBoundingClientRect()
-      const baseline = probe ? probe.getBoundingClientRect().top - rect.top : rect.height * 0.7
-      const fontSize = Number.parseFloat(getComputedStyle(element).fontSize) || 16
-      setBox((last) =>
-        last &&
-        Math.abs(last.width - rect.width) < 0.25 &&
-        Math.abs(last.height - rect.height) < 0.25 &&
-        Math.abs(last.baseline - baseline) < 0.25
-          ? last
-          : { width: rect.width, height: rect.height, baseline, fontSize },
-      )
-    }
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(element)
-    void document.fonts.ready.then(measure)
-    return () => observer.disconnect()
-  }, [ref])
-  return box
-}
-
-/** A zero-size mark on the baseline, which useBox reads. */
+/** A zero-size mark on the baseline, which a word's measure reads (`[data-ink-baseline]`). */
 export function BaselineProbe() {
   return (
     <span data-ink-baseline aria-hidden="true" className="inline-block h-0 w-0 align-baseline" />

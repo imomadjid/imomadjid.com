@@ -10,9 +10,10 @@ import { Chip, Chips } from './shared'
 
 import './docdraft.css'
 
-// A graphic for DocDraft, right after its name, in its own world: cream paper, blue ink, a gold
-// seal and a navy fountain pen (docdraft.ai's desk). Three takes to pick from: a small page that
-// drafts itself, drawn here in DocDraft's colours, and DocDraft's own painted will and pen.
+// A graphic for DocDraft, after the "legal situations" it helps with, in DocDraft's own world:
+// cream paper, blue ink, a gold seal and a navy fountain pen (docdraft.ai's desk). Three takes to
+// pick from: a small page that drafts itself, drawn here in DocDraft's colours, and DocDraft's
+// own painted will and pen.
 
 type Look = 'draft' | 'will' | 'pen'
 
@@ -105,7 +106,7 @@ function Stroke({
  * gold seal: a document being drafted. It drafts as it comes into view and again every twelve
  * seconds; a press drafts it afresh.
  */
-function DraftingPage() {
+export function DraftingPage() {
   const reduce = useReducedMotion()
   const id = useId()
   const button = useRef<HTMLButtonElement>(null)
@@ -139,7 +140,7 @@ function DraftingPage() {
       aria-label="A legal document, drafted; draft it again"
       onClick={redraft}
       className={cn(
-        'objects-doc-hold relative mx-[0.16em] -my-[0.5em] inline-block h-[1.36em] w-[1.08em] cursor-pointer touch-manipulation rounded-sm p-0 align-[-0.36em] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring',
+        'objects-doc-hold relative -my-[0.5em] mr-[0.1em] ml-[0.16em] inline-block h-[1.36em] w-[1.08em] cursor-pointer touch-manipulation rounded-sm p-0 align-[-0.36em] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring',
         !live && 'objects-doc-waiting',
       )}
     >
@@ -301,11 +302,14 @@ function DocDraftDemo() {
   return (
     <>
       <Para>
-        I’m a software engineer at DocDraft
-        {looks.find((each) => each.look === look)?.graphic}, building experiences that help
-        Americans through high-stress, anxious legal situations. Before that, I was a UX engineer at
-        Meeting.ai, where I designed and built apps across web and mobile that use AI before,
-        during, and after meetings.
+        I’m a software engineer at DocDraft, building experiences that help Americans through
+        high-stress, anxious legal{' '}
+        {/* The graphic stays on the line with the word and full stop around it. */}
+        <span className="whitespace-nowrap">
+          situations{looks.find((each) => each.look === look)?.graphic}.
+        </span>{' '}
+        Before that, I was a UX engineer at Meeting.ai, where I designed and built apps across web
+        and mobile that use AI before, during, and after meetings.
       </Para>
       <Chips>
         {looks.map((each) => (

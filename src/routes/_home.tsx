@@ -356,7 +356,7 @@ function Home() {
               <WordReveal>
                 I was lucky enough to get selected for the{' '}
                 <LinkButton
-                  href="https://developer.apple.com/academies/"
+                  href="https://developeracademy.apps.binus.ac.id/"
                   logoSrc="/images/companies/apple.svg"
                   invertLogo
                 >

@@ -6,7 +6,7 @@ Hey, I’m Imo. I’m a software engineer based in Jakarta, but in the fast-pace
 
 I’m a software engineer at DocDraft (https://docdraft.ai), building experiences that help Americans through high-stress, anxious legal situations. Before that, I was a UX engineer at Meeting.ai (https://meeting.ai), where I designed and built apps across web and mobile that use AI before, during, and after meetings.
 
-I was lucky enough to get selected for the Apple Developer Academy (https://developer.apple.com/academies/), where I learned to build native experiences for the Apple ecosystem alongside world-class developers and mentors.
+I was lucky enough to get selected for the Apple Developer Academy (https://developeracademy.apps.binus.ac.id/), where I learned to build native experiences for the Apple ecosystem alongside world-class developers and mentors.
 
 I want you to guess my taste in design and engineering from just playing around with this site: https://imomadjid.com/
 

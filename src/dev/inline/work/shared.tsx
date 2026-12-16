@@ -22,7 +22,7 @@ export const companies = {
     logo: '/images/companies/meeting-ai.png',
   },
   apple: {
-    href: 'https://developer.apple.com/academies/',
+    href: 'https://developeracademy.apps.binus.ac.id/',
     name: 'Apple Developer Academy',
     logo: '/images/companies/apple.svg',
   },

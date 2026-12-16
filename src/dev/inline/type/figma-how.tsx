@@ -27,62 +27,96 @@ import './type-a.css'
 // the arrow keys or the toolbar roll through eight faces. The word's place in
 // the sentence is as wide as its widest face, so changing face moves nothing around it.
 
-type Face = {
+export type Face = {
+  /** Its family's name, as the tab gives it before the style. */
   name: string
   family: string
-  style: string
   /** Its weight, and its bold one if it has one. */
   weights: [number, number?]
+  /** Whether it has an upright style. */
+  upright: boolean
+  /** Its italic as a `font-style`, if it has one, and what the tab calls it. */
+  italic?: { style: string; called: string }
+  /** Said after the style. */
+  tail?: string
   values?: Record<string, number>
 }
-const faces: Face[] = [
+const italic = { style: 'italic', called: 'Italic' }
+export const faces: Face[] = [
   {
-    name: 'Averia Serif Libre Italic',
+    name: 'Averia Serif Libre',
     family: "'Averia Serif Libre'",
-    style: 'italic',
     weights: [400, 700],
+    upright: true,
+    italic,
   },
   {
-    name: 'Fraunces Italic',
+    name: 'Fraunces',
     family: "'Fraunces'",
-    style: 'italic',
     weights: [400, 700],
+    upright: true,
+    italic,
     values: { SOFT: 100, WONK: 1 },
   },
+  { name: 'Instrument Serif', family: "'Instrument Serif'", weights: [400], upright: true, italic },
+  // Only its bold italic is hosted here, so it has no upright and no regular.
+  { name: 'Avara', family: "'Avara'", weights: [700], upright: false, italic },
+  { name: 'Corben', family: "'Corben'", weights: [400, 700], upright: true },
+  { name: 'Katagami Serif', family: "'Katagami Serif'", weights: [400, 700], upright: true },
+  { name: 'kaeru kaeru', family: "'kaeru kaeru'", weights: [400], upright: true },
+  // The paragraph's own face has no italic: the lab has always slanted it, as an oblique.
   {
-    name: 'Instrument Serif Italic',
-    family: "'Instrument Serif'",
-    style: 'italic',
-    weights: [400],
+    name: 'Allo',
+    family: "'Allo'",
+    weights: [400, 700],
+    upright: true,
+    italic: { style: 'oblique 10deg', called: 'Oblique' },
+    tail: ', the original',
   },
-  { name: 'Avara Bold Italic', family: "'Avara'", style: 'italic', weights: [700] },
-  { name: 'Corben', family: "'Corben'", style: 'normal', weights: [400, 700] },
-  { name: 'Katagami Serif', family: "'Katagami Serif'", style: 'normal', weights: [400, 700] },
-  { name: 'kaeru kaeru', family: "'kaeru kaeru'", style: 'normal', weights: [400] },
-  { name: 'Allo, the original', family: "'Allo'", style: 'oblique 10deg', weights: [400, 700] },
 ]
-// Every face at every weight it has: what the word's place must be wide enough for.
-const cuts = faces.flatMap((face, index) =>
-  face.weights.flatMap((weight) => (weight === undefined ? [] : [{ face, index, weight }])),
+/** Whether `face` can be set either way, upright or italic. */
+export const slants = (face: Face) => face.upright && face.italic !== undefined
+/** The face's name with its style, as Figma's style picker gives it. */
+export const nameOf = (face: Face, weight: number, slanted: boolean) => {
+  const style = [weight >= 700 && 'Bold', slanted && face.italic?.called].filter(Boolean)
+  return `${face.name}${style.length > 0 ? ` ${style.join(' ')}` : ''}${face.tail ?? ''}`
+}
+// Every face at every weight and style it has: what the word's place must be wide enough for.
+export const cuts = faces.flatMap((face, index) =>
+  face.weights.flatMap((weight) =>
+    weight === undefined
+      ? []
+      : [
+          ...(face.upright ? [{ face, index, weight, slanted: false }] : []),
+          ...(face.italic ? [{ face, index, weight, slanted: true }] : []),
+        ],
+  ),
 )
-const avara = { weight: '700', style: 'italic', display: 'swap' } satisfies FontFaceDescriptors
-const katagami = { weight: '100 900', display: 'swap' } satisfies FontFaceDescriptors
-const instrument = { style: 'italic', display: 'swap' } satisfies FontFaceDescriptors
-const plainFace = { display: 'swap' } satisfies FontFaceDescriptors
+export const avara = {
+  weight: '700',
+  style: 'italic',
+  display: 'swap',
+} satisfies FontFaceDescriptors
+export const katagami = { weight: '100 900', display: 'swap' } satisfies FontFaceDescriptors
+export const instrumentItalic = { style: 'italic', display: 'swap' } satisfies FontFaceDescriptors
+export const instrumentUpright = { style: 'normal', display: 'swap' } satisfies FontFaceDescriptors
+export const plainFace = { display: 'swap' } satisfies FontFaceDescriptors
 
-const faceStyle = (face: Face, weight: number): CSSProperties => ({
+export const faceStyle = (face: Face, weight: number, slanted: boolean): CSSProperties => ({
   fontFamily: face.family,
-  fontStyle: face.style,
+  fontStyle: slanted ? face.italic?.style : 'normal',
   fontWeight: weight,
   fontSizeAdjust: `ex-height ${ALLO_EX}`,
   fontVariationSettings: face.values ? axes(face.values) : undefined,
 })
 
-const selectionTones = tw('[--select:oklch(0.62_0.21_255)] dark:[--select:oklch(0.7_0.19_255)]')
-const toolButton = tw(
+export const selectionTones = tw(
+  '[--select:oklch(0.62_0.21_255)] dark:[--select:oklch(0.7_0.19_255)]',
+)
+export const toolButton = tw(
   'grid h-6 min-w-6 place-items-center rounded-full px-1 text-neutral-600 transition-colors hover:bg-neutral-500/12 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-focus-ring disabled:opacity-35 aria-pressed:bg-neutral-500/15 aria-pressed:text-neutral-950 dark:text-neutral-300 dark:hover:text-neutral-50 dark:aria-pressed:text-white',
 )
-const handles = [
+export const handles = [
   '-top-[3px] -left-[3px]',
   '-top-[3px] -right-[3px]',
   '-bottom-[3px] -left-[3px]',
@@ -93,10 +127,10 @@ const [before, after] = (() => {
   return [aboutCopy.taste.slice(0, at), aboutCopy.taste.slice(at + 'how'.length)]
 })()
 
-type Shown = { index: number; weight: number; serial: number }
+export type Shown = { index: number; weight: number; slanted: boolean; serial: number }
 
 /** “how” in one face, its letters rolling in or out one after another. */
-function FaceWord({
+export function FaceWord({
   shown,
   roll,
   leaving,
@@ -118,7 +152,10 @@ function FaceWord({
             'inline-block leading-none',
             !still && (leaving ? 'type-roll-out' : 'type-roll-in'),
           )}
-          style={{ ...faceStyle(face, shown.weight), animationDelay: `${index * 35}ms` }}
+          style={{
+            ...faceStyle(face, shown.weight, shown.slanted),
+            animationDelay: `${index * 35}ms`,
+          }}
           onAnimationEnd={index === all.length - 1 ? onGone : undefined}
         >
           {char}
@@ -134,7 +171,12 @@ export function FigmaHow() {
     'Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,100..900,0..100,0..1;1,9..144,100..900,0..100,0..1',
     'Corben:wght@400;700',
   )
-  useFontFace('Instrument Serif', labAsset('fonts/instrument-serif-italic.woff2'), instrument)
+  useFontFace('Instrument Serif', labAsset('fonts/instrument-serif-italic.woff2'), instrumentItalic)
+  useFontFace(
+    'Instrument Serif',
+    labAsset('fonts/instrument-serif-regular.woff2'),
+    instrumentUpright,
+  )
   useFontFace('Avara', labAsset('fonts/avara-bold-italic.woff2'), avara)
   useFontFace('Katagami Serif', labAsset('fonts/katagami-serif.woff2'), katagami)
   useFontFace('kaeru kaeru', labAsset('fonts/kaerukaeru-regular.woff2'), plainFace)
@@ -142,10 +184,15 @@ export function FigmaHow() {
   const canHover = useCanHover()
   const [faceRaw, setFace] = useSessionValue('figma-face', '0')
   const [boldRaw, setBold] = useSessionValue('figma-bold', '0')
+  // Italic starts on, as most of the faces were picked for their italics.
+  const [italicRaw, setItalic] = useSessionValue('figma-italic', '1')
   const index = Math.min(Math.max(Number(faceRaw) || 0, 0), faces.length - 1)
   const face = faces[index] ?? faces[0]
   const bold = boldRaw === '1' && face.weights[1] !== undefined
   const weight = bold ? (face.weights[1] ?? face.weights[0]) : face.weights[0]
+  // A face with one style is set in it, whatever the I button says.
+  const slanted = slants(face) ? italicRaw === '1' : !face.upright
+  const name = nameOf(face, weight, slanted)
   const [roll, setRoll] = useState<1 | -1>(1)
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
@@ -153,11 +200,11 @@ export function FigmaHow() {
 
   // The face on show and the one rolling out: never more than the two, however fast the clicks.
   const [serial, setSerial] = useState(0)
-  const [shown, setShown] = useState<Shown>({ index, weight, serial: 0 })
+  const [shown, setShown] = useState<Shown>({ index, weight, slanted, serial: 0 })
   const [leaving, setLeaving] = useState<Shown | null>(null)
-  if (shown.index !== index || shown.weight !== weight) {
+  if (shown.index !== index || shown.weight !== weight || shown.slanted !== slanted) {
     setLeaving(shown)
-    setShown({ index, weight, serial: serial + 1 })
+    setShown({ index, weight, slanted, serial: serial + 1 })
     setSerial(serial + 1)
   }
 
@@ -180,7 +227,12 @@ export function FigmaHow() {
     return () => observer.disconnect()
   }, [])
   const place = widths ? Math.ceil(Math.max(...widths)) : undefined
-  const hug = widths?.[cuts.findIndex((cut) => cut.index === index && cut.weight === weight)]
+  const hug =
+    widths?.[
+      cuts.findIndex(
+        (cut) => cut.index === index && cut.weight === weight && cut.slanted === slanted,
+      )
+    ]
 
   // The name's tab hangs off the frame's left corner. Where the word sits too near the page's
   // right edge for it, as at a line's end in a phone's column, it hangs off the right corner
@@ -199,7 +251,7 @@ export function FigmaHow() {
     const observer = new ResizeObserver(measure)
     observer.observe(document.documentElement)
     return () => observer.disconnect()
-  }, [face.name, hug])
+  }, [name, hug])
 
   const step = (direction: 1 | -1) => {
     setRoll(direction)
@@ -245,7 +297,7 @@ export function FigmaHow() {
       >
         <button
           type="button"
-          aria-label={`how, set in ${face.name}. Click or press the arrow keys for another typeface`}
+          aria-label={`how, set in ${name}. Click or press the arrow keys for another typeface`}
           className="w-full cursor-pointer outline-none"
           onClick={() => step(1)}
           onKeyDown={onKeyDown}
@@ -270,9 +322,9 @@ export function FigmaHow() {
         <span ref={rulers} aria-hidden="true" className="invisible absolute top-0 left-0">
           {cuts.map((cut) => (
             <span
-              key={`${cut.index}-${cut.weight}`}
+              key={`${cut.index}-${cut.weight}-${cut.slanted}`}
               className="absolute whitespace-nowrap"
-              style={faceStyle(cut.face, cut.weight)}
+              style={faceStyle(cut.face, cut.weight, cut.slanted)}
             >
               how
             </span>
@@ -305,7 +357,7 @@ export function FigmaHow() {
             )}
             style={{ ...chromeStyle, fontFamily: "'Departure Mono', monospace" }}
           >
-            {face.name}
+            {name}
           </span>
         </span>
         {/* A glass toolbar under the selection: step the face, or make it bold. */}
@@ -346,10 +398,12 @@ export function FigmaHow() {
               ›
             </button>
             <span aria-hidden="true" className="mx-0.5 h-3.5 w-px bg-neutral-500/25" />
+            {/* Each shows what the word is set in, so a face with only a bold or only an italic
+                shows it pressed, and can't be turned off. */}
             <button
               type="button"
               aria-label="Bold"
-              aria-pressed={bold}
+              aria-pressed={weight >= 700}
               tabIndex={chromeShown ? 0 : -1}
               disabled={face.weights[1] === undefined}
               className={cn(toolButton, 'font-bold')}
@@ -359,6 +413,20 @@ export function FigmaHow() {
               }}
             >
               B
+            </button>
+            <button
+              type="button"
+              aria-label="Italic"
+              aria-pressed={slanted}
+              tabIndex={chromeShown ? 0 : -1}
+              disabled={!slants(face)}
+              className={cn(toolButton, 'font-serif italic')}
+              onClick={() => {
+                setItalic(slanted ? '0' : '1')
+                play('toggle', { direction: slanted ? 'back' : 'forward', emphasis: 'subtle' })
+              }}
+            >
+              I
             </button>
           </span>
         </span>
