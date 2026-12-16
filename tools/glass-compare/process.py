@@ -1,6 +1,7 @@
 # Crops the GlassCompare captures to their stages and pulls the ink layer out with its alpha.
 # Usage: uv run --with pillow --with numpy process.py <shots-dir> <out-dir>
-# Writes <stage>-<scheme>-ios.webp (the iOS half) and -ink.webp (symbols and title, with alpha),
+# Writes <stage>-<scheme>-ios.webp (the iOS half), -ios-solid.webp (the iOS half over the site's
+# plain wall, from glass-solid captures) and -ink.webp (symbols and title, with alpha),
 # and <stage>-backdrop.webp, the photo the CSS half lays its glass and ink over, the same in
 # both schemes. WebP at quality 80: a sharp photo doesn't shrink as the blurred wallpaper did.
 import sys
@@ -20,7 +21,12 @@ for stage, (scale, w, h) in stages.items():
         def load(layer):
             return Image.open(shots / f'{stage}-{scheme}-{layer}.png').convert('RGB').crop(box)
 
-        load('glass').save(out / f'{stage}-{scheme}-ios.webp', quality=80, method=6)
+        if (shots / f'{stage}-{scheme}-glass.png').exists():
+            load('glass').save(out / f'{stage}-{scheme}-ios.webp', quality=80, method=6)
+        if (shots / f'{stage}-{scheme}-glass-solid.png').exists():
+            load('glass-solid').save(out / f'{stage}-{scheme}-ios-solid.webp', quality=80, method=6)
+        if not (shots / f'{stage}-{scheme}-backdrop.png').exists():
+            continue
         if scheme == 'light':
             load('backdrop').save(out / f'{stage}-backdrop.webp', quality=80, method=6)
         else:
