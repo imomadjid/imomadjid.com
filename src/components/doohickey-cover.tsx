@@ -57,13 +57,14 @@ const revealLength = (runs: Extract<WritingBlock, { kind: 'paragraph' }>['runs']
 /**
  * When each block comes in on an open, as a slot (`--enter-index`, which may be fractional). Only
  * the lead, the first block, comes in word by word: two paragraphs revealing at once read as two
- * waves rather than reading order. The rest come in whole, from halfway through the lead's sweep,
- * a beat (120 ms, our own) apart, so the eye has one place to be.
+ * waves rather than reading order. The rest come in whole, from when the lead's last word starts
+ * (from halfway through its sweep, the next paragraph showed before the lead's last line), a beat
+ * (120 ms, our own) apart, so the eye has one place to be.
  */
 function entranceSlots(blocks: readonly WritingBlock[]): number[] {
   const lead = blocks[0]
   const sweep = lead?.kind === 'paragraph' ? revealLength(lead.runs) * enterCharStep : 0
-  const after = leadAt + sweep / 2
+  const after = leadAt + sweep
   return blocks.map((_, index) =>
     index === 0 ? leadAt / enterStep : (after + (index - 1) * 120) / enterStep,
   )
