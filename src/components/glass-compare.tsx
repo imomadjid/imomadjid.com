@@ -70,7 +70,7 @@ function PseudoGlassStage({ stage }: { stage: CompareStageName }) {
       {photosLayout(compareStages[stage]).map((control) => (
         <span
           key={`${control.x},${control.y}`}
-          className="absolute rounded-full glass-surface shadow-glass"
+          className="glass-surface absolute rounded-full"
           style={{
             left: at(control.x),
             top: at(control.y),

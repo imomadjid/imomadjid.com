@@ -135,9 +135,11 @@ fitted to captures from iOS, not drawn by eye: change a value by refitting, not 
 
 ### Static glass
 
-A CSS surface: the `glass-surface` utility (`src/theme.css`) stacks its layers, and `shadow-glass`
-adds the hairline, rim light, edge crescents and drop shadow. Both draw from tokens in
-`src/styles.css`. Both themes are fitted to iOS 27 simulator captures of untinted `.regular`
+A CSS surface: the `glass-surface` utility (`src/theme.css`) draws it in its `::before` and
+`::after`, the surface itself keeping only its hover and press colour. `::after` frosts what's
+behind and stacks the fill layers and the shadow (the hairline, rim light, edge crescents and drop
+shadow) over the frost; in dark, `::before` first pulls the backdrop's brights down past a knee.
+All of it draws from tokens in `src/styles.css`. Both themes are fitted to iOS 27 simulator captures of untinted `.regular`
 glass at 3x (`tools/glass-tints`, its `plain` swatch, scored by `plainfit.py`).
 
 - **Light** is a white fill, opaque in a thin top and bottom shine and about 60% opaque in the
@@ -148,6 +150,19 @@ glass at 3x (`tools/glass-tints`, its `plain` swatch, scored by `plainfit.py`).
   13% alpha (`--glass-fill-dark`), fitted on `#1c1c1e` and black and weighted toward the site's
   `#171717` wall. Keep it a white alpha fill; `mix-blend-mode: plus-lighter` breaks under the
   buttons' `isolate`.
+- **The frost** (`--glass-frost`, `blur(10px) saturate(1.5)` in both themes) and, in dark, the
+  **knee** (`--glass-knee-dark`: the backdrop clipped at 80 by two `brightness()` steps, which a
+  filter clamps between, at 40% under the frost) are fitted to the Photos captures over the Tokyo
+  street (`tools/glass-compare`): inside the glass, away from the symbols, mean error 11.2 to 6.8
+  levels in light and 29.7 to 5.9 in dark, and on the desktop stage, left out of the fit, 11.0 to
+  7.2 and 24.2 to 5.7. iOS's dark glass follows its backdrop nearly 1:1 below about 80 and at under
+  half the slope above; filters only scale, so the knee is a layer of its own. On a flat wall both
+  change nothing (blur leaves a flat colour as it is, and the site's dark wall is under the knee),
+  so the flat fits above hold. With nothing behind them, inside a filtered or fading ancestor (an
+  entrance), both come out clear rather than grey. The two layers are pseudo-elements, not
+  `z-index: -1` siblings, because most surfaces are `-z-10` and so their own stacking context, and
+  a child's `backdrop-filter` can't see its parent's: the frost has to be the layer the fill sits
+  on.
 - The theme follows the Sunlit scene's tone (`data-scene-tone`), not only the `.dark` class, so
   glass turns with the text at sunset.
 - **Pressed**, the surface pulls in 1 px per side: 180 ms on `cubic-bezier(0.23, 1, 0.32, 1)` out,

@@ -39,19 +39,19 @@ const pseudoGlass: readonly WritingBlock[] = [
     ' say Liquid Glass is for controls and navigation, not content. Content scrolling underneath is what gives it a sense of depth, but the only glass Apple says actually needs a busy background behind it is the clear variant. The Phone app’s keypad, for example, is just a grid of glass buttons sitting on a plain background. So a glass button on a flat, static surface is fair game. And with WebGL shaders and SVG filters, the web has become a wellspring of people trying to imitate and recreate Liquid Glass in the browser.',
   ),
   paragraph(
-    'My approach here is purposely different, in that it rejects using any dependencies or libraries to create the Liquid Glass effect. The design follows iOS 27’s Liquid Glass rather than iOS 26’s: side by side they’re noticeably different, and 27’s is more reminiscent of the old Aqua interface. Every gradient stop and shadow here was fitted row by row against iOS 27 simulator captures, on light and dark backgrounds. But using only CSS leaves an important part of Liquid Glass unanswered: how do the lensing, specular highlights, chromatic aberration and all the other goodies work? Well, that’s why it’s called pseudo glass.',
+    'My approach here is purposely different, in that it rejects using any dependencies or libraries to create the Liquid Glass effect. The design follows iOS 27’s Liquid Glass rather than iOS 26’s: side by side they’re noticeably different, and 27’s is more reminiscent of the old Aqua interface. Every gradient stop and shadow here was fitted row by row against iOS 27 simulator captures, on light and dark backgrounds, and the frost against the same glass over a photo. But using only CSS leaves an important part of Liquid Glass unanswered: how do the lensing, specular highlights, chromatic aberration and all the other goodies work? Well, that’s why it’s called pseudo glass.',
   ),
   { kind: 'figure', id: 'glass-compare', node: <GlassCompare /> },
   paragraph(
-    'Remember the Phone app’s keypad? Just like it, this sits on a flat, static, solid background with no content moving underneath, and that’s the only reason it can get away with looking like Liquid Glass. My thinking was: why do we need a full-blown, interactive library for an element that only uses Liquid Glass for how it looks standing still?',
+    'Remember the Phone app’s keypad? Just like it, this is at its best on a flat, static, solid background with no content moving underneath. Over a photo it frosts what’s behind it the way iOS does, but nothing bends. My thinking was: why do we need a full-blown, interactive library for an element that only uses Liquid Glass for how it looks standing still?',
   ),
   paragraph(
     'This implementation is drastically smaller than a popular Liquid Glass ',
     <TextLink href="https://x.com/bilalgursen777/status/2129351528339087486">library</TextLink>,
-    `. That one draws every control as a refracting lens in WebGL2, and its engine file alone is about 181 KB of source. Pseudo glass is about ${snippetSize.sourceKb} KB of source for light and dark mode together (${snippetSize.kb} KB minified, around ${snippetSize.gzipKb} KB gzipped): no JavaScript, no canvas, not even a backdrop-filter, and nothing running every frame. The tradeoff is that you lose all the actual light and glass features of the real thing.`,
+    `. That one draws every control as a refracting lens in WebGL2, and its engine file alone is about 181 KB of source. Pseudo glass is about ${snippetSize.sourceKb} KB of source for light and dark mode together (${snippetSize.kb} KB minified, around ${snippetSize.gzipKb} KB gzipped): no JavaScript and no canvas, just a backdrop-filter for the frost. The tradeoff is that you lose all the actual light and glass features of the real thing.`,
   ),
   paragraph(
-    'Here’s a snippet of the CSS, so you can apply it to any element on a flat background as a Tailwind utility class:',
+    'Here’s a snippet of the CSS, so you can apply it to any element as a Tailwind utility class:',
   ),
   {
     kind: 'figure',
