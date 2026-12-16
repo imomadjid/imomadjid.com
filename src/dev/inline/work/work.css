@@ -6,7 +6,7 @@
   }
 }
 
-/* browser-preview: a small Safari window, as macOS 27 draws one (safari-window.tsx), floated by
+/* browser-preview: a small Safari window, as macOS 27 draws one (browser-window.tsx), floated by
    a pill. Script places it with a transform and fades it; closed, it takes no part in the page. */
 .work-win {
   --win-chrome: #ececf0;
@@ -64,18 +64,6 @@
     0 0 0 0.5px rgb(255 255 255 / 0.14),
     inset 0 0.5px 0 rgb(255 255 255 / 0.12),
     0 14px 36px -8px rgb(0 0 0 / 0.6);
-}
-
-/* The toolbar: the lights' first centre 16px in and 16px down, on the corner's own centre, and
-   the field 5px in from the top, right and bottom, its ends concentric with the corner. */
-.work-win-bar {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 32px;
-  padding: 0 5px 0 11.5px;
 }
 
 .work-win-lights {
@@ -148,48 +136,6 @@
   --light-shine: #b9f5ab;
 }
 
-/* The address field: a glass capsule that takes the toolbar's free width, as it does in a narrow
-   Safari window, so a long host is set whole. */
-.work-win-address {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-  height: 22px;
-  padding: 0 7px;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 0.75);
-  box-shadow:
-    inset 0 0 0 0.5px rgb(0 0 0 / 0.06),
-    inset 0 0.5px 0 #fff,
-    0 0.5px 1.5px rgb(0 0 0 / 0.08);
-  color: var(--win-ink);
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 1;
-  letter-spacing: 0;
-}
-
-:root.dark .work-win-address {
-  background: #2a2a2e;
-  box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.1);
-}
-
-.work-win-address > svg {
-  flex: none;
-  width: 10px;
-  height: 10px;
-  opacity: 0.45;
-}
-
-.work-win-host {
-  flex: 1;
-  text-align: center;
-  white-space: nowrap;
-  animation: work-fade-in 160ms ease-out;
-}
-
 /* The page, under the toolbar, with only a soft edge where it passes beneath. */
 .work-win-page {
   position: absolute;
@@ -224,106 +170,9 @@
   object-position: 50% 0;
 }
 
-/* A page with no capture yet: a header, a headline, a line, a button and a figure, in greys. */
-.work-win-blank {
-  --blank: rgb(0 0 0 / 0.07);
-  --blank-strong: rgb(0 0 0 / 0.13);
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  background: var(--win-page);
-}
-
-:root.dark .work-win-blank {
-  --blank: rgb(255 255 255 / 0.08);
-  --blank-strong: rgb(255 255 255 / 0.16);
-}
-
-.work-win-blank i {
-  display: block;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--blank);
-}
-
-.work-win-blank-nav {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  width: 100%;
-  padding: 11px 14px 0;
-}
-
-.work-win-blank-nav > i {
-  width: 22px;
-}
-
-.work-win-blank-nav > i:first-child {
-  width: 34px;
-  height: 7px;
-  margin-right: auto;
-  border-radius: 3.5px;
-  background: var(--blank-strong);
-}
-
-.work-win-blank-nav > i:last-child {
-  width: 30px;
-  height: 11px;
-  margin-left: 14px;
-  border-radius: 5.5px;
-  background: var(--blank-strong);
-}
-
-.work-win-blank-hero {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 7px;
-  margin-top: 30px;
-}
-
-.work-win-blank-hero > i:nth-child(1),
-.work-win-blank-hero > i:nth-child(2) {
-  width: 168px;
-  height: 11px;
-  border-radius: 5.5px;
-  background: var(--blank-strong);
-}
-
-.work-win-blank-hero > i:nth-child(2) {
-  width: 122px;
-}
-
-.work-win-blank-hero > i:nth-child(3) {
-  width: 142px;
-  margin-top: 5px;
-}
-
-.work-win-blank-hero > i:nth-child(4) {
-  width: 52px;
-  height: 14px;
-  margin-top: 6px;
-  border-radius: 7px;
-  background: var(--blank-strong);
-}
-
-.work-win-blank-figure {
-  flex: 1;
-  width: 208px;
-  margin-top: 18px;
-  border-radius: 9px 9px 0 0;
-  background: var(--blank);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .work-win-shot {
     transition: none;
-  }
-
-  .work-win-host {
-    animation: none;
   }
 }
 

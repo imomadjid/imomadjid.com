@@ -18,23 +18,6 @@
   }
 }
 
-/* A mushroom swaying about its foot, either side of the way it leans (--lean). */
-.type-b-sway {
-  rotate: var(--lean, 0deg);
-  transform-origin: 50% 100%;
-  animation: type-b-sway var(--sway, 5s) ease-in-out infinite alternate;
-  animation-play-state: var(--type-b-play, paused);
-}
-
-@keyframes type-b-sway {
-  from {
-    rotate: calc(var(--lean, 0deg) - 3deg);
-  }
-  to {
-    rotate: calc(var(--lean, 0deg) + 3deg);
-  }
-}
-
 /* "fast-paced": every letter leans forward, and a deeper lean runs through the word, letter
    after letter, as a stride does. The origin is the letter's baseline in its 1.8 line. */
 .type-b-stride {
@@ -104,7 +87,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .type-b-bob,
-  .type-b-sway,
   .type-b-stride {
     animation: none;
   }
