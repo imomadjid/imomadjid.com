@@ -1,10 +1,11 @@
 import { IconSelector } from '@tabler/icons-react'
 import type { KeyboardEvent, PointerEvent, ReactNode } from 'react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import type { CompareStageName } from '#/lib/glass-compare'
 import { compareStages, photosLayout } from '#/lib/glass-compare'
 import { tw } from '#/lib/tw'
+import { cn } from '#/lib/utils'
 
 // The Pseudo Glass essay's comparison: iOS 27's Liquid Glass captured in the simulator against
 // pseudo glass drawn here, with a line to drag between them, after bencho.dev's Image compare.
@@ -26,12 +27,40 @@ function capture(name: string) {
   return url
 }
 
+/** Whether the iOS half has been captured over the plain wall for every stage and theme
+ *  (tools/glass-compare's glass-solid shots). Until it has, the comparison shows the photo only. */
+const solidCaptured = (['phone', 'desktop'] as const).every((stage) =>
+  (['light', 'dark'] as const).every(
+    (theme) => files[`../assets/glass-compare/${stage}-${theme}-ios-solid.webp`] !== undefined,
+  ),
+)
+
 const frame = tw('pointer-events-none absolute inset-0 size-full select-none')
 
+/** What the glass sits on: Imo's photo, or the site's plain wall, where pseudo glass is meant to
+ *  sit and the two should all but match. */
+export type CompareBackdrop = 'photo' | 'solid'
+
+/** A layer shown for one backdrop, crossfading as the toggle switches (a curve: a switch has no
+ *  momentum), or switching at once with reduced motion. */
+const backdropLayer = (shown: boolean) =>
+  cn(
+    'transition-opacity duration-300 ease-out motion-reduce:transition-none',
+    !shown && 'opacity-0',
+  )
+
 /** A capture for each theme, one shown at a time; the hidden one isn't loaded. */
-function Themed({ stage, layer }: { stage: CompareStageName; layer: string }) {
+function Themed({
+  stage,
+  layer,
+  className,
+}: {
+  stage: CompareStageName
+  layer: string
+  className?: string
+}) {
   return (
-    <>
+    <span className={cn('absolute inset-0', className)}>
       <img
         src={capture(`${stage}-light-${layer}`)}
         alt=""
@@ -48,24 +77,31 @@ function Themed({ stage, layer }: { stage: CompareStageName; layer: string }) {
         draggable={false}
         className={`${frame} hidden dark:block`}
       />
-    </>
+    </span>
   )
 }
 
 /** The CSS half: the photo, the same in both themes, the site's static glass where the
  *  fixture's controls are, then the symbols. Lengths are in stage points, scaled to the box by
  *  `--u`. */
-function PseudoGlassStage({ stage }: { stage: CompareStageName }) {
+function PseudoGlassStage({
+  stage,
+  backdrop,
+}: {
+  stage: CompareStageName
+  backdrop: CompareBackdrop
+}) {
   const at = (points: number) => `calc(var(--u) * ${points})`
   return (
     <>
+      <span className={cn(frame, 'bg-surface-1')} />
       <img
         src={capture(`${stage}-backdrop`)}
         alt=""
         loading="lazy"
         decoding="async"
         draggable={false}
-        className={frame}
+        className={cn(frame, backdropLayer(backdrop === 'photo'))}
       />
       {photosLayout(compareStages[stage]).map((control) => (
         <span
@@ -361,7 +397,13 @@ const stageUnit = {
   desktop: tw('[--u:calc(100cqw/544)]'),
 } satisfies Record<CompareStageName, string>
 
-function CompareStageView({ stage }: { stage: CompareStageName }) {
+function CompareStageView({
+  stage,
+  backdrop,
+}: {
+  stage: CompareStageName
+  backdrop: CompareBackdrop
+}) {
   const { width, height } = compareStages[stage]
   return (
     <div className={`@container ${stageUnit[stage]}`}>
@@ -369,30 +411,81 @@ function CompareStageView({ stage }: { stage: CompareStageName }) {
         label="Compare iOS 27’s Liquid Glass with pseudo glass"
         tags={['iOS 27', 'Pseudo glass']}
         aspect={`${width} / ${height}`}
-        before={<Themed stage={stage} layer="ios" />}
-        after={<PseudoGlassStage stage={stage} />}
+        before={
+          <>
+            {solidCaptured && (
+              <Themed
+                stage={stage}
+                layer="ios-solid"
+                className={backdropLayer(backdrop === 'solid')}
+              />
+            )}
+            <Themed stage={stage} layer="ios" className={backdropLayer(backdrop === 'photo')} />
+          </>
+        }
+        after={<PseudoGlassStage stage={stage} backdrop={backdrop} />}
       />
     </div>
+  )
+}
+
+const backdrops = [
+  { value: 'photo', label: 'Photo' },
+  { value: 'solid', label: 'Solid' },
+] as const satisfies readonly { value: CompareBackdrop; label: string }[]
+
+/**
+ * Switches what the glass sits on: a photo, where iOS's glass bends and frosts what's behind it
+ * and pseudo glass can't, or the site's plain wall, where pseudo glass is meant to sit and the two
+ * should all but match. Two pills in a faint track, concentric with it, under the figure.
+ */
+function BackdropToggle({
+  value,
+  onChange,
+}: {
+  value: CompareBackdrop
+  onChange: (value: CompareBackdrop) => void
+}) {
+  return (
+    <fieldset className="mx-auto mt-3 flex w-fit rounded-full bg-black/4 p-1 dark:bg-white/4">
+      <legend className="sr-only">Background behind the glass</legend>
+      {backdrops.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          aria-pressed={value === option.value}
+          data-cuelume-select
+          data-cuelume-emphasis="subtle"
+          onClick={() => onChange(option.value)}
+          className="h-7 cursor-pointer rounded-full px-3 text-xs font-semibold text-neutral-500 transition-colors duration-180 outline-none hover:text-neutral-900 focus-visible:ring-1 focus-visible:ring-focus-ring aria-pressed:bg-black/6 aria-pressed:text-neutral-950 dark:hover:text-neutral-100 dark:aria-pressed:bg-white/10 dark:aria-pressed:text-white"
+        >
+          {option.label}
+        </button>
+      ))}
+    </fieldset>
   )
 }
 
 /**
  * The comparison as a figure in the essay, set apart from the text around it by 24 px more above
  * and below (padding, which doesn't collapse into the block's own margin). It has no caption: the
- * tags on each half say which is which, and screen readers hear the same from its label.
+ * tags on each half say which is which, and screen readers hear the same from its label. Under it,
+ * a toggle sets both halves on the photo or on the site's plain wall.
  */
 export function GlassCompare() {
+  const [backdrop, setBackdrop] = useState<CompareBackdrop>('photo')
   return (
     <figure
-      aria-label="iOS 27's glass and pseudo glass over the same photo and controls"
+      aria-label="iOS 27's glass and pseudo glass, over a photo or a plain wall"
       className="py-6"
     >
       <div className="sm:hidden">
-        <CompareStageView stage="phone" />
+        <CompareStageView stage="phone" backdrop={backdrop} />
       </div>
       <div className="hidden sm:block">
-        <CompareStageView stage="desktop" />
+        <CompareStageView stage="desktop" backdrop={backdrop} />
       </div>
+      {solidCaptured && <BackdropToggle value={backdrop} onChange={setBackdrop} />}
     </figure>
   )
 }
