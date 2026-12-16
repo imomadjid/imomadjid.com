@@ -1,33 +1,4 @@
-import type { ReactNode, SVGProps } from 'react'
-
-// 18px duotone set: 1.5 stroke, round caps, main shapes inset 1.75, secondary fill at 0.3.
-type IconProps = Omit<SVGProps<SVGSVGElement>, 'children'>
-
-const stroke = {
-  stroke: 'currentColor',
-  strokeWidth: 1.5,
-  strokeLinecap: 'round',
-  strokeLinejoin: 'round',
-  fill: 'none',
-} as const
-
-function Icon(props: IconProps & { children: ReactNode }) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 18 18"
-      width={18}
-      height={18}
-      aria-hidden="true"
-      {...props}
-    />
-  )
-}
-
-// Fill Duo: bodies are a single 0.4-opacity layer (group opacity avoids fill/stroke overlap),
-// details are solid primary.
-const tint = { opacity: 0.4 } as const
-const body = { ...stroke, fill: 'currentColor' } as const
+import { type DuoIconProps as IconProps, DuoIcon as Icon, body, stroke, tint } from './duo-icon'
 
 export function MonitorDuoIcon(props: IconProps) {
   return (

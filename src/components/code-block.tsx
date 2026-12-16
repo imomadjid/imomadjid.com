@@ -1,13 +1,15 @@
 import { Button as ButtonPrimitive } from '@base-ui/react/button'
-import { IconCheck, IconChevronDown, IconCopy } from '@tabler/icons-react'
+import { IconChevronDown } from '@tabler/icons-react'
 import { play } from 'cuelume'
 import { animate, useMotionValue, useMotionValueEvent, useReducedMotion } from 'motion/react'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 
+import { CopiedDuoIcon, CopyDuoIcon } from '#/components/code-block-icons'
 import { IconButton } from '#/components/ui/icon-button'
 import { cardFill } from '#/lib/doohickeys'
 import { figuresClass } from '#/lib/figures'
+import { iconShown, iconSwap } from '#/lib/icon-swap'
 import { type HighlightedSnippet, snippetText } from '#/lib/pseudo-glass'
 import { swiftui, toMotion } from '#/lib/transition'
 import { cn } from '#/lib/utils'
@@ -104,7 +106,15 @@ export function CodeBlock({ label, snippet }: { label: string; snippet: Highligh
           className="size-8"
           onClick={() => void copy()}
         >
-          {copied ? <IconCheck size={16} stroke={2} /> : <IconCopy size={16} stroke={2} />}
+          {/* Copy and Copied swap in place as the theme toggle's icons do (#/lib/icon-swap). */}
+          <span aria-hidden="true" className="relative grid size-[18px] place-items-center">
+            <span className={cn(iconSwap, !copied && iconShown)}>
+              <CopyDuoIcon />
+            </span>
+            <span className={cn(iconSwap, copied && iconShown)}>
+              <CopiedDuoIcon />
+            </span>
+          </span>
         </IconButton>
       </figcaption>
       {/* The fade is a mask, not a gradient over the code, since the fill under it is
