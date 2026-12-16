@@ -8,7 +8,7 @@ import { tw } from '#/lib/tw'
    where an opaque tint would hide that, --glass-press draws the same overlay on top. The
    durations pair with the transition list by position: inset 180ms ease-out, colors 80ms. */
 const glassBase = tw(
-  'inset-0 glass-surface shadow-glass transition-[inset,background-color,--glass-press] [transition-duration:180ms,80ms,80ms] [transition-timing-function:cubic-bezier(0.23,1,0.32,1),ease,ease] group-active:[transition-duration:80ms,80ms,80ms]',
+  'glass-surface inset-0 transition-[inset,background-color,--glass-press] [transition-duration:180ms,80ms,80ms] [transition-timing-function:cubic-bezier(0.23,1,0.32,1),ease,ease] group-active:[transition-duration:80ms,80ms,80ms]',
 )
 
 // Live glass (src/components/live-glass.tsx) presses at the same timing: its canvas scales in by

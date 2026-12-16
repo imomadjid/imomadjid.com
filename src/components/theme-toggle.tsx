@@ -1,3 +1,4 @@
+import { iconSwap } from '#/lib/icon-swap'
 import { getThemeSnapshot, setTheme, useTheme } from '#/lib/theme'
 import { cn } from '#/lib/utils'
 
@@ -28,6 +29,8 @@ const themes = {
   },
 } as const
 
+// The icon on show follows the document's theme attribute, not React state, so the server's HTML
+// shows the right one before hydration: `iconShown` (#/lib/icon-swap) under each theme's variant.
 export function ThemeToggle() {
   const current = themes[useTheme()]
   const label = `Theme: ${current.label}. Switch to ${themes[current.next].label}`
@@ -48,14 +51,7 @@ export function ThemeToggle() {
         className="relative grid size-[18px] place-items-center"
       >
         {Object.entries(themes).map(([mode, { icon: Icon, className }]) => (
-          <span
-            key={mode}
-            data-theme-icon={mode}
-            className={cn(
-              'absolute grid scale-25 place-items-center opacity-0 blur-[4px] transition-[opacity,scale,filter] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:scale-none! motion-reduce:filter-none! motion-reduce:transition-opacity motion-reduce:duration-120 motion-reduce:ease-out',
-              className,
-            )}
-          >
+          <span key={mode} data-theme-icon={mode} className={cn(iconSwap, className)}>
             <Icon />
           </span>
         ))}

@@ -1,4 +1,4 @@
-import { Fragment, createElement, isValidElement } from 'react'
+import { Fragment, createElement, isValidElement, useEffect, useRef } from 'react'
 import type { CSSProperties } from 'react'
 
 import { SampleButton } from '#/components/doohickey-sample'
@@ -40,6 +40,35 @@ export function DoohickeyCover({ id }: { id: string }) {
 const slot = (index: number): CSSProperties & { '--enter-index': number } => ({
   '--enter-index': index,
 })
+
+/** `--enter-step` and `--enter-char-step` in src/styles.css, which the timing below counts in. */
+const enterStep = 150
+const enterCharStep = 0.8
+
+/** The lead comes into focus as the card nears its size: the second slot, 0.3 s into the
+ *  open's 0.5 s spring. Our own tuning. */
+const leadAt = 2 * enterStep
+
+/** How many characters a paragraph's word reveal counts, as WordReveal does: an inline element
+ *  counts as a word of 8. */
+const revealLength = (runs: Extract<WritingBlock, { kind: 'paragraph' }>['runs']) =>
+  runs.reduce<number>((sum, run) => sum + (isValidElement(run) ? 8 : run.length), 0)
+
+/**
+ * When each block comes in on an open, as a slot (`--enter-index`, which may be fractional). Only
+ * the lead, the first block, comes in word by word: two paragraphs revealing at once read as two
+ * waves rather than reading order. The rest come in whole, from when the lead's last word starts
+ * (from halfway through its sweep, the next paragraph showed before the lead's last line), a beat
+ * (120 ms, our own) apart, so the eye has one place to be.
+ */
+function entranceSlots(blocks: readonly WritingBlock[]): number[] {
+  const lead = blocks[0]
+  const sweep = lead?.kind === 'paragraph' ? revealLength(lead.runs) * enterCharStep : 0
+  const after = leadAt + sweep
+  return blocks.map((_, index) =>
+    index === 0 ? leadAt / enterStep : (after + (index - 1) * 120) / enterStep,
+  )
+}
 
 /** A paragraph's runs as they are: passed as separate children, they need no keys. */
 const inline = (runs: Extract<WritingBlock, { kind: 'paragraph' }>['runs']) =>
@@ -93,6 +122,26 @@ export function DoohickeyText({
   titleId?: string
   enter?: boolean
 }) {
+  const blocks = writing.get(id) ?? placeholder
+  const slots = entranceSlots(blocks)
+  const blocksRef = useRef<HTMLDivElement>(null)
+
+  // What starts below the fold doesn't play its entrance out of sight: a quick scroll would land
+  // on it mid-blur, which reads as still loading. An observer's first report says what is on
+  // screen without forcing a layout mid-flight; until it comes, every block is still waiting out
+  // its delay, so one let off its entrance shows only where no one sees it.
+  useEffect(() => {
+    const container = blocksRef.current
+    if (!enter || !container) return
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries)
+        if (!entry.isIntersecting) entry.target.setAttribute('data-enter-skip', '')
+      observer.disconnect()
+    })
+    for (const block of container.querySelectorAll('[data-enter-block]')) observer.observe(block)
+    return () => observer.disconnect()
+  }, [enter, id])
+
   return (
     <div className="mx-auto w-[min(100%_-_3rem,34rem)] pt-8 pb-32 text-base leading-[1.8] text-neutral-600 transition-colors duration-300 motion-reduce:transition-none lg:pb-16 dark:text-neutral-400">
       <div className="flex items-baseline justify-between gap-6">
@@ -115,19 +164,25 @@ export function DoohickeyText({
           </p>
         )}
       </div>
-      <div data-doohickey-leave>
-        {(writing.get(id) ?? placeholder).map((block, index) =>
+      <div ref={blocksRef} data-doohickey-leave>
+        {blocks.map((block, index) =>
           block.kind === 'figure' ? (
             <div
               key={blockKey(block)}
-              className={cn('mt-5', enter && 'animate-enter')}
-              style={slot(index + 1)}
+              data-enter-block
+              className={cn('mt-5', enter && 'animate-enter-figure')}
+              style={slot(slots[index])}
             >
               {block.node}
             </div>
           ) : (
-            <p key={blockKey(block)} className="mt-4" style={slot(index + 1)}>
-              {enter ? <WordReveal>{block.runs}</WordReveal> : inline(block.runs)}
+            <p
+              key={blockKey(block)}
+              data-enter-block
+              className={cn('mt-4', enter && index > 0 && 'animate-enter')}
+              style={slot(slots[index])}
+            >
+              {enter && index === 0 ? <WordReveal>{block.runs}</WordReveal> : inline(block.runs)}
             </p>
           ),
         )}

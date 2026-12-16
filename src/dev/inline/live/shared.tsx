@@ -351,7 +351,7 @@ export function GlassLayer({ className, style }: { className?: string; style?: C
     <span
       aria-hidden="true"
       className={cn(
-        'pointer-events-none absolute inset-0 -z-10 rounded-[inherit] glass-surface shadow-glass',
+        'glass-surface pointer-events-none absolute inset-0 -z-10 rounded-[inherit]',
         className,
       )}
       style={style}
