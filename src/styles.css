@@ -239,31 +239,40 @@
   --accent: #f5f5f5;
   --destructive: #dc2626;
   --fluid-accent: #6b97ff;
-  /* Static liquid glass, fitted against iOS 26 captures on white and on #f2f1f6 at 3x. The
-     fill is a half-opaque white layer (solved per row from both backdrops): white at full
-     opacity in the top and bottom shine, dipping to a darker band 13.5-19% down; the band scales
-     with height while the edge shine stays in px. Shadow
-     layers, top first: hairline rim, side rim light, specular glints, side falloff, drop
-     shadow. */
+  /* Static liquid glass, fitted against iOS 27 simulator captures of untinted .regular glass on
+     white and on #f2f1f6 at 3x (tools/glass-tints, capture.sh with the plain swatch). The fill
+     lets about 39% of the backdrop through (solved per row from both backdrops): white in a
+     thin top and bottom shine, dipping to a lighter grey band 12-20% down; the band scales
+     with height while the edge shine stays in px. Shadow layers, top first: the hairline,
+     drawn outside the shape as iOS 27 does, darker on the sides, then the specular glints, the
+     side falloff and the drop shadow. */
   --glass-fill-light: linear-gradient(
     to bottom,
-    rgb(255 255 255 / 1) 1.3px,
-    rgb(255 255 255 / 0.5) 3px,
-    rgb(248 248 248 / 0.5) 5px,
-    rgb(241 241 241 / 0.5) 13.5%,
-    rgb(241 241 241 / 0.5) 19%,
-    rgb(251 251 251 / 0.5) 36%,
-    rgb(251 251 251 / 0.5) calc(100% - 6px),
-    rgb(254 254 254 / 0.5) calc(100% - 4px),
-    rgb(255 255 255 / 0.62) calc(100% - 2.9px),
-    rgb(255 255 255 / 0.92) calc(100% - 1.5px),
-    rgb(255 255 255 / 1) calc(100% - 0.9px)
+    rgb(255 255 255 / 1) 0.5px,
+    rgb(254 254 254 / 0.92) 0.7px,
+    rgb(252 252 252 / 0.73) 1px,
+    rgb(252 252 252 / 0.61) 2px,
+    rgb(251 251 251 / 0.61) 2.5px,
+    rgb(249 249 249 / 0.61) 3.7px,
+    rgb(247 247 247 / 0.61) 5.3px,
+    rgb(245 245 245 / 0.61) 12%,
+    rgb(245 245 245 / 0.61) 20%,
+    rgb(248 248 248 / 0.61) 24.5%,
+    rgb(251 251 251 / 0.61) 30%,
+    rgb(252 252 252 / 0.61) 34%,
+    rgb(252 252 252 / 0.61) calc(100% - 3.5px),
+    rgb(251 251 251 / 0.63) calc(100% - 2.8px),
+    rgb(251 251 251 / 0.63) calc(100% - 2.4px),
+    rgb(252 252 252 / 0.63) calc(100% - 1.9px),
+    rgb(252 252 252 / 0.69) calc(100% - 1.18px),
+    rgb(254 254 254 / 0.94) calc(100% - 0.86px),
+    rgb(255 255 255 / 1) calc(100% - 0.63px)
   );
   --glass-shadow-light:
-    inset 0 0 0 0.667px rgb(0 0 0 / 0.12), inset 1px 0 0 -0.5px rgb(0 0 0 / 0.2),
-    inset -1px 0 0 -0.5px rgb(0 0 0 / 0.2), inset 0 2.5px 1px rgb(255 255 255 / 0.9),
-    inset 0 -2px 1px rgb(255 255 255 / 0.8), inset 16px 0 8px -8px rgb(0 0 0 / 0.024),
-    inset -16px 0 8px -8px rgb(0 0 0 / 0.024), 0 9px 12px -2px rgb(0 0 0 / 0.018);
+    0 0 0 0.55px rgb(0 0 0 / 0.092), -0.5px 0 0 0 rgb(0 0 0 / 0.21), 0.5px 0 0 0 rgb(0 0 0 / 0.21),
+    inset 0 1px 0 rgb(255 255 255 / 0.625), inset 0 -0.4px 0 rgb(255 255 255 / 0.625),
+    inset 16px 0 8px -8px rgb(0 0 0 / 0.016), inset -16px 0 8px -8px rgb(0 0 0 / 0.016),
+    0 9px 12px -2px rgb(0 0 0 / 0.018);
   /* Tinted glass, fitted to iOS 27 simulator captures at 3x (tools/glass-tints): an opaque
      tint under a soft-light edge shine, the same in both themes (see the glass-surface
      utility). Over a tint iOS drops the white glints and, in
@@ -326,32 +335,47 @@
   --lh-micro: 14px;
   --fs-micro-compact: 10px;
   --lh-micro-compact: 12px;
-  /* Dark static glass, fitted against iOS 26 captures on #1c1c1e and on black at 3x. iOS adds
-     roughly constant light (out ~ 0.95 * bg + K), which sRGB alpha cannot express, so the fill
-     is white at the least-squares alpha for both backdrops, biased toward #171717. The residual
-     is about 1 level in the body and 4 at the outermost rim pixel. Shadow layers: top and
-     bottom rim light, left and right edge crescents, drop shadow. */
+  /* Dark static glass, fitted against iOS 27 simulator captures on #1c1c1e and on black at 3x.
+     iOS adds roughly constant light (out ~ 0.965 * bg + K), which sRGB alpha cannot express,
+     so the fill is white at the least-squares alpha per row for both backdrops and the site's
+     #171717 wall (from the two captures, weighted double). The residual is about half a level on
+     #171717, 1 on #1c1c1e and 2 on black. The rim light is the fill's top and bottom rows and a
+     faint crescent that follows the caps; dark edge crescents sit outside the sides. */
   --glass-fill-dark: linear-gradient(
     to bottom,
-    rgb(255 255 255 / 0.18) 1.17px,
-    rgb(255 255 255 / 0.157) 2.17px,
-    rgb(255 255 255 / 0.145) 3.17px,
-    rgb(255 255 255 / 0.139) 4.17px,
-    rgb(255 255 255 / 0.133) 5.17px,
-    rgb(255 255 255 / 0.131) 6.17px,
-    rgb(255 255 255 / 0.127) 7.83px,
-    rgb(255 255 255 / 0.127) 22%,
-    rgb(255 255 255 / 0.131) 32%,
-    rgb(255 255 255 / 0.131) calc(100% - 8.17px),
-    rgb(255 255 255 / 0.133) calc(100% - 6.17px),
-    rgb(255 255 255 / 0.139) calc(100% - 4.5px),
-    rgb(255 255 255 / 0.147) calc(100% - 3.17px),
-    rgb(255 255 255 / 0.164) calc(100% - 1.83px),
-    rgb(255 255 255 / 0.18) calc(100% - 1.17px)
+    rgb(255 255 255 / 0.329) 0.28px,
+    rgb(255 255 255 / 0.255) 0.61px,
+    rgb(255 255 255 / 0.194) 0.94px,
+    rgb(255 255 255 / 0.176) 1.28px,
+    rgb(255 255 255 / 0.168) 1.61px,
+    rgb(255 255 255 / 0.161) 1.96px,
+    rgb(255 255 255 / 0.157) 2.28px,
+    rgb(255 255 255 / 0.153) 2.61px,
+    rgb(255 255 255 / 0.149) 3.11px,
+    rgb(255 255 255 / 0.145) 3.76px,
+    rgb(255 255 255 / 0.141) 4.61px,
+    rgb(255 255 255 / 0.134) 5.26px,
+    rgb(255 255 255 / 0.129) 11%,
+    rgb(255 255 255 / 0.129) 24%,
+    rgb(255 255 255 / 0.132) 26%,
+    rgb(255 255 255 / 0.134) 34%,
+    rgb(255 255 255 / 0.134) calc(100% - 7.15px),
+    rgb(255 255 255 / 0.138) calc(100% - 5.85px),
+    rgb(255 255 255 / 0.141) calc(100% - 4.5px),
+    rgb(255 255 255 / 0.145) calc(100% - 3.65px),
+    rgb(255 255 255 / 0.149) calc(100% - 3px),
+    rgb(255 255 255 / 0.153) calc(100% - 2.5px),
+    rgb(255 255 255 / 0.157) calc(100% - 2.15px),
+    rgb(255 255 255 / 0.161) calc(100% - 1.85px),
+    rgb(255 255 255 / 0.168) calc(100% - 1.5px),
+    rgb(255 255 255 / 0.176) calc(100% - 1.15px),
+    rgb(255 255 255 / 0.194) calc(100% - 0.83px),
+    rgb(255 255 255 / 0.255) calc(100% - 0.5px),
+    rgb(255 255 255 / 0.329) calc(100% - 0.17px)
   );
   --glass-shadow-dark:
-    inset 0 0.67px 0.6px rgb(255 255 255 / 0.29), inset 0 -0.67px 0.6px rgb(255 255 255 / 0.29),
-    -0.5px 0 0 0 rgb(0 0 0 / 0.85), 0.5px 0 0 0 rgb(0 0 0 / 0.85), 0 5px 6px 0 rgb(0 0 0 / 0.045);
+    inset 0 1px 0 rgb(255 255 255 / 0.06), inset 0 -1px 0 rgb(255 255 255 / 0.06),
+    -0.5px 0 0 0 rgb(0 0 0 / 0.7), 0.5px 0 0 0 rgb(0 0 0 / 0.7), 0 5px 6px 0 rgb(0 0 0 / 0.022);
   /* Glass cards in dark (glass-card), fitted to iOS 27 simulator captures of
      .regular.tint(.black.opacity(0.5)) on 352 pt cards over #171717 (tools/glass-doohickey).
      iOS lays the tint over the glass's added light and keeps the rim light above it, so the
