@@ -122,67 +122,6 @@
   filter: drop-shadow(0 0 5px oklch(0.88 0.22 146 / 0.7));
 }
 
-/* The note in the margin, written in the same ink. It hangs off the paragraph's right edge at
-   the phrase's line; where there is no margin it sits under the paragraph's last line. */
-.type-glow-note {
-  position: absolute;
-  top: var(--note-y, 50%);
-  left: 100%;
-  display: flex;
-  align-items: flex-start;
-  gap: 0.2em;
-  width: max-content;
-  max-width: 9.6em;
-  margin-left: 0.5rem;
-  translate: 0 -42%;
-  rotate: -3deg;
-  transform-origin: 0 50%;
-  font-size: 1.125rem;
-  line-height: 1.05;
-  color: oklch(0.56 0.19 148);
-  opacity: 0;
-  filter: blur(4px);
-  pointer-events: none;
-  text-wrap: balance;
-  transition:
-    opacity 0.5s ease,
-    filter 0.5s ease;
-}
-
-:where(.dark) .type-glow-note {
-  color: oklch(0.86 0.17 146);
-}
-
-.type-glow-note[data-shown] {
-  opacity: 1;
-  filter: blur(0);
-}
-
-.type-glow-note svg {
-  flex: none;
-  width: 1.5em;
-  height: 0.9em;
-  margin-top: 0.12em;
-}
-
-@media (width < 1000px) {
-  .type-glow-note {
-    top: 100%;
-    right: 0;
-    left: auto;
-    max-width: none;
-    margin: 0.3rem 0 0;
-    translate: none;
-    transform-origin: 100% 50%;
-  }
-
-  /* The arrow points up at the paragraph from under it. */
-  .type-glow-note svg {
-    rotate: 62deg;
-    margin-top: -0.1em;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .type-glow {
     transition: none;
@@ -191,9 +130,5 @@
   .type-glow-lit,
   :where(.dark) .type-glow .type-glow-lit {
     animation: none;
-  }
-
-  .type-glow-note {
-    transition: none;
   }
 }

@@ -1,7 +1,8 @@
 # Crops the GlassCompare captures to their stages and pulls the ink layer out with its alpha.
 # Usage: uv run --with pillow --with numpy process.py <shots-dir> <out-dir>
-# Writes <stage>-<scheme>-ios.webp (the iOS half), -backdrop.webp (the wallpaper the CSS half
-# lays its glass over) and -ink.webp (symbols, label and fills, with alpha, laid over that).
+# Writes <stage>-<scheme>-ios.webp (the iOS half) and -ink.webp (symbols and title, with alpha),
+# and <stage>-backdrop.webp, the photo the CSS half lays its glass and ink over, the same in
+# both schemes. WebP at quality 80: a sharp photo doesn't shrink as the blurred wallpaper did.
 import sys
 from pathlib import Path
 
@@ -19,8 +20,14 @@ for stage, (scale, w, h) in stages.items():
         def load(layer):
             return Image.open(shots / f'{stage}-{scheme}-{layer}.png').convert('RGB').crop(box)
 
-        load('glass').save(out / f'{stage}-{scheme}-ios.webp', quality=90, method=6)
-        load('backdrop').save(out / f'{stage}-{scheme}-backdrop.webp', quality=90, method=6)
+        load('glass').save(out / f'{stage}-{scheme}-ios.webp', quality=80, method=6)
+        if scheme == 'light':
+            load('backdrop').save(out / f'{stage}-backdrop.webp', quality=80, method=6)
+        else:
+            same = np.asarray(load('backdrop'), dtype=np.int16) - np.asarray(
+                Image.open(shots / f'{stage}-light-backdrop.png').convert('RGB').crop(box), dtype=np.int16
+            )
+            assert np.abs(same).max() <= 1, f'{stage}: the photo differs between the schemes'
         # Over black the ink is its colour times its alpha; over white that plus 1 - alpha.
         black = np.asarray(load('ink-black'), dtype=np.float64) / 255
         white = np.asarray(load('ink-white'), dtype=np.float64) / 255

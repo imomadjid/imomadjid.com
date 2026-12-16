@@ -11,8 +11,6 @@ import { cssSpring, springOf } from '#/lib/flight-springs'
 import { wakeSound } from '#/lib/sound'
 import { spring, swiftui } from '#/lib/transition'
 
-import { faceFamily, faces, loadFaces } from '../ink/faces'
-import type { Face, Letter } from '../ink/faces'
 import {
   createField,
   cssVars,
@@ -36,9 +34,8 @@ import {
 } from '../ink/magnet'
 import type { MagnetTone } from '../ink/magnet'
 import { LAND_AT, around, jitter, mulberry32, useCanHover, useDark } from '../ink/pen'
-import { Lead, Para, aboutCopy } from '../kit'
+import { Para, aboutCopy } from '../kit'
 import type { InlineConcept } from '../kit'
-import { ChoiceChips } from '../stickers/shared'
 
 const fontSizeOf = (element: Element | null) =>
   element ? Number.parseFloat(getComputedStyle(element).fontSize) || 16 : 16
@@ -56,385 +53,11 @@ function useTap(gap = 150) {
 
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value))
 
-// =============================================================================================
-// Messy, in five typefaces
-
-const MESSY = 'messy'
-const messyLetters: readonly Letter[] = ['m', 'e', 's', 's', 'y']
-const [messyHead, messyTail] = around(aboutCopy.intro, MESSY)
-/**
- * Each letter's box in the line, in em: about what the page's own face takes, and the same whatever
- * face lands in it, so the line never moves. The letters you see are set inside the word's width
- * by their own faces' ink, evenly spaced (`slotsOf`), so a narrow face leaves no hole beside it
- * and a mono's wide sidebearings don't either.
- */
-const ROOM = { m: 0.83, e: 0.54, s: 0.52, y: 0.54 }
-const WORD = messyLetters.reduce((sum, letter) => sum + ROOM[letter], 0)
-/** A letter as the word sets it: how wide its ink is, and where that sits in its advance (em). */
-type Fit = { ink: number; shift: number }
-/** The page's own letters, which the word is set in until the faces arrive. */
-const own = {
-  m: { ink: 0.71, shift: 0.002 },
-  e: { ink: 0.47, shift: -0.002 },
-  s: { ink: 0.4, shift: 0.005 },
-  y: { ink: 0.46, shift: 0.002 },
-}
-const setOf = (face: Face | null | undefined, letter: Letter): Fit =>
-  face ? { ink: face.ink[letter], shift: face.shift[letter] } : own[letter]
-/** The space between two letters' ink, however narrow or wide their faces: em, least and most. */
-const TIGHTEST = 0.035
-const LOOSEST = 0.115
-const gapOf = (sets: readonly Fit[]) =>
-  (WORD - sets.reduce((sum, set) => sum + set.ink, 0)) / sets.length
-/** A set of faces is dealt only if it about fills the word's width. */
-const fillsWord = (sets: readonly Fit[]) => gapOf(sets) >= TIGHTEST && gapOf(sets) <= 0.13
-
-/** How far each letter sits from the middle of its box (em), for the faces it is set in. */
-function slotsOf(sets: readonly Fit[]) {
-  const gap = clamp(gapOf(sets), TIGHTEST, LOOSEST)
-  const total = sets.reduce((sum, set) => sum + set.ink + gap, 0)
-  let at = (WORD - total) / 2
-  let box = 0
-  return sets.map((set, index) => {
-    const room = ROOM[messyLetters[index]]
-    const off = at + (set.ink + gap) / 2 - set.shift - (box + room / 2)
-    at += set.ink + gap
-    box += room
-    return off
-  })
-}
-const ownSlots = slotsOf(messyLetters.map((letter) => own[letter]))
-
-/** The word as it first lands: blackletter, script, slab, mono italic, didone italic. */
-const opening = [
-  ['UnifrakturCook', 700],
-  ['Pacifico', 400],
-  ['Alfa Slab One', 400],
-  ['Space Mono', 400],
-  ['Playfair Display', 900],
-] as const
-
-type Sway = { amp: number; period: number; phase: number }
-/** Where a letter rests, askew, and how it slowly drifts about that: em and degrees. */
-type Drift = { x: number; y: number; turn: number; rock: Sway; bob: Sway }
-
-/** A seeded mess of `count` letters. Neighbours lean opposite ways, so it never reads as italic. */
-function messOf(seed: number, count: number): Drift[] {
-  const random = mulberry32(seed)
-  const sway = (amp: number, slowest: number, fastest: number): Sway => ({
-    amp,
-    period: fastest + random() * (slowest - fastest),
-    phase: random() * Math.PI * 2,
-  })
-  const first = random() > 0.5 ? 1 : -1
-  return Array.from({ length: count }, (_, index) => ({
-    x: jitter(random) * 0.02,
-    y: jitter(random) * 0.08,
-    turn: (index % 2 === 0 ? first : -first) * (4 + random() * 7),
-    rock: sway(3, 8, 5),
-    bob: sway(0.04, 7, 4.5),
-  }))
-}
-
-const swayAt = (sway: Sway, seconds: number) =>
-  sway.amp * Math.sin((seconds / sway.period) * Math.PI * 2 + sway.phase)
-
-/** Where a drifting letter is `seconds` in, for a font size of `em` px. */
-const driftPose = (drift: Drift, seconds: number, em: number): Pose => ({
-  x: drift.x * em,
-  y: (drift.y + swayAt(drift.bob, seconds)) * em,
-  turn: drift.turn + swayAt(drift.rock, seconds),
-  weight: 0,
-})
-
-const upright: Pose = { x: 0, y: 0, turn: 0, weight: 0 }
-/** A pose moved `off` em along the line, to its letter's slot. */
-const slotted = (pose: Pose, off: number, em: number): Pose => ({ ...pose, x: pose.x + off * em })
-const moveOf = (pose: Pose) =>
-  `translate(${pose.x.toFixed(2)}px, ${pose.y.toFixed(2)}px) rotate(${pose.turn.toFixed(2)}deg)`
-
-const tidySpring = springOf(swiftui.snappy)
-// Slumping back into the mess is slow and has no bounce; a face landing settles with a little.
-const relaxSpring = springOf(spring(0.9))
-const landSpring = springOf(swiftui.bouncy)
-const reelSpring = springOf(spring(0.14))
-/** A reel: how far above its place each new face comes in (em), and how its turns are timed (s). */
-const REEL_DROP = 0.3
-const REEL_TICK = 0.05
-const REEL_SLOWS = 0.036
-/** The turns a reel slows over, the turns the first reel makes, and how many more each next one. */
-const REEL_TAIL = 4
-const REEL_TURNS = 7
-const REEL_MORE = 3
 /**
  * An entrance the frame loop hasn't begun this long (ms) after it was due isn't coming, as the demo
  * is off screen: what would have entered is simply put in place.
  */
 const ENTERS_BY = 600
-/** A landed letter keeps its bouncy spring this long (s), then drifts on the slow one. */
-const LANDS_FOR = 1.2
-
-type Reel = { nextAt: number; left: number; final: Face }
-
-function showFace(glyph: HTMLElement, face: Face) {
-  glyph.style.fontFamily = `"${faceFamily(face)}", sans-serif`
-  glyph.style.fontWeight = String(face.weight)
-  glyph.style.fontStyle = face.italic ? 'italic' : 'normal'
-  glyph.style.fontSize = `${face.scale}em`
-}
-
-function MessyFaces() {
-  const word = useRef<HTMLButtonElement>(null)
-  const glyphs = useRef<(HTMLSpanElement | null)[]>([])
-  const reduce = useReducedMotion()
-  const canHover = useCanHover()
-  const tap = useTap()
-  const [first] = useState(() => messOf(1, MESSY.length))
-  const [field] = useState(() =>
-    createField(first.map((drift, index) => slotted(driftPose(drift, 0, 16), ownSlots[index], 16))),
-  )
-  const mess = useRef(first)
-  const seed = useRef(1)
-  const random = useRef(mulberry32(99))
-  const tidy = useRef(false)
-  const em = useRef(16)
-  const clock = useRef(0)
-  // The faces that arrived; until they have, the word stays in the page's own.
-  const [pool, setPool] = useState<readonly Face[]>([])
-  const shown = useRef<(Face | null)[]>(messyLetters.map(() => null))
-  const reels = useRef<(Reel | null)[]>(messyLetters.map(() => null))
-  const landed = useRef<number[]>(messyLetters.map(() => -10))
-  const entered = useRef(false)
-
-  useLayoutEffect(() => {
-    em.current = fontSizeOf(word.current)
-  }, [])
-  useEffect(() => {
-    let live = true
-    void loadFaces(MESSY).then((arrived) => {
-      if (live) setPool(arrived)
-    })
-    return () => {
-      live = false
-    }
-  }, [])
-
-  const show = (index: number, face: Face) => {
-    shown.current[index] = face
-    const glyph = glyphs.current[index]
-    if (glyph) showFace(glyph, face)
-  }
-
-  /** Each letter's slot for the faces the word shows, or is spinning to. */
-  const slots = () =>
-    slotsOf(
-      messyLetters.map((letter, index) =>
-        setOf(reels.current[index]?.final ?? shown.current[index], letter),
-      ),
-    )
-
-  /** A new face for every letter: five kinds of type, none the kind its letter shows now. */
-  const deal = (): (Face | null)[] => {
-    const hand = () => {
-      const kinds = new Set<string>()
-      return messyLetters.map((_, index) => {
-        const now = shown.current[index]
-        const fresh = pool.filter((face) => !kinds.has(face.kind) && face.kind !== now?.kind)
-        const from = fresh.length > 0 ? fresh : pool.filter((face) => face !== now)
-        const face = from[Math.floor(random.current() * from.length)] ?? now
-        if (face) kinds.add(face.kind)
-        return face
-      })
-    }
-    // Dealt again, a few times at most, until the five together fill the word's width.
-    let dealt = hand()
-    for (let tries = 0; tries < 12; tries++) {
-      if (fillsWord(dealt.map((face, index) => setOf(face, messyLetters[index])))) break
-      dealt = hand()
-    }
-    return dealt
-  }
-
-  const dealOpening = () =>
-    opening.map(
-      ([family, weight]) =>
-        pool.find((face) => face.family === family && face.weight === weight) ?? pool[0] ?? null,
-    )
-
-  const setStill = () => {
-    const offs = slots()
-    for (const [index, drift] of mess.current.entries()) {
-      const glyph = glyphs.current[index]
-      const pose = tidy.current ? upright : driftPose(drift, 0, em.current)
-      if (glyph) glyph.style.transform = moveOf(slotted(pose, offs[index], em.current))
-    }
-  }
-
-  /**
-   * Sets every letter spinning through faces, to stop on `finals` one after another. A letter has
-   * one reel, so spinning a spinning word only gives it new faces to stop on.
-   */
-  const spin = (finals: (Face | null)[]) => {
-    for (const [index, final] of finals.entries()) {
-      if (!final) continue
-      if (reduce) {
-        show(index, final)
-        continue
-      }
-      reels.current[index] = {
-        nextAt: reels.current[index]?.nextAt ?? clock.current,
-        left: REEL_TURNS + index * REEL_MORE,
-        final,
-      }
-    }
-    if (reduce) setStill()
-  }
-
-  // With reduced motion the word is simply set in its faces as they arrive.
-  useEffect(() => {
-    if (!reduce || pool.length === 0 || entered.current) return
-    entered.current = true
-    for (const [index, face] of dealOpening().entries()) if (face) show(index, face)
-    setStill()
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- runs once, as the faces arrive
-  }, [reduce, pool])
-
-  // Off screen the loop doesn't run, so nothing spins in: the word is simply set in its faces, where
-  // the loop finds it when it comes into view.
-  useEffect(() => {
-    if (reduce || pool.length === 0) return
-    const timer = setTimeout(() => {
-      if (entered.current) return
-      entered.current = true
-      for (const [index, face] of dealOpening().entries()) if (face) show(index, face)
-      const offs = slots()
-      for (const [index, drift] of mess.current.entries())
-        setPose(field, index, slotted(driftPose(drift, 0, em.current), offs[index], em.current))
-      setStill()
-    }, LAND_AT + ENTERS_BY)
-    return () => clearTimeout(timer)
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- runs once, as the faces arrive
-  }, [reduce, pool])
-
-  // One loop moves every letter: toward the drifting mess, straight while it is pointed at, and
-  // upright in its place while its reel turns.
-  useFrames(
-    word,
-    (dt, seconds) => {
-      clock.current = seconds
-      // The entrance: once the paragraph is in and the faces are here, the word spins into them.
-      if (!entered.current && pool.length > 0 && seconds >= LAND_AT / 1000) {
-        entered.current = true
-        spin(dealOpening())
-      }
-      const offs = slots()
-      for (const [index, drift] of mess.current.entries()) {
-        const reel = reels.current[index]
-        if (reel && seconds >= reel.nextAt) {
-          reel.left -= 1
-          const last = reel.left <= 0
-          const others = pool.filter((face) => face !== shown.current[index])
-          show(
-            index,
-            last
-              ? reel.final
-              : (others[Math.floor(random.current() * others.length)] ?? reel.final),
-          )
-          // Each face comes down into place from just above, as a reel's next symbol does.
-          setPose(field, index, { y: -REEL_DROP * em.current })
-          setSpeed(field, index, { y: 0 })
-          if (last) {
-            reels.current[index] = null
-            landed.current[index] = seconds
-          } else
-            reel.nextAt = seconds + REEL_TICK + Math.max(0, REEL_TAIL - reel.left + 1) * REEL_SLOWS
-        }
-        const turning = reels.current[index] !== null
-        const target = slotted(
-          turning || tidy.current ? upright : driftPose(drift, seconds, em.current),
-          offs[index],
-          em.current,
-        )
-        stepLetter(
-          field,
-          index,
-          target,
-          turning
-            ? reelSpring
-            : tidy.current
-              ? tidySpring
-              : seconds - landed.current[index] < LANDS_FOR
-                ? landSpring
-                : relaxSpring,
-          dt,
-        )
-        const glyph = glyphs.current[index]
-        if (glyph) glyph.style.transform = moveOf(poseOf(field, index))
-      }
-    },
-    !reduce,
-  )
-
-  const setTidy = (on: boolean) => {
-    tidy.current = on
-    if (reduce) setStill()
-  }
-
-  const press = () => {
-    wakeSound()
-    tap()
-    if (pool.length === 0) return
-    // A new mess to settle into, and new faces to stop on.
-    seed.current += 1
-    mess.current = messOf(seed.current, MESSY.length)
-    spin(deal())
-  }
-
-  return (
-    <Lead>
-      {messyHead}
-      <button
-        ref={word}
-        type="button"
-        aria-label={MESSY}
-        onClick={press}
-        onPointerEnter={(event) => {
-          if (canHover && event.pointerType === 'mouse') setTidy(true)
-        }}
-        onPointerLeave={() => setTidy(false)}
-        onFocus={(event) => {
-          if (event.currentTarget.matches(':focus-visible')) setTidy(true)
-        }}
-        onBlur={() => setTidy(false)}
-        className="inline-block cursor-pointer rounded-sm align-baseline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus-ring"
-      >
-        {messyLetters.map((letter, index) => (
-          // The letter's room: a fixed width with no height of its own, so whatever face lands in
-          // it sits on the line's baseline and the line stays as it is.
-          <span
-            key={index}
-            aria-hidden="true"
-            className="inline-block text-center [line-height:0]"
-            style={{ width: `${ROOM[letter]}em` }}
-          >
-            <span
-              ref={(element) => {
-                glyphs.current[index] = element
-              }}
-              className="-mx-[1em] inline-block will-change-transform"
-              style={{
-                transform: moveOf(slotted(driftPose(first[index], 0, 16), ownSlots[index], 16)),
-              }}
-            >
-              {letter}
-            </span>
-          </span>
-        ))}
-      </button>
-      {messyTail}
-    </Lead>
-  )
-}
 
 // =============================================================================================
 // "wow", popped
@@ -442,8 +65,6 @@ function MessyFaces() {
 const [popHead, popTail] = around(aboutCopy.taste, 'wow')
 const POP_AT = 900
 const popSpring = cssSpring(swiftui.bouncy)
-const fills = ['soap bubble', 'holo foil', 'pearl', 'oil slick', 'abalone', 'titanium'] as const
-type Fill = (typeof fills)[number]
 /**
  * The fill's band is 2.2 times the word wide, and a background position of 100% slides it by
  * 1.2 words, so this many percent is one whole loop.
@@ -462,7 +83,6 @@ const GLINT_AWAY = glintAt(-0.4)
 
 function WowPop() {
   const wave = useRef<WaveHandle>(null)
-  const [fill, setFill] = useState<Fill>(fills[0])
   // When the demo mounted: the box remounts the word as it nears the screen, and only a word
   // mounted before the pop is due pops in.
   const [born] = useState(() => performance.now())
@@ -473,7 +93,6 @@ function WowPop() {
         <Para>
           {popHead}
           <IridescentWord
-            fill={fill}
             born={born}
             onPress={(element) => {
               wakeSound()
@@ -484,18 +103,20 @@ function WowPop() {
           {popTail}
         </Para>
       </GlimmBox>
-      <ChoiceChips label="Fill" options={fills} value={fill} onChange={setFill} />
     </div>
   )
 }
 
-/** "wow" in an iridescent fill that never stops sliding, with a sheen that crosses it. */
+/**
+ * "wow" in holographic foil that never stops sliding, with a sheen that crosses it. Holo foil is
+ * the only fill now; `fill` is still accepted from callers written when there were six, and does
+ * nothing.
+ */
 export function IridescentWord({
-  fill,
   born,
   onPress,
 }: {
-  fill: Fill
+  fill?: string
   born: number
   onPress: (element: HTMLElement) => void
 }) {
@@ -559,7 +180,6 @@ export function IridescentWord({
     <button
       ref={ref}
       type="button"
-      data-fill={fill.replace(' ', '-')}
       onClick={(event) => {
         // The light catches it: the fill rushes on, at most this fast however often it is pressed.
         state.current.rush = RUSH
@@ -1101,22 +721,12 @@ function MagnetLetters() {
 
 export const concepts: InlineConcept[] = [
   {
-    id: 'ink-messy-tidies',
-    name: 'Messy, in five typefaces',
-    lens: 'Motion',
-    note: '“messy” is set in five kinds of type at once (blackletter, script, slab, mono, didone to begin with), some bold, some light, some italic, each letter askew and drifting slowly where it sits. Press it and every letter spins through faces like a slot machine’s reels, stopping one after another on five new ones. Point at it (or tab to it) and the letters straighten up.',
-    changed:
-      'The coloured letters were too like the fridge magnets, so each letter is now a different kind of typeface, weight and slant, in the text’s own ink. A press no longer shakes the word: the letters reel through faces and settle on a new set.',
-    credits: `Faces from Google Fonts (all OFL): ${[...new Set(faces.map((face) => face.family))].join(', ')}.`,
-    Demo: MessyFaces,
-  },
-  {
     id: 'ink-wow-pop',
     name: '“wow”, popped',
     lens: 'Motion',
-    note: 'The last beat: “wow” in an iridescent fill whose hues never stop sliding, with a sheen crossing it. Hover to tilt it under the pointer. Press it and a glimm wave rises out of the word and spreads through the paragraph, bending the text as it passes where the browser draws HTML into a canvas (Chrome 157 and later); elsewhere the band of colour passes over still text. Six fills to pick from under it. glimm has no setting for a wave that starts at a point: its band always enters at an edge of its box. So the box’s foot sits under “wow” and a deeply curved band comes up through the word first.',
+    note: 'The last beat: “wow” in holographic foil, tinted steel whose flashes of pink, aqua, lilac and peach never stop sliding, with a mirror’s bright line across the letters and a sheen crossing them now and then. Hover to tilt it under the pointer. Press it and a glimm wave rises out of the word and spreads through the paragraph, bending the text as it passes where the browser draws HTML into a canvas (Chrome 157 and later); elsewhere the band of colour passes over still text. glimm has no setting for a wave that starts at a point: its band always enters at an edge of its box. So the box’s foot sits under “wow” and a deeply curved band comes up through the word first.',
     changed:
-      'The wave now comes out of “wow” itself, as an arc that grows from the word and fades as it spreads, where it used to cross from the paragraph’s right edge. The fill is a traditional iridescent one, with six to pick from; a press no longer swaps it, the fill just rushes on.',
+      'Holo foil is now the fill and the other five are gone with their chips. Its plain silver stops, which read as grey ink on the light wall, are now tinted steel under a mirror’s bright line, so it reads as foil in both themes without turning into a rainbow.',
     credits: 'glimm by Noman (MIT).',
     Demo: WowPop,
   },
@@ -1125,8 +735,6 @@ export const concepts: InlineConcept[] = [
     name: 'Fridge magnets to play with',
     lens: 'Motion',
     note: '“playing around” is spelled in fridge magnets: moulded plastic letters with a rounded, glossy edge and a soft shadow on the wall, stuck on one after another as the paragraph comes in, then rocking very slightly. Brush the pointer through them to shove them about, drag one off and leave it somewhere (they go back by themselves after a few seconds, or on Escape), click one to flick it into a spin; Enter hops them and the arrow keys shove them from the keyboard.',
-    changed:
-      'The sticker letters are now fridge magnets with real depth, and the Fridge-magnet “Imo” card was merged into this one: the magnets spell “playing around”, not the name. They are stuck on one by one, and a drag now picks one up and moves it.',
     credits: 'Corben by Vernon Adams (OFL, Google Fonts).',
     Demo: MagnetLetters,
   },

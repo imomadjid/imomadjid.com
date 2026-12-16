@@ -15,8 +15,6 @@ import type { InlineConcept } from '../kit'
 import { playing, useLive } from '../type/b-ambient'
 import { SteveGlasses } from '../type/b-glasses'
 import { InflatedWord } from '../type/b-inflate'
-import { Mushroom } from '../type/b-mushrooms'
-import type { MushroomKind } from '../type/b-mushrooms'
 import {
   ChoiceChips,
   LAND_AT,
@@ -148,148 +146,6 @@ function InflatedWow() {
       </Para>
       <ChoiceChips label="Balloon" options={balloons} value={balloon} onChange={setBalloon} />
     </div>
-  )
-}
-
-// ---------------------------------------------------------------------------------------------
-// Mycelium on "messy": Fungal's grow axis sprouts filaments off the stems, and mushrooms come up.
-
-const fungal = { display: 'swap' } satisfies FontFaceDescriptors
-
-type Sprout = {
-  kind: MushroomKind
-  /** Its foot, in em from the word's left edge. */
-  x: number
-  /** Its height in em. */
-  size: number
-  /** The way it leans, in degrees. */
-  lean: number
-  /** Comes up only once the mould has taken over. */
-  wild?: boolean
-  /** Its sway's period in seconds. */
-  sway: number
-}
-// Fungal's "messy" is 3.22em wide: m to 0.97, e to 1.59, s to 2.11, s to 2.63, y to 3.22.
-const sprouts: Sprout[] = [
-  { kind: 'agaric', x: 0.3, size: 0.82, lean: -9, sway: 5.2 },
-  { kind: 'bell', x: 1.86, size: 0.6, lean: 6, sway: 4.4 },
-  { kind: 'bolete', x: 3.02, size: 0.7, lean: 13, sway: 6.1 },
-  { kind: 'bell', x: 0.72, size: 0.46, lean: 10, sway: 4.8, wild: true },
-  { kind: 'agaric', x: 1.29, size: 0.54, lean: -5, sway: 5.6, wild: true },
-  { kind: 'bolete', x: 2.39, size: 0.48, lean: -11, sway: 5, wild: true },
-]
-/** Where the mushrooms' feet are, in em above the baseline: just inside the letters' tops. */
-const FOOT = 0.47
-const CREPT = 330
-const OVERGROWN = 900
-// Growth has no momentum: it eases out, slower coming than going.
-const creep: Transition = { duration: 1.6, ease: [0.2, 0.7, 0.3, 1] }
-const overgrow: Transition = { duration: 1.2, ease: [0.2, 0.7, 0.3, 1] }
-
-function FungalMessy() {
-  useFontFace('Fungal', labAsset('fonts/fungal-vf.woff2'), fungal)
-  const reduced = useReducedMotion()
-  const canHover = useCanHover()
-  const button = useRef<HTMLButtonElement>(null)
-  const live = useLive(button)
-  const [landed, setLanded] = useState(false)
-  const [hovered, setHovered] = useState(false)
-  const [kept, setKept] = useState(false)
-  const stage = !landed ? 'bare' : hovered || kept ? 'over' : 'crept'
-  const grow = useMotionValue(0)
-  const settings = useTransform(grow, (value) => axes({ grow: value, THCK: 300 }))
-
-  // With reduced motion it is there at once, mushrooms and all.
-  useEffect(() => {
-    const timer = window.setTimeout(() => setLanded(true), reduced ? 0 : LAND_AT)
-    return () => window.clearTimeout(timer)
-  }, [reduced])
-
-  // The mould: it creeps in, then breathes a little by itself, and takes the word over on hover.
-  useEffect(() => {
-    if (stage === 'bare') return
-    const to = stage === 'over' ? OVERGROWN : CREPT
-    if (reduced) {
-      grow.set(to)
-      return
-    }
-    let breathing: { stop: () => void } | undefined
-    let stopped = false
-    const first = animate(grow, to, stage === 'over' ? overgrow : creep)
-    if (stage === 'crept' && live)
-      void first.then(() => {
-        if (stopped) return
-        breathing = animate(grow, [CREPT, CREPT + 130], {
-          duration: 4.2,
-          ease: 'easeInOut',
-          repeat: Infinity,
-          repeatType: 'mirror',
-        })
-      })
-    return () => {
-      stopped = true
-      first.stop()
-      breathing?.stop()
-    }
-  }, [grow, live, reduced, stage])
-
-  const [before, after] = split(aboutCopy.intro, 'messy')
-  return (
-    <Lead>
-      {before}
-      <button
-        ref={button}
-        type="button"
-        aria-pressed={kept}
-        className="relative isolate inline cursor-default rounded-sm text-[oklch(0.5_0.14_150)] outline-offset-4 select-none [-webkit-touch-callout:none] focus-visible:outline-2 focus-visible:outline-focus-ring dark:text-[oklch(0.84_0.17_150)]"
-        style={playing(live)}
-        onPointerEnter={(event) => {
-          if (canHover && event.pointerType === 'mouse') setHovered(true)
-        }}
-        onPointerLeave={() => setHovered(false)}
-        // A click, a tap or Enter keeps it overgrown, and the next lets it recede.
-        onClick={() => setKept(!kept)}
-      >
-        {/* Sits on the baseline at the word's left edge; the mushrooms are placed from it, behind
-            the letters, so each comes up out of the top of one. */}
-        <span aria-hidden="true" className="relative -z-10 inline-block h-0 w-0 align-baseline">
-          {sprouts.map((sprout, index) => {
-            const up = sprout.wild ? stage === 'over' : stage !== 'bare'
-            return (
-              <motion.span
-                key={sprout.x}
-                className="absolute block h-0 w-0 origin-bottom"
-                style={{ left: `${sprout.x}em`, bottom: `${FOOT}em` }}
-                initial={false}
-                animate={{ scale: !up ? 0 : stage === 'over' && !sprout.wild ? 1.22 : 1 }}
-                transition={
-                  reduced
-                    ? { duration: 0 }
-                    : { ...toMotion(swiftui.bouncy), delay: up ? 0.25 + index * 0.11 : 0 }
-                }
-              >
-                <span
-                  className="type-b-sway absolute bottom-0 left-0 block h-0 w-0"
-                  style={cssVars({ '--lean': `${sprout.lean}deg`, '--sway': `${sprout.sway}s` })}
-                >
-                  <Mushroom kind={sprout.kind} height={sprout.size} />
-                </span>
-              </motion.span>
-            )
-          })}
-        </span>
-        <motion.span
-          style={{
-            fontFamily: "'Fungal', sans-serif",
-            // Fungal is drawn on Bitstream Vera, whose x-height (0.547) is Allo's already.
-            fontVariationSettings: settings,
-          }}
-        >
-          messy
-        </motion.span>
-      </button>
-      {after}
-    </Lead>
   )
 }
 
@@ -671,15 +527,6 @@ export const concepts: InlineConcept[] = [
     Demo: InflatedWow,
   },
   {
-    id: 'type-fungal-messy',
-    name: 'Mycelium on “messy”',
-    lens: 'Type play',
-    note: '“messy” has gone off: it is set in Fungal, moss green, its mould breathing in and out, and three small mushrooms have come up out of its letters and sway. Hover and the mould takes the word over: the filaments run, the mushrooms grow and three more sprout; leave and it recedes. A click, a tap or Enter keeps it overgrown, and the next lets it go.',
-    credits:
-      'Fungal by Hjalmar Nordwall (Bitstream Vera licence), self-hosted. The mushrooms are original drawings.',
-    Demo: FungalMessy,
-  },
-  {
     id: 'type-fast-paced',
     name: 'Fast-paced, never still',
     lens: 'Type play',
@@ -691,8 +538,6 @@ export const concepts: InlineConcept[] = [
     name: 'Steve Jobs, in Apple’s old serif',
     lens: 'Type play',
     note: 'Steve’s round glasses lead his name as a small line icon, its lenses as tall as the lowercase and standing on the baseline. The name and his phrase are set in Instrument Serif, the open face nearest Apple Garamond, the name over Apple’s six colours. As the paragraph lands the glasses drop onto the line, the name pulls tight as the old ads set it, and the colours draw in. Hover pushes the glasses up the nose and thickens the colours.',
-    changed:
-      'The glasses are redrawn as a line icon in Tabler’s manner (24 unit grid, 2 unit stroke, round ends, no fill) in place of the tinted lenses with their reflections and passing glint. The sentence is the new Academy copy and the wording chips are gone.',
     credits:
       'Instrument Serif by Rodrigo Fuenzalida and Jordan Egstad (OFL), self-hosted. The glasses are an original drawing, not a Tabler icon. The six colours are the old Apple logo’s, as plain bands; no Apple artwork is used.',
     Demo: SteveSerif,

@@ -3,15 +3,16 @@ import type { KeyboardEvent, PointerEvent, ReactNode } from 'react'
 import { useEffect, useRef } from 'react'
 
 import type { CompareStageName } from '#/lib/glass-compare'
-import { compareStages, moduleLayout } from '#/lib/glass-compare'
+import { compareStages, photosLayout } from '#/lib/glass-compare'
 import { tw } from '#/lib/tw'
 
 // The Pseudo Glass essay's comparison: iOS 27's Liquid Glass captured in the simulator against
 // pseudo glass drawn here, with a line to drag between them, after bencho.dev's Image compare.
-// Both halves share the simulator's wallpaper and its SF Symbols (tools/glass-compare captures
+// The scene is the iOS 27 Photos viewer's controls over Imo's photo of a street in Tokyo. Both
+// halves share the photo and the simulator's SF Symbols and title (tools/glass-compare captures
 // them apart, the symbols with their alpha), so the glass is all that differs. Each theme shows
-// its own captures, and the CSS glass follows the theme on its own; a phone shows the iPhone's
-// wallpaper and anything from `sm` up the MacBook Pro's.
+// its own captures, and the CSS glass follows the theme on its own; a phone shows a stage cut
+// for its width and anything from `sm` up a wider one.
 
 const files = import.meta.glob<string>('../assets/glass-compare/*.webp', {
   query: '?url',
@@ -19,53 +20,62 @@ const files = import.meta.glob<string>('../assets/glass-compare/*.webp', {
   eager: true,
 })
 
-function capture(stage: CompareStageName, theme: 'light' | 'dark', layer: string) {
-  const url = files[`../assets/glass-compare/${stage}-${theme}-${layer}.webp`]
-  if (url === undefined) throw new Error(`No glass capture ${stage}-${theme}-${layer}`)
+function capture(name: string) {
+  const url = files[`../assets/glass-compare/${name}.webp`]
+  if (url === undefined) throw new Error(`No glass capture ${name}`)
   return url
 }
 
+const frame = tw('pointer-events-none absolute inset-0 size-full select-none')
+
 /** A capture for each theme, one shown at a time; the hidden one isn't loaded. */
 function Themed({ stage, layer }: { stage: CompareStageName; layer: string }) {
-  const image = tw('pointer-events-none absolute inset-0 size-full select-none')
   return (
     <>
       <img
-        src={capture(stage, 'light', layer)}
+        src={capture(`${stage}-light-${layer}`)}
         alt=""
         loading="lazy"
         decoding="async"
         draggable={false}
-        className={`${image} dark:hidden`}
+        className={`${frame} dark:hidden`}
       />
       <img
-        src={capture(stage, 'dark', layer)}
+        src={capture(`${stage}-dark-${layer}`)}
         alt=""
         loading="lazy"
         decoding="async"
         draggable={false}
-        className={`${image} hidden dark:block`}
+        className={`${frame} hidden dark:block`}
       />
     </>
   )
 }
 
-/** The CSS half: the wallpaper, the site's static glass where the fixture's modules are, then
- *  the symbols. Lengths are in stage points, scaled to the box by `--u`. */
+/** The CSS half: the photo, the same in both themes, the site's static glass where the
+ *  fixture's controls are, then the symbols. Lengths are in stage points, scaled to the box by
+ *  `--u`. */
 function PseudoGlassStage({ stage }: { stage: CompareStageName }) {
   const at = (points: number) => `calc(var(--u) * ${points})`
   return (
     <>
-      <Themed stage={stage} layer="backdrop" />
-      {moduleLayout(compareStages[stage]).map((module) => (
+      <img
+        src={capture(`${stage}-backdrop`)}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        draggable={false}
+        className={frame}
+      />
+      {photosLayout(compareStages[stage]).map((control) => (
         <span
-          key={`${module.x},${module.y}`}
+          key={`${control.x},${control.y}`}
           className="absolute rounded-full glass-surface shadow-glass"
           style={{
-            left: at(module.x),
-            top: at(module.y),
-            width: at(module.width),
-            height: at(module.height),
+            left: at(control.x),
+            top: at(control.y),
+            width: at(control.width),
+            height: at(control.height),
           }}
         />
       ))}
@@ -273,7 +283,7 @@ function CompareSlider({
   }
 
   const tag = tw(
-    'pointer-events-none absolute top-3 rounded-full bg-black/36 px-3 py-1 text-xs font-medium text-white backdrop-blur-[10px] transition-opacity duration-120 data-off:opacity-0 motion-reduce:transition-none',
+    'pointer-events-none absolute top-1/2 -translate-y-1/2 rounded-full bg-black/36 px-3 py-1 text-xs font-medium text-white backdrop-blur-[10px] transition-opacity duration-120 data-off:opacity-0 motion-reduce:transition-none',
   )
 
   return (
@@ -381,8 +391,9 @@ export function GlassCompare() {
         <CompareStageView stage="desktop" />
       </div>
       <figcaption className="mt-3 px-4 text-sm text-neutral-400 dark:text-neutral-500">
-        iOS 27 in the simulator on the left, pseudo glass on the right. Both halves use the same
-        wallpaper and SF Symbols, captured from the simulator, so the glass is the only difference.
+        The Photos app's controls in iOS 27 on the left, pseudo glass on the right. Both halves use
+        the same photo and SF Symbols, captured from the simulator, so the glass is the only
+        difference.
       </figcaption>
     </figure>
   )

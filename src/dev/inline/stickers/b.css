@@ -1,52 +1,12 @@
 /* CSS for the concepts in stickers-b.tsx. Every class and keyframe is prefixed
    `stickers-b-`. */
 
-/* A die-cut sticker's vinyl. It lies flat on the page: a hairline where its edge meets the paper
-   and almost no shadow, as a thin vinyl casts. Under a hover it lifts a little. */
-.stickers-b-holo-vinyl {
-  filter: drop-shadow(0 0 0.5px rgb(0 0 0 / 0.28)) drop-shadow(0 0.6px 0.7px rgb(0 0 0 / 0.22))
-    drop-shadow(0 2px 3px rgb(0 0 0 / 0.1));
-  transition: filter 240ms cubic-bezier(0.2, 0, 0, 1);
-}
-:root.dark .stickers-b-holo-vinyl {
-  filter: drop-shadow(0 0.6px 0.8px rgb(0 0 0 / 0.7)) drop-shadow(0 2px 5px rgb(0 0 0 / 0.55));
-}
-/* A small die-cut sticker (apple-stickers.tsx): the same hairline and contact shadow. */
+/* A small die-cut sticker (wwdc25-stickers.tsx): a hairline where its edge meets the paper and a
+   soft contact shadow, as a thin vinyl casts. */
 .stickers-b-cut {
   filter: drop-shadow(0 0 0.5px rgb(0 0 0 / 0.3)) drop-shadow(0 0.6px 0.8px rgb(0 0 0 / 0.2))
     drop-shadow(0 1.5px 2.5px rgb(0 0 0 / 0.1));
 }
 :root.dark .stickers-b-cut {
   filter: drop-shadow(0 0.6px 0.8px rgb(0 0 0 / 0.7)) drop-shadow(0 2px 4px rgb(0 0 0 / 0.5));
-}
-/* Holographic film (holo-film.tsx): pale at rest, and vivid only under the pointer's light. */
-.stickers-b-film-lit {
-  opacity: 0;
-  transition: opacity 320ms ease;
-}
-.stickers-b-film-glare {
-  opacity: 0.7;
-  transition: opacity 320ms ease;
-}
-@media (hover: hover) and (pointer: fine) {
-  .stickers-b-holo:hover .stickers-b-holo-vinyl {
-    filter: drop-shadow(0 0 0.5px rgb(0 0 0 / 0.26)) drop-shadow(0 1px 1px rgb(0 0 0 / 0.18))
-      drop-shadow(0 5px 7px rgb(0 0 0 / 0.14));
-  }
-  :root.dark .stickers-b-holo:hover .stickers-b-holo-vinyl {
-    filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.6)) drop-shadow(0 6px 9px rgb(0 0 0 / 0.55));
-  }
-  .stickers-b-film-host:hover .stickers-b-film-lit {
-    opacity: 0.7;
-  }
-  .stickers-b-film-host:hover .stickers-b-film-glare {
-    opacity: 1;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .stickers-b-holo-vinyl,
-  .stickers-b-film-lit,
-  .stickers-b-film-glare {
-    transition: none;
-  }
 }

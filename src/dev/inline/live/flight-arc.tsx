@@ -263,7 +263,8 @@ function Flight({ city }: { city: City }) {
             <circle cx={FROM.x} cy={FROM.y} r={2} className="livea-flight-from" />
             <circle cx={TO.x} cy={TO.y} r={2} className="livea-flight-to" />
             <g ref={plane} style={{ opacity: 0 }}>
-              {/* The plane's white rim, as a die-cut sticker has: the same outline, stroked. */}
+              {/* The plane's rim, as a die-cut sticker has: the same outline, stroked (white on the
+                  light page, the page's own dark on the dark one). */}
               <path d={PLANE} className="livea-flight-rim" />
               <path d={PLANE} className="livea-flight-plane" />
             </g>

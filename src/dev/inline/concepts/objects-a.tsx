@@ -2,20 +2,20 @@ import type { InlineConcept } from '../kit'
 import { globeDemo } from '../objects/globe'
 import { waveDemo } from '../objects/wave'
 
-// The "objects" batch, part one: Jakarta's globe and the hello.
+// The "objects" batch, part one: the globe before "Jakarta" and the hello.
 
 export const concepts: InlineConcept[] = [
   {
     id: 'objects-globe',
-    name: 'The Earth, lit as it is now, that dives to Jakarta',
+    name: 'The Earth as a map, before “Jakarta”, that dives to the bay',
     lens: '3D objects',
-    note: 'A small photographic Earth after “Jakarta”, the city marked and facing you, swaying a little. It is lit as the planet is at this minute: daylight where the sun is up, city lights where it isn’t, so by Jakarta’s evening the night comes across it. Hover for Jakarta’s time. Press it and it lifts out of the line into a round window and dives: the whole globe, then Indonesia, then Java, then the bay Jakarta sits on, one sphere all the way down. There you can drag the map, zoom with the wheel or a pinch (or + and −), and move it with the arrow keys; press it again, press outside or Escape to fly back out. Of the two map ideas I think this is the stronger: at text size a whole Earth reads at a glance where a patch of coast takes a second look, and the dive shows the same places the other card does in one move. The view before the word is the quieter one, and the one that sits in the text as the Texas mark does.',
+    note: 'A small globe leads “Jakarta”, drawn as Apple Maps draws the world: soft blue sea, pale land, green where it is forest or park, thin borders, and in dark mode Apple’s own deep navy sea and dark teal land. Jakarta is marked and faces you, and the globe sways a little either side of it. Hover for Jakarta’s time. Press it and it lifts out of the line into a round window and dives in one motion: the whole globe, Indonesia, Java, then the bay Jakarta sits on, with the main roads coming in as you near the city. There you can drag the map, zoom with the wheel or a pinch (or + and −), and move it with the arrow keys; press the map, press the globe in the line, press outside or Escape and it flies back into the word.',
     changed:
-      'Combined with the Jakarta map: the dotted cobe globe is now a textured Earth, and a press no longer stops at a big globe but dives through Indonesia and Java to the same satellite view of Jakarta’s bay the map card uses. The day and night are now a real line across the planet, not one look for the whole ball.',
+      'The satellite Earth is now a vector map in Apple Maps’ colours, light and dark, from the globe down to Jakarta’s roads, and it sits before “Jakarta” instead of after it. The lift and the dive are one spring-driven motion that overlap rather than run one after the other, and the way back flies home without stopping at the whole globe.',
     needs:
-      'A place on the site for the imagery credit (CC BY 4.0 asks for one wherever the pictures show). The sea’s colour in the closer views is painted from charted depth, and Jakarta’s own night lights are drawn finer than the satellite measures them.',
+      'The OpenStreetMap credit (“© OpenStreetMap contributors”, ODbL) goes on a credits page. Which land is green, bare or built up is estimated from satellite colour, not taken from a land-cover dataset, so the parks and forest are close but not exact. I dropped the day and night line, since a map in flat colours is a drawing rather than a photo of the planet as it is now; only the hover says whether it is day in Jakarta. It can come back as a soft shade if you miss it.',
     credits:
-      'NASA Earth Observatory, Blue Marble: Next Generation and Black Marble (Suomi NPP VIIRS), public domain; Sentinel-2 cloudless 2016 by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016), CC BY 4.0, s2maps.eu; contains modified Copernicus Sentinel data 2024-2026; relief and sea depth from Mapzen/AWS Terrain Tiles.',
+      'Natural Earth (public domain); © OpenStreetMap contributors, ODbL, via OpenFreeMap and OpenMapTiles; land cover estimated from NASA Blue Marble: Next Generation (public domain), Sentinel-2 cloudless 2016 by EOX IT Services GmbH (CC BY 4.0, s2maps.eu) and Copernicus Sentinel data 2016 and 2024-2026; colours after Apple Maps.',
     Demo: globeDemo,
   },
   {

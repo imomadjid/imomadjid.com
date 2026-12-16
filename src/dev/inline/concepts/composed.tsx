@@ -1,14 +1,17 @@
 import { Fragment, useRef } from 'react'
 import type { ReactNode, Ref } from 'react'
 
+import { cn } from '#/lib/utils'
+
 import { AcademyStickers } from '../composed/academy'
-import { WebAndMobile } from '../composed/devices'
+import { PokeAvatar } from '../composed/avatar'
+import { AppleDevice } from '../composed/devices'
 import { FastWord } from '../composed/fast'
+import { GlowPhrase } from '../composed/glow'
 import { FigmaHowWord } from '../composed/how'
 import { MagnetPhrase } from '../composed/magnets'
-import { MessyWord } from '../composed/messy'
+import { MessyBomb } from '../composed/messy'
 import { ACADEMY_SHIPS, usePills } from '../composed/pills'
-import { PressedPhrase } from '../composed/press'
 import { InsanelyGreat, SteveJobs } from '../composed/steve'
 import { useTimeline } from '../composed/timeline'
 import { useTrio } from '../composed/trio'
@@ -17,7 +20,10 @@ import { GlimmBox } from '../ink/glimm-box'
 import type { WaveHandle } from '../ink/glimm-box'
 import { Lead, Para, aboutCopy } from '../kit'
 import type { InlineConcept } from '../kit'
-import { EarthZoom } from '../live/earth-zoom'
+import { WeatherWord, shownFor } from '../live/weather'
+import { useJakartaWeather } from '../live/weather-data'
+import { DraftingPage } from '../objects/docdraft'
+import { JakartaGlobe } from '../objects/globe'
 import { WavingHand } from '../objects/wave'
 import { LogoName } from '../stickers/logo-morph'
 import { useCalm } from '../work/live'
@@ -26,12 +32,12 @@ import type { CompanyKey } from '../work/shared'
 // Whole drafts of the About section, all four paragraphs, with the treatments Imo loved set
 // into the copy together: every one of them, and an edit of about half. Each treatment is its
 // concept's own component; where a concept only exists as a whole paragraph, `../composed/`
-// holds its inline cut.
+// holds the word alone, built from the concept's own parts.
 
 /**
  * `text` with each of `anchors`' phrases, in the order they come in it, replaced by its node.
- * Each phrase is looked for after the one before it, so “design” and then “design engineer” find
- * the first and the last.
+ * Each phrase is looked for after the one before it, so “design” and then “design engineer.”
+ * find the first and the last.
  */
 function set(text: string, anchors: Record<string, ReactNode>) {
   const parts: ReactNode[] = []
@@ -50,12 +56,23 @@ type Pill = (company: CompanyKey, below?: boolean) => ReactNode
 /** Which draft: every anchor, or the edit. */
 type Draft = { all: boolean }
 
+/** “Jakarta”, led by the globe, and in the full draft in its own weather. One unbreakable unit. */
+function Jakarta({ all }: Draft) {
+  const weather = useJakartaWeather()
+  return (
+    <span className="whitespace-nowrap">
+      <JakartaGlobe />
+      {all ? <WeatherWord shown={shownFor(weather)} /> : 'Jakarta'}
+    </span>
+  )
+}
+
 function Intro({ all }: Draft) {
   const trio = useTrio()
   return (
-    // Its own stacking context, so Jakarta's picture lies under its text and over the page;
-    // `type-disc` holds the one accent the disciplines' conclusion takes.
-    <Lead className="type-disc isolate">
+    // Its own stacking context, so Jakarta's sky lies under its word and over the page; the
+    // trio's tones hold the marks' rose, which the hearts share.
+    <Lead className={cn('isolate', trio.tones)}>
       {set(aboutCopy.intro, {
         ...(all && {
           Hey: (
@@ -66,13 +83,12 @@ function Intro({ all }: Draft) {
           ),
         }),
         Imo: <LogoName />,
-        Jakarta: <EarthZoom />,
-        ...(all && { 'fast-paced': <FastWord />, messy: <MessyWord /> }),
+        Jakarta: <Jakarta all={all} />,
+        ...(all && { 'fast-paced': <FastWord />, messy: <MessyBomb /> }),
         design: trio.word(0),
         engineering: trio.word(1),
         product: trio.word(2),
-        // The conclusion is one thing: it doesn't break across two lines.
-        'design engineer': <span className="whitespace-nowrap">{trio.joined}</span>,
+        'design engineer.': trio.joined,
       })}
     </Lead>
   )
@@ -88,9 +104,17 @@ function Work({ all, pill, ref }: Draft & { pill: Pill; ref: Ref<HTMLDivElement>
         <Para>
           {set(aboutCopy.work, {
             DocDraft: pill('docdraft'),
+            // The page stays on the line with the word and its full stop.
+            ...(all && {
+              'situations.': (
+                <span className="whitespace-nowrap">
+                  situations
+                  <DraftingPage />.
+                </span>
+              ),
+            }),
             // Tabbing to the pill sends the ripple, as hovering the words does.
             'Meeting.ai': <span onFocus={timeline.ripple}>{pill('meetingAi')}</span>,
-            ...(all && { 'web and mobile': <WebAndMobile /> }),
             'before, during, and after': timeline.phrase,
           })}
         </Para>
@@ -105,14 +129,21 @@ function Academy({ all, pill, drawing }: Draft & { pill: Pill; drawing: boolean 
   return (
     <Para>
       {set(aboutCopy.academy, {
-        'Apple Developer Academy': (
-          // The stickers go on once the pill's sketch has given way to the pill. Its window
-          // opens under it, where it doesn't cover them.
-          <AcademyStickers land={drawing} after={calm ? 0 : ACADEMY_SHIPS}>
-            {pill('apple', true)}
-          </AcademyStickers>
+        // “the” stays with the pill: where the pill wraps onto a line of its own, as in a
+        // phone's column, the stickers would otherwise stand over the line above's last words.
+        'the Apple Developer Academy': (
+          <span className="whitespace-nowrap">
+            the{' '}
+            {/* The stickers go on once the pill's sketch has given way to the pill. Its window
+                opens under it, where it doesn't cover them. */}
+            <AcademyStickers land={drawing} after={calm ? 0 : ACADEMY_SHIPS}>
+              {pill('apple', true)}
+            </AcademyStickers>
+          </span>
         ),
-        ...(all && { 'Steve Jobs': <SteveJobs />, '“insanely great.”': <InsanelyGreat /> }),
+        ...(all && { 'Apple ecosystem': <AppleDevice /> }),
+        'Steve Jobs': <SteveJobs />,
+        '“insanely great.”': <InsanelyGreat />,
       })}
     </Para>
   )
@@ -129,7 +160,7 @@ function Taste({ all }: Draft) {
             ...(all && { 'playing around': <MagnetPhrase /> }),
             // Left plain, it keeps the emphasis the homepage gives it.
             how: all ? <FigmaHowWord /> : <em>how</em>,
-            'lasting impression': <PressedPhrase />,
+            'lasting impression': <GlowPhrase />,
             wow: <WowWord wave={wave} />,
           })}
         </Para>
@@ -143,47 +174,51 @@ function About({ all }: Draft) {
   const work = useRef<HTMLDivElement>(null)
   const pills = usePills(frame, work)
   return (
-    // The pills' one Safari window is placed in this box, over all four paragraphs.
-    <div ref={frame} className="relative">
-      <div className="space-y-8">
-        <Intro all={all} />
-        <Work ref={work} all={all} pill={pills.pill} />
-        <Academy all={all} pill={pills.pill} drawing={pills.drawing} />
-        <Taste all={all} />
+    <>
+      {/* Nothing at rest: the poke is an easter egg on the homepage's own avatar. */}
+      <PokeAvatar />
+      {/* The pills' one browser window is placed in this box, over all four paragraphs. */}
+      <div ref={frame} className="relative">
+        <div className="space-y-8">
+          <Intro all={all} />
+          <Work ref={work} all={all} pill={pills.pill} />
+          <Academy all={all} pill={pills.pill} drawing={pills.drawing} />
+          <Taste all={all} />
+        </div>
+        {pills.window}
       </div>
-      {pills.window}
-    </div>
+    </>
   )
 }
 
 const ComposedAll = () => <About all />
 const ComposedEdit = () => <About all={false} />
 
-// What the treatments bring with them, for both drafts.
+// What the treatments in both drafts bring with them.
 const SHARED_NEEDS =
-  'A place on the site for the map imagery’s credit (CC BY 4.0). A screenshot of the Academy’s BINUS site for its window, which shows a blank page’s bones for now, and whether the homepage’s Academy pill should link there too; the DocDraft and Meeting.ai pages are captures from 16 December 2026. The two stickers are WWDC26 designs: Imo to say which stickers he got at the Academy, or that these are right to show.'
+  'The three browser pages are captures from 16 December 2026. Decided: the OpenStreetMap and Open-Meteo credits go on a credits page, the Academy pill links to BINUS, and the poke keeps its hands and the 144 px avatar.'
 const SHARED_CREDITS =
-  'Earth imagery as on live-java-zoom’s card. Newsreader and Geist Mono (OFL), via Google Fonts. Stickers drawn by hand from photos of Apple’s WWDC26 set; “hello” and Clarus are Apple’s designs. glimm by Noman (MIT).'
+  'Globe: Natural Earth (public domain); © OpenStreetMap contributors, ODbL, via OpenFreeMap and OpenMapTiles; land cover estimated from NASA Blue Marble and Sentinel-2 cloudless (EOX, CC BY 4.0); colours after Apple Maps. Newsreader, Geist Mono, Geist Serif and Instrument Serif (OFL). Stickers drawn by hand after Apple’s WWDC25 set; “hellllllo” and Clarus are Apple’s designs. glimm by Noman (MIT). Scritto.'
 
 export const concepts: InlineConcept[] = [
   {
     id: 'composed-all',
     name: 'The whole About, every anchor',
     lens: 'Composed',
-    note: 'All four paragraphs with every treatment Imo loved, each on its own words: “Hey” (objects-wave-hand), “Imo” (stickers-puffy-name), “Jakarta” (live-java-zoom), “fast-paced” (type-fast-paced), “messy” (ink-messy-tidies), the three disciplines and “design engineer” (type-recursive-trio, its default), the three pills, sketched in by the pen (work-pen-sketch-pill) and opening a Safari window on hover (work-browser-preview), “web and mobile” (objects-web-mobile-morph), “before, during, and after” (ink-timeline-bracket), the Academy pill’s stickers (stickers-academy-corner), “Steve Jobs” (type-steve-1984), “playing around” (ink-letters-shove), “how” (type-figma-how), “lasting impression” (type-letterpress, as a blind impression in Allo) and “wow” (ink-wow-pop). Each behaves as on its own card, but for the Academy pill’s window, which opens under the pill, clear of its stickers. Fifteen treatments in four paragraphs is the full set to cut from, not a recommendation: the edit is the next card.',
+    note: 'All four paragraphs with every treatment Imo loved in round 4, each on its own words, under the avatar row with its poke easter egg (live-inline-avatar). The intro: “Hey” waves (objects-wave-hand), “Imo” is the logo becoming the name (stickers-puffy-name), the vector globe leads “Jakarta” (objects-globe) and the word stands in Jakarta’s weather (live-rain), “fast-paced” runs (type-fast-paced), “messy” is sticker-bombed (stickers-messy-bomb), the three disciplines are set in serif, mono and bold, each led by its rose mark, and the sentence ends on “design engineer.” with hearts in its dots (type-recursive-trio, after type-geist-hearts). Work: the pills are sketched in by the pen (work-pen-sketch-pill) and open their browser window on hover (work-browser-preview), a page drafts itself after “legal situations” (objects-scales), and the pen’s timeline runs under “before, during, and after” (ink-timeline-bracket). Academy: “hellllllo” and Clarus on the pill (stickers-academy-corner), the device between “Apple” and “ecosystem” (objects-web-mobile-morph), and Steve Jobs in Apple’s old serif (type-steve-1984). Taste: the fridge magnets (ink-letters-shove), Figma’s selection on “how” (type-figma-how), the glow-in-the-dark “lasting impression” (type-glow-impression) and “wow” in holo foil (ink-wow-pop; type-honk-wow’s balloon is the other “wow” to try there). Left out: the flight from Jakarta (live-flight-arc), which adds a clause to the copy (“10,000 km from you in Berlin”) right after a word that already has the globe and the weather, three treatments on one place, and which shows a preview city until the site knows the visitor’s. Two placements are the composer’s: “the” stays on the line with the Academy pill, so where the pill wraps, in a phone’s column, “hellllllo” doesn’t stand over the line above; and the Academy’s browser window opens under its pill, clear of the stickers. It is the full set to cut from, not a recommendation: the edit is the next card.',
     changed:
-      'Written afresh from the round-3 concepts, with the new Academy sentence and Steve Jobs in it.',
-    needs: `${SHARED_NEEDS} The devices’ frames and cutouts are drawn about twice life size, and the MacBook Pro wallpaper came by way of iClarified, not an Apple download.`,
-    credits: `${SHARED_CREDITS} Fluent UI Emoji 3D (MIT). Wallpapers © Apple, used small as screen fills. Instrument Serif, Corben and the faces of “messy” and “how” (all OFL), as on their cards.`,
+      'Rebuilt from the round-4 concepts: the globe now leads “Jakarta” with the weather on the word, “messy” is the sticker-bomb, the trio ends on the hearts, the page drafts itself after “legal situations”, the device moved to “Apple ecosystem”, the stickers are WWDC25’s, “how” has its I button, the impression glows in the dark, and the avatar row carries the poke.',
+    needs: `${SHARED_NEEDS} The DocDraft page’s painted takes aren’t used here. The device’s placement reads Imo’s “between apple and environment” as “Apple ecosystem”.`,
+    credits: `${SHARED_CREDITS} Weather by Open-Meteo.com (CC BY 4.0), art after Fluent UI Emoji 3D. Fluent UI Emoji 3D hand and stickers (MIT). Device wallpapers © Apple, used small as screen fills. Corben and the faces of “how” (all OFL), as on their cards.`,
     Demo: ComposedAll,
   },
   {
     id: 'composed-edit',
     name: 'The whole About, edited',
     lens: 'Composed',
-    note: 'About half of them: at most one drawn thing and one turn of type to a paragraph, so the section still reads as text first. Kept: the logo that becomes the name (stickers-puffy-name), Jakarta from above (live-java-zoom), the three disciplines (type-recursive-trio), the pills sketched in by the pen with their Safari window on hover (work-pen-sketch-pill, work-browser-preview), the pen’s timeline (ink-timeline-bracket), the Academy’s stickers (stickers-academy-corner), the pressed words (type-letterpress) and “wow” (ink-wow-pop). Left out: the waving hand (objects-wave-hand), a third object on a first line that has the logo and the map already; “fast-paced” and “messy” (type-fast-paced, ink-messy-tidies), two loud words side by side, the first in an orange that takes the one accent from “design engineer”; the device (objects-web-mobile-morph), which never rests and sits a word away from the timeline, the same pen as the pills’ sketch; Steve Jobs (type-steve-1984), a second dressed-up thing in a paragraph the stickers already carry; the fridge magnets (ink-letters-shove), the loudest thing on the page; and the Figma frame (type-figma-how), which competes with the pressed words a line below it, so “how” keeps the homepage’s italic.',
+    note: 'Eleven of the twenty, no more than three to a paragraph, so the section still reads as text first. Kept: the poke (live-inline-avatar), which shows nothing until it is found; the logo that becomes the name (stickers-puffy-name); the globe leading “Jakarta” (objects-globe); the disciplines and the hearts (type-recursive-trio); the pills sketched in with their browser window (work-pen-sketch-pill, work-browser-preview); the pen’s timeline (ink-timeline-bracket); the WWDC25 stickers (stickers-academy-corner) with Steve Jobs (type-steve-1984), whose six colours answer the rainbow l’s; the glowing impression (type-glow-impression) and “wow” (ink-wow-pop). Left out: the wave (objects-wave-hand), a third object on a first line with the logo and the globe; Jakarta’s weather (live-rain), the busiest thing on the page, on a word the globe already marks; “fast-paced” and “messy” (type-fast-paced, stickers-messy-bomb), two loud words side by side, one orange and one covered in stickers, in the sentence the rose marks and hearts close; the drafting page (objects-scales), a second object in a paragraph with two pills and the pen’s line; the device (objects-web-mobile-morph), which never rests, in the paragraph the stickers and Steve already dress; the fridge magnets (ink-letters-shove), the loudest thing on the page; and the Figma frame (type-figma-how), whose blue would sit between the magnets’ colours and the green ink, so “how” keeps the homepage’s italic.',
     changed:
-      'Written afresh from the round-3 concepts, with the new Academy sentence: eight of the fifteen anchors.',
+      'Rebuilt from the round-4 concepts: the globe in place of the zooming Jakarta view, the trio with its marks and hearts, the WWDC25 stickers, Steve Jobs brought in beside them, the glow-in-the-dark impression in place of the pressed one, and the poke on the avatar.',
     needs: SHARED_NEEDS,
     credits: SHARED_CREDITS,
     Demo: ComposedEdit,

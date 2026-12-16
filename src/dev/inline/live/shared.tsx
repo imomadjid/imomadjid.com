@@ -1,4 +1,3 @@
-import Scritto from '@scritto/react'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 
@@ -9,10 +8,8 @@ import { wallColor } from '#/lib/sunlit-scene'
 import { tw } from '#/lib/tw'
 import { cn } from '#/lib/utils'
 
-import { labAsset, useFontFace } from '../kit'
-
 // Shared pieces for the "live" batch: Jakarta's clock and sun, Imo's Sleep Focus, the visitor's
-// stamp, the lab's preview chips, a static-glass card and the fonts the batch sets data in.
+// stamp, the lab's preview chips and a static-glass card.
 
 /** When an element moves: the lab's "after the paragraph has come in". */
 export const LAND_AT = 700
@@ -62,14 +59,7 @@ export function useWallColor() {
   )
 }
 
-// Fonts ----------------------------------------------------------------------------------------
-
-const monoFace = labAsset('fonts/departure-mono-regular.woff2')
-/** Departure Mono, the batch's face for data: times, coordinates, tickets. */
-export function useDepartureMono() {
-  useFontFace('Departure Mono', monoFace)
-}
-export const mono = tw('[font-family:"Departure_Mono",ui-monospace,monospace]')
+// Type ------------------------------------------------------------------------------------------
 
 /** Tabular figures with a slashed zero, as the Gallery's readout sets them. */
 export const figures = tw('[font-variant-numeric:tabular-nums_slashed-zero]')
@@ -157,32 +147,6 @@ export function relativeToYou({ ahead, dayShift }: Pick<JakartaTime, 'ahead' | '
   const span = Math.abs(ahead)
   const hours = `${span} ${span === 1 ? 'hour' : 'hours'}`
   return ahead > 0 ? `${hours} ahead of you` : `${hours} behind you`
-}
-
-/**
- * Jakarta's time, re-rendering as each minute turns over, paused while the tab is hidden. Null
- * until mounted. `shift` moves the clock by hours, for scrubbing.
- */
-export function useJakartaTime(shift = 0): JakartaTime | null {
-  const [now, setNow] = useState<number | null>(null)
-  useEffect(() => {
-    let timer = 0
-    const tick = () => {
-      window.clearTimeout(timer)
-      if (document.hidden) return
-      const time = Date.now()
-      setNow(time)
-      timer = window.setTimeout(tick, 60_000 - (time % 60_000) + 30)
-    }
-    tick()
-    document.addEventListener('visibilitychange', tick)
-    return () => {
-      window.clearTimeout(timer)
-      document.removeEventListener('visibilitychange', tick)
-    }
-  }, [])
-  if (now === null) return null
-  return jakartaAt(new Date(now + shift * hourMs))
 }
 
 // Jakarta's sun --------------------------------------------------------------------------------
@@ -400,47 +364,6 @@ export const glassCard = tw(
   'isolate rounded-2xl text-neutral-700 backdrop-blur-md dark:text-neutral-200',
 )
 
-// Rolling values --------------------------------------------------------------------------------
-
-/**
- * A value rolling glyph by glyph on Scritto, over a hidden copy of each of `values` stacked in the
- * same place, so its box keeps the widest one's width and nothing after it moves. Screen readers
- * read the plain value.
- */
-export function Rolling({
-  value,
-  values,
-  trend = 1,
-  duration = 420,
-  className,
-}: {
-  value: string
-  values?: readonly string[]
-  trend?: 1 | -1
-  duration?: number
-  className?: string
-}) {
-  const calm = useCalm()
-  const sizers = values ?? [value]
-  return (
-    <span className={cn('inline-grid [&>*]:[grid-area:1/1]', className)}>
-      {sizers.map((each) => (
-        <span
-          key={each}
-          aria-hidden="true"
-          className="invisible [font-kerning:none] [font-variant-ligatures:none]"
-        >
-          {each}
-        </span>
-      ))}
-      <span aria-hidden="true" className="whitespace-pre">
-        <Scritto value={value} trend={trend} transition={{ duration }} bounce animated={!calm} />
-      </span>
-      <span className="sr-only">{value}</span>
-    </span>
-  )
-}
-
 // Map markup ------------------------------------------------------------------------------------
 
 /** The `d` of the first path in an SVG file's markup (the lab's map files hold one each). */
@@ -510,21 +433,4 @@ export function bandOf(date: Date): Band {
   if (toSunset < 70 * 60_000) return 'golden hour'
   if (Math.abs(now - sun.noon.getTime()) < 75 * 60_000) return 'midday'
   return now < sun.noon.getTime() ? 'morning' : 'afternoon'
-}
-
-// Popovers -----------------------------------------------------------------------------------------
-
-/**
- * Where a popover `width` px wide sits across from its anchor, px from the anchor's left: centred
- * on it, but kept inside the paragraph's column, so one by a line's start or end isn't cut off.
- */
-export function clampedLeft(anchor: HTMLElement | null, width: number) {
-  if (!anchor) return 0
-  const box = anchor.getBoundingClientRect()
-  const column = (anchor.closest('p') ?? anchor.parentElement)?.getBoundingClientRect()
-  const centred = box.width / 2 - width / 2
-  if (!column) return centred
-  const min = column.left - box.left - 8
-  const max = column.right - box.left - width + 8
-  return Math.round(Math.max(min, Math.min(max, centred)))
 }

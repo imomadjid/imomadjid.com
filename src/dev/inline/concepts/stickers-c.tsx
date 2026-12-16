@@ -30,7 +30,7 @@ import '../stickers/vivid.css'
 // and a small one on its top corner, in the gap between the lines. `x` is the sticker's middle
 // from the word's left or right edge and `y` from the top of its 1.8em line, in em; `rock` is
 // how far each rocks and `time` how long a rock takes.
-const restStickers = [
+export const restStickers = [
   {
     name: 'laptop',
     edge: 'left',
@@ -53,7 +53,7 @@ const restStickers = [
     time: '5.2s',
   },
 ] as const
-const restRoom = { before: 1.22, after: 1.16 }
+export const restRoom = { before: 1.22, after: 1.16 }
 
 const bombStickers = [
   'camera-with-flash',
@@ -85,7 +85,7 @@ function seeded(seed: number) {
   }
 }
 
-function dealBomb(seed: number) {
+export function dealBomb(seed: number) {
   const random = seeded(seed)
   const slots = [...bombSlots].sort(() => random() - 0.5)
   return bombStickers.map((name, index) => ({
