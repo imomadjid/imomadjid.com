@@ -1,64 +1,5 @@
-/* CSS for the concepts in stickers-a.tsx and stickers-c.tsx: the spectrum, the rainbow on "wow."
-   and the stickers that rock at rest. Every class, keyframe and property is prefixed `stickers-`. */
-
-@property --stickers-rainbow-angle {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 0deg;
-}
-
-/* The spectrum. On the light page it is saturated mid-tones, bright enough not to read as mud and
-   deep enough to hold as text; at night the same hues lift without washing out to pastel. */
-.stickers-rainbow {
-  --stickers-holo-1: oklch(0.62 0.26 2);
-  --stickers-holo-2: oklch(0.67 0.23 40);
-  --stickers-holo-3: oklch(0.76 0.18 75);
-  --stickers-holo-4: oklch(0.68 0.2 150);
-  --stickers-holo-5: oklch(0.67 0.15 215);
-  --stickers-holo-6: oklch(0.56 0.24 265);
-  --stickers-holo-7: oklch(0.57 0.27 305);
-}
-:root.dark .stickers-rainbow {
-  --stickers-holo-1: oklch(0.72 0.25 355);
-  --stickers-holo-2: oklch(0.76 0.2 45);
-  --stickers-holo-3: oklch(0.87 0.18 95);
-  --stickers-holo-4: oklch(0.83 0.23 150);
-  --stickers-holo-5: oklch(0.82 0.15 205);
-  --stickers-holo-6: oklch(0.69 0.21 262);
-  --stickers-holo-7: oklch(0.7 0.26 305);
-}
-
-/* The rainbow on "wow.": the spectrum round the word's middle, turning slowly.
-   `--stickers-rainbow-boost` turns it further as the sticker comes off. */
-@keyframes stickers-rainbow-turn {
-  to {
-    --stickers-rainbow-angle: 360deg;
-  }
-}
-.stickers-rainbow {
-  --stickers-rainbow-from: calc(
-    var(--stickers-rainbow-angle) + var(--stickers-rainbow-boost, 0deg)
-  );
-  background-image: conic-gradient(
-    from var(--stickers-rainbow-from) at 50% 55%,
-    var(--stickers-holo-1),
-    var(--stickers-holo-2),
-    var(--stickers-holo-3),
-    var(--stickers-holo-4),
-    var(--stickers-holo-5),
-    var(--stickers-holo-6),
-    var(--stickers-holo-7),
-    var(--stickers-holo-1)
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  animation: stickers-rainbow-turn 18s linear infinite;
-}
-
-.stickers-rainbow[data-resting] {
-  animation-play-state: paused;
-}
+/* CSS for the concepts in stickers-c.tsx: the stickers that rock at rest. Every class and keyframe
+   is prefixed `stickers-`. */
 
 /* A sticker rocking a little where it's stuck, each at its own pace. */
 @keyframes stickers-rock {
@@ -77,7 +18,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .stickers-rainbow,
   .stickers-rock {
     animation: none;
   }
