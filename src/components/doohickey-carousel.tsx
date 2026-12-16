@@ -7,9 +7,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { SampleButton } from '#/components/doohickey-sample'
 import { IconButton } from '#/components/ui/icon-button'
-import { useGlassPanes } from '#/components/use-glass-panes'
 import { useRowDrag } from '#/components/use-row-drag'
 import { useRowWheel } from '#/components/use-row-wheel'
+import { cardFill } from '#/lib/doohickeys'
 import type { Doohickey } from '#/lib/doohickeys'
 import { wallColor } from '#/lib/sunlit-scene'
 import { swiftui, toMotion } from '#/lib/transition'
@@ -24,23 +24,6 @@ const glide = toMotion(swiftui.smooth)
 // about half a second's worth.
 const deceleration = 0.998
 const projection = deceleration / (1 - deceleration) / 1000
-// From lg the row's mask fades the cards out over this span from its left edge (10rem to 12rem,
-// below), and the light on them fades with them.
-const fadeFrom = 10
-const fadeTo = 12
-
-// Made once: the Sunlit renderer asks for the fade every frame.
-let large: MediaQueryList | undefined
-
-/** Where the light on the cards fades with them, in client px, or null below lg. */
-function cardsFade(scroller: HTMLElement): [number, number] | null {
-  large ??= window.matchMedia('(min-width: 64rem)')
-  if (!large.matches) return null
-  const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
-  const left = scroller.getBoundingClientRect().left
-  return [left + fadeFrom * rem, left + fadeTo * rem]
-}
-
 /** Each card's snap position: how far the row scrolls to put it at the column's left edge. */
 function snapPoints(scroller: HTMLElement) {
   const cards = [...scroller.querySelectorAll<HTMLElement>('[data-snap]')]
@@ -217,25 +200,17 @@ export function DoohickeyCarousel({
 
   // A wheel gesture over the row moves only what it's for (`useRowWheel`); a sideways one lands
   // on the nearest card, as snapping would.
-  const wheelingRef = useRowWheel(scrollerRef, {
+  useRowWheel(scrollerRef, {
     onStart: stop,
     onSettle: (scroller) => glideTo(nearest(snapPoints(scroller), scroller.scrollLeft)),
   })
 
   // A mouse drags the row, and lands on the card nearest where its release speed would carry it.
-  const { handlers: dragHandlers, dragging } = useRowDrag(scrollerRef, {
+  const { handlers: dragHandlers } = useRowDrag(scrollerRef, {
     onPress: stop,
     onRelease: (scroller, velocity) =>
       glideTo(nearest(snapPoints(scroller), scroller.scrollLeft + velocity * projection), velocity),
   })
-
-  // A glide, a drag or a sideways wheel moves the row from the main thread, in step with the
-  // light already.
-  const driven = useCallback(
-    () => glideRef.current !== null || dragging.current?.moved === true || wheelingRef.current,
-    [dragging, wheelingRef],
-  )
-  useGlassPanes(scrollerRef, { fade: cardsFade, driven })
 
   // The wall's colour for the walls under the blurs, through theme changes and the glow.
   useEffect(() => {
@@ -344,7 +319,6 @@ export function DoohickeyCarousel({
             // Positioned, so it paints over the walls under the blurs at every width.
             'relative snap-x snap-mandatory scroll-px-(--gutter) overflow-x-auto overscroll-x-contain',
             '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
-            // fadeFrom and fadeTo, above.
             'lg:[mask-image:linear-gradient(to_right,transparent_10rem,black_12rem)]',
             'outline-none focus-visible:ring-1 focus-visible:ring-focus-ring focus-visible:ring-inset',
             'data-dragging:cursor-grabbing data-dragging:select-none pointer-fine:cursor-grab',
@@ -354,8 +328,8 @@ export function DoohickeyCarousel({
             {items.map((item) => (
               <li key={item.id} data-snap className="w-[min(22rem,calc(100vw-6rem))] snap-start">
                 {/* Opens the doohickey full screen at its own address, over the page
-                    (src/components/doohickey-view.tsx), which flies it out of the card's glass
-                    and hides the card's glass (data-lifted) until it lands back. Not draggable, so a
+                    (src/components/doohickey-view.tsx), which flies it out of the card and hides
+                    the card (data-lifted) until it lands back. Not draggable, so a
                     mouse drag scrolls the row rather than dragging the link. */}
                 <Link
                   to="/doohickeys/$id"
@@ -366,13 +340,11 @@ export function DoohickeyCarousel({
                   data-cuelume-open
                   className="group block rounded-2xl outline-none"
                 >
-                  {/* Static glass, as the homepage's link buttons wear it (#/lib/glass). Empty
-                      for now, but for the first card's sample button. */}
-                  {/* glass-card: in dark, iOS's black-tinted glass, so a card this large
-                      doesn't read as a grey panel (tools/glass-doohickey). */}
+                  {/* A faint fill on the wall (cardFill), lit as the wall is. Empty for now, but
+                      for the first card's sample button. */}
                   <div
-                    data-glass-pane
-                    className="relative aspect-square rounded-2xl glass-surface glass-card group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-focus-ring group-data-lifted:invisible"
+                    data-card-face
+                    className={`relative aspect-square rounded-2xl ${cardFill} group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-focus-ring group-data-lifted:invisible`}
                   >
                     {item.sample === 'button' && (
                       <span className="absolute inset-0 flex items-center justify-center">
@@ -382,7 +354,7 @@ export function DoohickeyCarousel({
                   </div>
                   {/* In from the card's edge by its corner radius, where the curve ends. Its name
                       flies to the open doohickey's title (a shared element), so it hides with the
-                      glass while the view is out of the card. */}
+                      card while the view is out of it. */}
                   <p
                     data-doohickey-shared="title"
                     className="mt-3 ml-4 w-fit text-sm font-medium text-neutral-900 transition-colors duration-300 group-data-lifted:invisible motion-reduce:transition-none dark:text-neutral-100"

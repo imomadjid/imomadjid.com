@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef } from 'react'
+import { useEffect, useEffectEvent } from 'react'
 import type { RefObject } from 'react'
 
 // A wheel gesture has ended once no event has come for this long, in ms. A trackpad's momentum
@@ -21,11 +21,8 @@ type Options = {
  * their horizontal part with snapping held off, until `onSettle` lands it; and a vertical gesture's
  * events that drift sideways scroll the page by their vertical part. A mouse wheel's (no drift) are
  * left to the browser, which smooths them.
- *
- * Returns a ref that is true while a sideways gesture moves the row from the main thread.
  */
 export function useRowWheel(scrollerRef: RefObject<HTMLElement | null>, options: Options) {
-  const wheelingRef = useRef(false)
   const start = useEffectEvent(() => options.onStart())
   const land = useEffectEvent((scroller: HTMLElement) => options.onSettle(scroller))
   useEffect(() => {
@@ -36,7 +33,6 @@ export function useRowWheel(scrollerRef: RefObject<HTMLElement | null>, options:
     const end = () => {
       const sideways = axis === 'x'
       axis = null
-      wheelingRef.current = false
       if (sideways) land(scroller)
     }
     const onWheel = (event: WheelEvent) => {
@@ -54,7 +50,6 @@ export function useRowWheel(scrollerRef: RefObject<HTMLElement | null>, options:
             : 1
       if (axis === 'x') {
         event.preventDefault()
-        wheelingRef.current = true
         scroller.style.scrollSnapType = 'none'
         scroller.scrollLeft += event.deltaX * unit
       } else if (event.deltaX !== 0) {
@@ -66,8 +61,6 @@ export function useRowWheel(scrollerRef: RefObject<HTMLElement | null>, options:
     return () => {
       scroller.removeEventListener('wheel', onWheel)
       window.clearTimeout(settle)
-      wheelingRef.current = false
     }
   }, [scrollerRef])
-  return wheelingRef
 }
