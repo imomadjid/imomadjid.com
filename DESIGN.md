@@ -130,20 +130,24 @@ that was pressed (the Gallery's photos and See more grid fly this way):
 
 ## Glass
 
-The site's controls are glass after iOS 26's Liquid Glass, in three kinds. All of it is
+The site's controls are glass after iOS 27's Liquid Glass, in three kinds. All of it is
 fitted to captures from iOS, not drawn by eye: change a value by refitting, not by nudging it.
 
 ### Static glass
 
 A CSS surface: the `glass-surface` utility (`src/theme.css`) stacks its layers, and `shadow-glass`
-adds the rim light, edge crescents and drop shadow. Both draw from tokens in `src/styles.css`.
+adds the hairline, rim light, edge crescents and drop shadow. Both draw from tokens in
+`src/styles.css`. Both themes are fitted to iOS 27 simulator captures of untinted `.regular`
+glass at 3x (`tools/glass-tints`, its `plain` swatch, scored by `plainfit.py`).
 
-- **Light** is a white fill, near opaque at the top and bottom rim and half see-through in the
-  body (`--glass-fill-light`), fitted to iOS 26 captures at 3x on white and on `#f2f1f6`. One
-  backdrop can't tell the fill's colour from its opacity, so refit against both.
-- **Dark** adds light, as iOS does (out ≈ 0.95 × backdrop + a constant): a white fill at about 13%
-  alpha (`--glass-fill-dark`), fitted on `#1c1c1e` and black. Keep it a white alpha fill;
-  `mix-blend-mode: plus-lighter` breaks under the buttons' `isolate`.
+- **Light** is a white fill, opaque in a thin top and bottom shine and about 60% opaque in the
+  body, with a lighter grey band a fifth of the way down (`--glass-fill-light`), fitted on white
+  and on `#f2f1f6`. One backdrop can't tell the fill's colour from its opacity, so refit against
+  both. Its hairline sits outside the shape, darker on the sides, as iOS 27 draws it.
+- **Dark** adds light, as iOS does (out ≈ 0.965 × backdrop + a constant): a white fill at about
+  13% alpha (`--glass-fill-dark`), fitted on `#1c1c1e` and black and weighted toward the site's
+  `#171717` wall. Keep it a white alpha fill; `mix-blend-mode: plus-lighter` breaks under the
+  buttons' `isolate`.
 - The theme follows the Sunlit scene's tone (`data-scene-tone`), not only the `.dark` class, so
   glass turns with the text at sunset.
 - **Pressed**, the surface pulls in 1 px per side: 180 ms on `cubic-bezier(0.23, 1, 0.32, 1)` out,
