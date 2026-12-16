@@ -85,7 +85,7 @@ function stopAt(stop: string, scheme: Scheme, amount: number): string {
 }
 
 /** The fill a default fill was drawn from: its body at the default's opacity undone. */
-export function glassReferenceFill(fill: string, scheme: Scheme): string {
+function glassReferenceFill(fill: string, scheme: Scheme): string {
   const opacity = opacityAt(scheme, 50)
   return mapStops(fill, (stop) =>
     stop.replace(/\/ (\S+)\)/, (match, a: string) =>
