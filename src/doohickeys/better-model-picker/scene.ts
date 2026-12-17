@@ -46,15 +46,20 @@ export const picker: Box = {
 /** The middle of the picker, which the drawing puts in the middle of its box. */
 export const pickerMiddle = { x: picker.left + picker.width / 2, y: picker.top + control / 2 }
 
+// The open picker's logo and text, twice the closed picker's: a 32 px logo and 28 px Allo, 12 px
+// apart, 216.8 px across (measured in Chromium).
+const popoverContent = { width: 216.8, height: 32 }
+const popoverPadding = 16
+
 /**
- * The open picker, a popover over the composer: its logo and text twice the closed picker's (a 32
- * px logo, 28 px text, 12 px apart, 233 px across), 300 x 200 px with 24 px corners, centred on the
- * closed pill. Our own sizes, to tune by eye; nothing else is in it yet.
+ * The open picker, a popover over the composer, centred on the closed pill. It fits its logo and
+ * text with 16 px all round, 249 x 64 px, and its 20 px corners keep it a rounded box rather than
+ * a pill. Our own sizes, to tune by eye; nothing else is in it yet.
  */
 export const popover = {
-  width: 300,
-  height: 200,
-  radius: 24,
+  width: Math.round(popoverContent.width + popoverPadding * 2),
+  height: popoverContent.height + popoverPadding * 2,
+  radius: 20,
   middle: pickerMiddle,
   scale: 2,
 } as const
