@@ -22,7 +22,6 @@ import {
   popover,
   prompt,
   send,
-  wheelFade,
   wheelRow,
   wheels,
 } from '#/doohickeys/better-model-picker/scene'
@@ -324,15 +323,7 @@ function Wheel<Item extends string>({
   // The shown row's middle, down the column of every row.
   const middle = shown * (wheelRow.height + gap) + wheelRow.height / 2
   const edge = (distance: number, sign: number) => pt(middle + sign * distance)
-  // One way's fade, from the shown row out (`sign` 1 down, -1 up), as stops at `wheelFade`'s
-  // opacities spread evenly from `solid` to `clear`.
-  const fadeStops = (sign: number) =>
-    wheelFade.map((alpha, index) => {
-      const at =
-        wheelRow.solid + ((wheelRow.clear - wheelRow.solid) * index) / (wheelFade.length - 1)
-      return `rgb(0 0 0 / ${alpha}) ${edge(at, sign)}`
-    })
-  const taper = `linear-gradient(to bottom, ${[...fadeStops(-1).reverse(), ...fadeStops(1)].join(', ')})`
+  const taper = `linear-gradient(to bottom, transparent ${edge(wheelRow.clear, -1)}, black ${edge(wheelRow.solid, -1)}, black ${edge(wheelRow.solid, 1)}, transparent ${edge(wheelRow.clear, 1)})`
   // A row wider than the wheel is cut at the wheel's right edge, the shown row's, and fades out
   // over the 0.75 em before it; a row that fits keeps all of itself. Which rows overflow is
   // measured, after the font has loaded and whenever the wheel's size changes.
