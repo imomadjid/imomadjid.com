@@ -137,13 +137,15 @@ function Outlines({ described }: { described: boolean }) {
 }
 
 // How the picker opens, in two moves that overlap and land together. It grows on SwiftUI's
-// `.smooth` (0.5 s, no bounce) from its own bottom edge, wider either side and taller upward; half
-// way through it starts sliding down until its middle is the closed pill's middle, on a spring half
-// as long, so the two end at once. Closing runs it back: the slide home over the first half, the shrink over all of it. The
-// overlap and the halves are our own choice, not Apple's.
+// `.smooth` (0.5 s, no bounce) from its own bottom edge, wider either side and taller upward; a
+// quarter of the way through it starts sliding down until its middle is the closed pill's middle,
+// on a spring three quarters as long, so the two end at once. Closing runs it back: the slide home
+// over the first three quarters, the shrink over all of it. The overlap and its timing are our own
+// choice, not Apple's.
 const response = 0.5
+const slideDelay = response / 4
 const grow = toMotion(spring(response))
-const slide = toMotion(spring(response / 2))
+const slide = toMotion(spring(response - slideDelay))
 
 const mix = (from: number, to: number, amount: number) => from + (to - from) * amount
 const pillBottom = picker.top + picker.height
@@ -192,7 +194,7 @@ function Picker({ interactive }: { interactive: boolean }) {
     }
     const moves = [
       animate(grown, to, grow),
-      animate(slid, to, open ? { ...slide, delay: response / 2 } : slide),
+      animate(slid, to, open ? { ...slide, delay: slideDelay } : slide),
     ]
     return () => {
       for (const move of moves) move.stop()
