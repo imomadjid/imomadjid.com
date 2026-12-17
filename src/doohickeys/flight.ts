@@ -1,12 +1,12 @@
 import { animate } from 'motion/react'
 import type { AnimationPlaybackControls, MotionValue, ValueAnimationTransition } from 'motion/react'
 
-import { doohickeyTuning as tuning } from '#/lib/doohickey-settings'
+import { doohickeyTuning as tuning } from '#/doohickeys/settings'
 import type { Rect } from '#/lib/gallery-flight-geometry'
 import { fullScaleRect, recedePage } from '#/lib/page-recede'
 import { toMotion } from '#/lib/transition'
 
-// A doohickey's open view flying out of its card and back (src/components/doohickey-view.tsx).
+// A doohickey's open view flying out of its card and back (src/doohickeys/view.tsx).
 
 // The card's corner radius (rounded-2xl), which it keeps as it grows into the open card.
 const cardRadius = 16

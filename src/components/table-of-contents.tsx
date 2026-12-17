@@ -4,8 +4,8 @@ import { play } from 'cuelume'
 import { useEffect, useState } from 'react'
 import type { ComponentType, CSSProperties, MouseEvent, SVGProps } from 'react'
 
-import { closeDoohickey } from '#/lib/doohickey-close'
-import { doohickeys } from '#/lib/doohickeys'
+import { closeDoohickey } from '#/doohickeys/close'
+import { doohickeys } from '#/doohickeys/list'
 import { cssSpring } from '#/lib/flight-springs'
 import {
   branch,

@@ -14,7 +14,7 @@ import {
   screen,
   send,
   textOrigin,
-} from '#/lib/composer-scene'
+} from '#/doohickeys/pseudo-glass/composer-scene'
 import { glassSurface } from '#/lib/glass'
 
 /**
@@ -61,7 +61,7 @@ const sendTint = 'tint-[#0088ff] dark:tint-[#0091ff]'
  * The Pseudo Glass doohickey's hero: the bottom of a phone in Messages, typing a reply, with only
  * what iOS 27 draws in Liquid Glass (the add button, the text field and the send button, tinted
  * as iOS tints it) drawn in pseudo glass, and the phone and the conversation as outlines, so the
- * glass is all that stands out. Its proportions are the phone's own (src/lib/composer-scene.ts).
+ * glass is all that stands out. Its proportions are the phone's own (src/doohickeys/pseudo-glass/composer-scene.ts).
  * The card and the open card both show it, and it flies between them as a shared element; in the
  * card it is only a picture, the card being the link.
  */

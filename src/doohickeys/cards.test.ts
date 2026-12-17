@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert'
 import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
-import { doohickeys } from '#/lib/doohickeys'
+import { doohickeys } from '#/doohickeys/list'
 
 // Each doohickey's page points link previews at its own social card, and search engines at it.
 for (const { id } of doohickeys) {

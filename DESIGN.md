@@ -236,7 +236,7 @@ inside a card keeps its own look.
 
 Apple keeps Liquid Glass for controls and navigation, not content ("Don't use Liquid Glass in the
 content layer", in the HIG's Materials page). So the Doohickeys cards, the open card's frame and its
-server-painted cover are a faint fill on the wall (`cardFill` in `src/lib/doohickeys.ts`: 4% black,
+server-painted cover are a faint fill on the wall (`cardFill` in `src/doohickeys/list.ts`: 4% black,
 4% white in dark), which the Sunlit light falls on as on the wall, and only the controls on them
 are glass. They were glass once, lit by the light's shader as panes standing 28 px off the wall
 and checked against a ray-traced reference; that is in the history (`acc629d` to `3c7935a`) if a

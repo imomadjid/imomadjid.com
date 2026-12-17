@@ -1,5 +1,5 @@
 // How the homepage's contents (src/components/table-of-contents.tsx) close the open doohickey
-// from their back row. Only the view (src/components/doohickey-view.tsx) knows how: Back where
+// from their back row. Only the view (src/doohickeys/view.tsx) knows how: Back where
 // the page pushed the doohickey's address, else a replace to /. It registers itself here while
 // it is mounted.
 

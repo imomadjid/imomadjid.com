@@ -1,11 +1,11 @@
 import { useMemo } from 'react'
 
 import { AmbientLight } from '#/components/ambient-light'
-import { ComposerScene } from '#/components/doohickey-composer'
 import { Logo } from '#/components/logo'
+import { cardFill, doohickeyById } from '#/doohickeys/list'
+import { ComposerScene } from '#/doohickeys/pseudo-glass/composer'
 import { defaultAmbientSettings } from '#/lib/ambient-settings'
 import type { AmbientSettings } from '#/lib/ambient-settings'
-import { cardFill, doohickeyById } from '#/lib/doohickeys'
 
 import { tunedSettings, useTuningQuery } from './scene-tuning'
 

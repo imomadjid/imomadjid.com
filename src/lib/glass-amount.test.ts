@@ -2,6 +2,7 @@ import { strict as assert } from 'node:assert'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
+import { tokenValue } from '#/doohickeys/pseudo-glass/snippet'
 import {
   glassAmountFill,
   glassAmountFrost,
@@ -9,7 +10,6 @@ import {
   glassAmountTokens,
   isDefaultFill,
 } from '#/lib/glass-amount'
-import { tokenValue } from '#/lib/pseudo-glass'
 
 const css = readFileSync(new URL('../../src/styles.css', import.meta.url), 'utf8')
 /** A token as one line, without the stylesheet's padding inside its parentheses. */

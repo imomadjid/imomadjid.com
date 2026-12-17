@@ -1,7 +1,7 @@
 /**
  * The Pseudo Glass doohickey's hero: the bottom of an iPhone 18 Pro in Messages, typing a reply,
  * with only what iOS 27 draws in Liquid Glass drawn in pseudo glass and the rest as outlines
- * (src/components/doohickey-composer.tsx). Everything is in points, at the phone's real
+ * (src/doohickeys/pseudo-glass/composer.tsx). Everything is in points, at the phone's real
  * proportions: the composer was measured in the iOS 27.2 simulator (a 402 pt screen at 3x) and
  * its keyboard-down margins in a 9to5Mac screenshot of the same phone, where the bar sits in from
  * the screen's rounded corners. Nothing passes under the glass: the bubbles end above it, as in

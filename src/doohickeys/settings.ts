@@ -1,7 +1,7 @@
 import { galleryTuning } from '#/lib/gallery-settings'
 import { swiftui } from '#/lib/transition'
 
-// The motion of a doohickey opening out of its card and back (src/components/doohickey-view.tsx).
+// The motion of a doohickey opening out of its card and back (src/doohickeys/view.tsx).
 // Each spring says whether it is Apple's (DESIGN.md) or tuned.
 export const doohickeyTuning = {
   open: {

@@ -1,10 +1,10 @@
-import type DoohickeyViewComponent from '#/components/doohickey-view'
+import type DoohickeyViewComponent from '#/doohickeys/view'
 
 let loaded: typeof DoohickeyViewComponent | undefined
 
 /** Loads the open doohickey's view: its route's loader does, which a hover on a card preloads. */
 export function loadDoohickeyView() {
-  return import('#/components/doohickey-view').then((module) => {
+  return import('#/doohickeys/view').then((module) => {
     loaded = module.default
     return module
   })

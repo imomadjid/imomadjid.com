@@ -5,10 +5,10 @@ import { gzipSync } from 'node:zlib'
 
 import { transform } from 'lightningcss'
 
-import { pseudoGlassSnippet, snippetSize, snippetText } from '#/lib/pseudo-glass'
-import { highlightedSnippet } from '#/lib/pseudo-glass-highlighted'
+import { highlightedSnippet } from '#/doohickeys/pseudo-glass/highlighted'
+import { pseudoGlassSnippet, snippetSize, snippetText } from '#/doohickeys/pseudo-glass/snippet'
 
-const root = new URL('../../', import.meta.url)
+const root = new URL('../../../', import.meta.url)
 const snippet = pseudoGlassSnippet(readFileSync(new URL('src/styles.css', root), 'utf8'))
 
 void test('the highlighted snippet is the static glass the site draws', () => {
@@ -33,6 +33,6 @@ void test('the essay quotes the snippet at its minified size', () => {
       gzipKb: kb(gzipSync(code).length),
     },
     snippetSize,
-    'update snippetSize in src/lib/pseudo-glass.ts, and check the essay still reads right',
+    'update snippetSize in src/doohickeys/pseudo-glass/snippet.ts, and check the essay still reads right',
   )
 })
