@@ -66,8 +66,8 @@ const motionOf = {
  * into the line once the camera is this close to the whole globe (a log of the scale).
  */
 const overlap = { open: 0.35, close: 1.4 }
-/** How much of the lift is left when the globe in the line starts fading back in under it. */
-const handBack = 0.12
+/** How near home the window is, in CSS pixels, when the globe in the line fades back in under it. */
+const handBack = 1
 
 /** A critically damped spring on one number (Apple's response, a damping ratio of 1). */
 type Spring = { value: number; velocity: number; target: number; response: number }
@@ -219,11 +219,12 @@ function useDive({
     box.style.transform = to ? `translate(${to.dx * rest}px, ${to.dy * rest}px)` : ''
     box.style.setProperty('--shown', (shown / half).toFixed(4))
     box.style.setProperty('--grown', clamp(grown).toFixed(3))
-    // The globe in the line shows until this one covers it, and fades back in under it over the
-    // last of the way home: the window covers it exactly, so only its rim and glow come in, and
-    // nothing changes as the window goes.
+    // The globe in the line shows until this one has come home over it, then fades back in under
+    // it, so its rim and glow come in rather than appear as the window goes. Only once the window
+    // is within a pixel of it, size and place: shown any earlier, the two globes showed side by side.
+    const gap = to ? Math.hypot(to.dx, to.dy) * grown + (shown - place.from) : Infinity
     inline.style.opacity =
-      grown > handBack ? '0' : grown > 0.004 ? (1 - grown / handBack).toFixed(3) : ''
+      grown <= 0.004 ? '' : gap >= handBack ? '0' : (1 - gap / handBack).toFixed(3)
     // Jakarta's ring and label ride its dot while it is in the window.
     const spot = earthSpot(pose, jakartaPlace)
     const inside = spot.facing && Math.hypot(spot.x, spot.y) < shown - 10
