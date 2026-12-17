@@ -2,8 +2,8 @@ import { useMemo } from 'react'
 
 import { AmbientLight } from '#/components/ambient-light'
 import { Logo } from '#/components/logo'
+import { DoohickeyHero } from '#/doohickeys/hero'
 import { cardFill, doohickeyById } from '#/doohickeys/list'
-import { ComposerScene } from '#/doohickeys/pseudo-glass/composer'
 import { defaultAmbientSettings } from '#/lib/ambient-settings'
 import type { AmbientSettings } from '#/lib/ambient-settings'
 
@@ -42,7 +42,7 @@ export function OgDoohickeyFixture() {
         <div
           className={`absolute top-10 left-1/2 h-[440px] w-[760px] -translate-x-1/2 rounded-[32px] ${cardFill}`}
         >
-          {doohickey?.sample === 'composer' && <ComposerScene place="cover" />}
+          <DoohickeyHero sample={doohickey?.sample} place="cover" />
         </div>
         <div className="absolute top-[508px] left-1/2 flex w-[760px] -translate-x-1/2 items-center justify-between">
           <span className="text-[44px] leading-[1.1] font-medium text-neutral-900">

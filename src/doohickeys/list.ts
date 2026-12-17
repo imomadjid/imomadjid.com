@@ -23,11 +23,20 @@ export type Doohickey = {
   /** When it was made, as year and month (1 to 12). */
   made: { year: number; month: number }
   /** A picture its card and open card both show, which flies between them as a shared element. */
-  sample?: 'composer'
+  sample?: 'composer' | 'model-picker'
+  /**
+   * Still being made: listed in `drafts`, shown only where the dev tools are on (the dev server and
+   * dev.imomadjid.com), so production builds leave its card, its page and its contents row out. It
+   * needs no social card or sitemap entry until it moves into the main list.
+   */
+  draft?: true
 }
 
+/** Where a doohickey's hero is drawn: the homepage's card, a direct visit's cover, or the open view. */
+export type HeroPlace = 'card' | 'cover' | 'view'
+
 // What each says is in src/doohickeys/writing.tsx.
-export const doohickeys: readonly Doohickey[] = [
+const all: readonly Doohickey[] = [
   // The site's static glass, written up; its card holds a phone's message composer in it
   // (ComposerScene), which flies as a shared element.
   {
@@ -41,6 +50,29 @@ export const doohickeys: readonly Doohickey[] = [
     sample: 'composer',
   },
 ]
+
+// Still being made (`draft`): only where the dev tools are on, so a production build drops them,
+// their heroes' code included.
+const drafts: readonly Doohickey[] = [
+  // A model picker for an AI composer; for now its card holds the closed picker (the lab's logo,
+  // the model and its thinking level) in a composer drawn in outline (ModelPickerScene).
+  {
+    id: 'better-model-picker',
+    name: 'Better Model Picker',
+    description:
+      'A model picker for AI chat composers, showing the lab, the model and its thinking level in one control.',
+    cardAlt:
+      'An AI chat composer whose model picker shows Claude’s logo, Opus 5.5 and High, with the name Better Model Picker',
+    made: { year: 2026, month: 12 },
+    sample: 'model-picker',
+    draft: true,
+  },
+]
+
+/** The doohickeys this build shows: the drafts too where the dev tools are on. */
+export const doohickeys: readonly Doohickey[] = import.meta.env.DEV_TOOLS
+  ? [...all, ...drafts]
+  : all
 
 // Made once: `toLocaleString` with options builds a formatter on every call, on every render.
 let monthName: Intl.DateTimeFormat | undefined
