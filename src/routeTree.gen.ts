@@ -21,6 +21,7 @@ import { Route as DevGlassRouteImport } from './routes/dev/glass'
 import { Route as DevInlineRouteImport } from './routes/dev/inline'
 import { Route as DevLiveGlassRouteImport } from './routes/dev/live-glass'
 import { Route as DevOgRouteImport } from './routes/dev/og'
+import { Route as DevOgDoohickeyRouteImport } from './routes/dev/og-doohickey'
 import { Route as DevPostmarkFooterRouteImport } from './routes/dev/postmark-footer'
 import { Route as DevPostmarksRouteImport } from './routes/dev/postmarks'
 import { Route as DevSleepRouteImport } from './routes/dev/sleep'
@@ -88,6 +89,11 @@ const DevOgRoute = DevOgRouteImport.update({
   path: '/og',
   getParentRoute: () => DevRouteRoute,
 } as any)
+const DevOgDoohickeyRoute = DevOgDoohickeyRouteImport.update({
+  id: '/og-doohickey',
+  path: '/og-doohickey',
+  getParentRoute: () => DevRouteRoute,
+} as any)
 const DevPostmarkFooterRoute = DevPostmarkFooterRouteImport.update({
   id: '/postmark-footer',
   path: '/postmark-footer',
@@ -135,6 +141,7 @@ export interface FileRoutesByFullPath {
   '/dev/inline': typeof DevInlineRoute
   '/dev/live-glass': typeof DevLiveGlassRoute
   '/dev/og': typeof DevOgRoute
+  '/dev/og-doohickey': typeof DevOgDoohickeyRoute
   '/dev/postmark-footer': typeof DevPostmarkFooterRoute
   '/dev/postmarks': typeof DevPostmarksRoute
   '/dev/sleep': typeof DevSleepRoute
@@ -153,6 +160,7 @@ export interface FileRoutesByTo {
   '/dev/inline': typeof DevInlineRoute
   '/dev/live-glass': typeof DevLiveGlassRoute
   '/dev/og': typeof DevOgRoute
+  '/dev/og-doohickey': typeof DevOgDoohickeyRoute
   '/dev/postmark-footer': typeof DevPostmarkFooterRoute
   '/dev/postmarks': typeof DevPostmarksRoute
   '/dev/sleep': typeof DevSleepRoute
@@ -175,6 +183,7 @@ export interface FileRoutesById {
   '/dev/inline': typeof DevInlineRoute
   '/dev/live-glass': typeof DevLiveGlassRoute
   '/dev/og': typeof DevOgRoute
+  '/dev/og-doohickey': typeof DevOgDoohickeyRoute
   '/dev/postmark-footer': typeof DevPostmarkFooterRoute
   '/dev/postmarks': typeof DevPostmarksRoute
   '/dev/sleep': typeof DevSleepRoute
@@ -198,6 +207,7 @@ export interface FileRouteTypes {
     | '/dev/inline'
     | '/dev/live-glass'
     | '/dev/og'
+    | '/dev/og-doohickey'
     | '/dev/postmark-footer'
     | '/dev/postmarks'
     | '/dev/sleep'
@@ -216,6 +226,7 @@ export interface FileRouteTypes {
     | '/dev/inline'
     | '/dev/live-glass'
     | '/dev/og'
+    | '/dev/og-doohickey'
     | '/dev/postmark-footer'
     | '/dev/postmarks'
     | '/dev/sleep'
@@ -237,6 +248,7 @@ export interface FileRouteTypes {
     | '/dev/inline'
     | '/dev/live-glass'
     | '/dev/og'
+    | '/dev/og-doohickey'
     | '/dev/postmark-footer'
     | '/dev/postmarks'
     | '/dev/sleep'
@@ -340,6 +352,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DevOgRouteImport
       parentRoute: typeof DevRouteRoute
     }
+    '/dev/og-doohickey': {
+      id: '/dev/og-doohickey'
+      path: '/og-doohickey'
+      fullPath: '/dev/og-doohickey'
+      preLoaderRoute: typeof DevOgDoohickeyRouteImport
+      parentRoute: typeof DevRouteRoute
+    }
     '/dev/postmark-footer': {
       id: '/dev/postmark-footer'
       path: '/postmark-footer'
@@ -400,6 +419,7 @@ interface DevRouteRouteChildren {
   DevInlineRoute: typeof DevInlineRoute
   DevLiveGlassRoute: typeof DevLiveGlassRoute
   DevOgRoute: typeof DevOgRoute
+  DevOgDoohickeyRoute: typeof DevOgDoohickeyRoute
   DevPostmarkFooterRoute: typeof DevPostmarkFooterRoute
   DevPostmarksRoute: typeof DevPostmarksRoute
   DevSleepRoute: typeof DevSleepRoute
@@ -417,6 +437,7 @@ const DevRouteRouteChildren: DevRouteRouteChildren = {
   DevInlineRoute: DevInlineRoute,
   DevLiveGlassRoute: DevLiveGlassRoute,
   DevOgRoute: DevOgRoute,
+  DevOgDoohickeyRoute: DevOgDoohickeyRoute,
   DevPostmarkFooterRoute: DevPostmarkFooterRoute,
   DevPostmarksRoute: DevPostmarksRoute,
   DevSleepRoute: DevSleepRoute,

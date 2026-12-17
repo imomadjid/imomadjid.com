@@ -187,14 +187,26 @@ glass at 3x (`tools/glass-tints`, its `plain` swatch, scored by `plainfit.py`).
   (`src/lib/glass.ts`).
 
 Where it appears: the homepage's link buttons (`LinkButton`), any `Button` or `IconButton` with
-`glass="static"` (the lightbox's arrows), and the first doohickey's sample button.
+`glass="static"` (the lightbox's arrows), and the controls in the first doohickey's hero, a
+phone's message composer (`ComposerScene`), whose send button is tinted glass.
 
 ### Tinted glass
 
-`tint-*` colours a glass `Button` as SwiftUI's `.tint()` does: an opaque tint under a soft-light
-edge shine, fitted to the iOS 27 simulator (`tools/glass-tints`). Use a palette step, never an
+`tint-*` colours a glass `Button` as SwiftUI's `.tint()` does: a tint under a soft-light edge
+shine, fitted to the iOS 27 simulator (`tools/glass-tints`). Use a palette step, never an
 opacity modifier, since a translucent tint reads as disabled. The label turns white below
 oklch L 0.75. Dark tinted glass drops the rim light and outer ring.
+
+Over content, light tinted glass in iOS 27 lets about a tenth of the frosted backdrop through,
+so a photo behind darkens it where the photo is dark. The tint is laid at 90% over the frost
+alone (the fill steps aside), its colour pulled down so it still comes out as the fitted tint
+over white (`--glass-tint-seen`, `--glass-tint-show`). A tint with a channel near or below
+black (green-500 is outside sRGB) can't be pulled down, so it stays opaque. Against
+`.regular.tint` captures over the Tokyo photo, blue-500 and red-500 moved from 7 to 18 levels
+off to 2 to 4, blue-600 to 4 to 7; flat walls stay within about 1. Dark tints stay opaque: iOS
+brightens them over a bright photo by a tenth of the difference and clips at white, which an
+alpha blend can't do without going wrong over the dark wall, so they sit 4 to 15 levels off
+over a photo.
 
 ### Live glass
 
