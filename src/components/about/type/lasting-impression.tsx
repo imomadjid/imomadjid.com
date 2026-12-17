@@ -15,7 +15,9 @@ import { useCalm } from '#/components/about/shared/media'
 import { useFrames, useOnScreen } from '#/components/about/shared/on-screen'
 import { useSceneDark } from '#/components/about/shared/scene-dark'
 import { arrivesWith, chargeAt, freshInk, percentOf, turn } from '#/lib/about/type-glow'
+import { figuresClass } from '#/lib/figures'
 import { toggleScheme } from '#/lib/theme'
+import { cn } from '#/lib/utils'
 
 import { PressTip } from './press-tip'
 
@@ -25,7 +27,23 @@ import { PressTip } from './press-tip'
 // and a glass card says so, with the charge rolling over in it.
 
 // The card's figure comes with the card, not with the page.
-const ChargeFigure = lazy(() => import('./charge-figure'))
+const loadChargeFigure = () => import('./charge-figure')
+const ChargeFigure = lazy(loadChargeFigure)
+
+/**
+ * The charge as plain text in the rolling figure's box, while that loads: the tooltip shows its
+ * number at once on its first opening, and the rolling one takes over in the same place.
+ */
+function PlainFigure({ percent }: { percent: number }) {
+  return (
+    <span className={cn('grid justify-items-end [&>*]:[grid-area:1/1]', figuresClass)}>
+      <span aria-hidden="true" className="invisible [font-kerning:none]">
+        100%
+      </span>
+      <span>{percent}%</span>
+    </span>
+  )
+}
 
 const words = ['lasting', 'impression']
 /**
@@ -145,7 +163,7 @@ export function LastingImpression() {
     <>
       <PressTip target={phrase} onPress={switchTheme} onOpen={onOpen}>
         <span className="flex items-center gap-[0.4em]">
-          <Suspense fallback={<span className="invisible">100%</span>}>
+          <Suspense fallback={<PlainFigure percent={calm ? 100 : figure.percent} />}>
             <ChargeFigure percent={calm ? 100 : figure.percent} trend={figure.trend} />
           </Suspense>
           <span className="opacity-50">·</span>
@@ -157,6 +175,10 @@ export function LastingImpression() {
         type="button"
         aria-describedby={hint}
         data-live={(onScreen && !calm) || undefined}
+        // The rolling figure starts loading as the pointer or focus reaches the phrase, ahead of
+        // the tooltip.
+        onPointerEnter={() => void loadChargeFigure()}
+        onFocus={() => void loadChargeFigure()}
         className="type-glow relative cursor-pointer rounded-[0.3em] font-semibold outline-offset-2 focus-visible:outline-2 focus-visible:outline-focus-ring"
         style={vars({ '--type-glow-level': calm ? '1' : arrivesWith.toFixed(4) })}
       >
