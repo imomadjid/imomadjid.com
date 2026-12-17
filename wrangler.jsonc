@@ -17,7 +17,7 @@
     // didn't render, remounted the open doohickey mid-open: a direct visit landed on the homepage.
     "html_handling": "drop-trailing-slash",
   },
-  // The postmark footer's ledger (src/lib/postmark-ledger-object.ts): one SQLite-backed Durable
+  // The postmark footer's ledger (src/postmarks/ledger-object.ts): one SQLite-backed Durable
   // Object holding every visitor's stamp. Sleep Focus (src/lib/sleep-focus-object.ts) is another,
   // holding whether Imo's phone is in its Sleep Focus. Each environment has its own.
   "durable_objects": {

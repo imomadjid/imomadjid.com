@@ -1,5 +1,5 @@
 // Measures Allo's glyphs for the postmark lettering in Chromium, from the running dev server
-// (bun run dev), and writes src/dev/postmark-metrics.json: each character's advance at weights
+// (bun run dev), and writes src/postmarks/metrics.json: each character's advance at weights
 // 400 to 900, with tabular figures and capital punctuation at the lettering's pinned optical
 // size, and how far its ink rises above and drops below the baseline. The layouts fit lettering from the advances; the clearance check boxes each glyph
 // with its own heights, so an accent or a descender can't hide behind the cap height.
@@ -9,7 +9,7 @@ import { writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
 
 const base = process.env.URL ?? 'http://localhost:3000'
-const out = 'src/dev/postmark-metrics.json'
+const out = 'src/postmarks/metrics.json'
 
 const graphemes = (text: string) =>
   Array.from(new Intl.Segmenter().segment(text), ({ segment }) => segment)

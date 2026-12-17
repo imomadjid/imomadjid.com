@@ -1,4 +1,4 @@
-import type { Drawn } from './postmark-families'
+import type { Drawn } from '#/postmarks/families'
 import {
   arcPaths,
   ArcText,
@@ -18,8 +18,8 @@ import {
   rimLettering,
   Text,
   Ticks,
-} from './postmark-kit'
-import type { Kit, Shape } from './postmark-kit'
+} from '#/postmarks/kit'
+import type { Kit, Shape } from '#/postmarks/kit'
 
 // The prototype's own stamps: round (circle, double circle, octagon, hexagon), oval, and
 // rectangular with square or notched corners.

@@ -1,12 +1,12 @@
 import { DurableObject } from 'cloudflare:workers'
 
-import { Ledger } from './postmark-ledger'
-import type { Visit } from './postmark-ledger'
+import { Ledger } from '#/postmarks/ledger'
+import type { Visit } from '#/postmarks/ledger'
 
 /**
  * The postmark footer's ledger as one Durable Object for the whole site, over its own SQLite
  * storage: every stamp, visitor and place in one place, numbered in order, and who's online in
- * its memory. The Worker calls its methods over RPC (src/lib/postmark-api.ts); wrangler.jsonc
+ * its memory. The Worker calls its methods over RPC (src/postmarks/api.ts); wrangler.jsonc
  * binds it as POSTMARKS, a separate one for each of the site and the dev site.
  */
 export class PostmarkLedger extends DurableObject {

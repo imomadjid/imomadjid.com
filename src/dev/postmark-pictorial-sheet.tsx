@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 
-import { pictorials, pictorialStroke } from './postmark-pictorials'
+import { pictorials, pictorialStroke } from '#/postmarks/pictorials'
 
 // Every pictorial at 64 px (its size on the wall) and 200 px, one ink, for review against the
 // style guide (tools/postmarks/pictorial-style.md). It measures each drawing's ink box from the

@@ -1,5 +1,5 @@
 // The part of the Workers runtime's `cloudflare:workers` module the site uses: a Durable Object
-// over its SQLite storage and alarm (src/lib/postmark-ledger-object.ts), and its key-value calls
+// over its SQLite storage and alarm (src/postmarks/ledger-object.ts), and its key-value calls
 // (src/lib/sleep-focus-object.ts). The full types
 // (@cloudflare/workers-types) redeclare the DOM's fetch types, so they stay out.
 declare module 'cloudflare:workers' {

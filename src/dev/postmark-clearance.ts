@@ -1,4 +1,4 @@
-import { inkHeights } from './postmark-kit'
+import { inkHeights } from '#/postmarks/kit'
 
 // Checks that a postmark's lettering clears its borders, rings and outline, measured on the
 // rendered glyphs rather than estimated, so a name that runs into a hexagon's edge shows up on

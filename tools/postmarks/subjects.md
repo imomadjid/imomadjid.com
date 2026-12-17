@@ -1,6 +1,6 @@
 # Postmark pictorials: what to draw
 
-The plan for `src/dev/postmark-pictorials.tsx`, region first. Cloudflare places a visitor's region (a US state, an Indonesian province) more reliably than their city, a region's drawings reach every city in it, and the list of regions is finite. So:
+The plan for `src/postmarks/pictorials.tsx`, region first. Cloudflare places a visitor's region (a US state, an Indonesian province) more reliably than their city, a region's drawings reach every city in it, and the list of regions is finite. So:
 
 1. **Breadth:** one drawing for every region of a country we cover, so no visitor from it falls back to the country's drawings.
 2. **Depth:** three or four for the regions that send visitors, with city drawings on top only for cities that send many.

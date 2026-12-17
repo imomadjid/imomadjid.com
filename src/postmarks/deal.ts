@@ -1,8 +1,7 @@
 import { generator, hash } from '#/lib/seeded-random'
-
-import { classic } from './postmark-classic'
-import { familyLayouts } from './postmark-families'
-import type { Drawn } from './postmark-families'
+import { classic } from '#/postmarks/classic'
+import { familyLayouts } from '#/postmarks/families'
+import type { Drawn } from '#/postmarks/families'
 import {
   accepts,
   axisValues,
@@ -12,9 +11,9 @@ import {
   postmarkStyle,
   shapes,
   visitorPrint,
-} from './postmark-kit'
-import type { Family, InkName, Kit, PictorialKey, PostmarkPlace, Style } from './postmark-kit'
-import { pictorials } from './postmark-pictorials'
+} from '#/postmarks/kit'
+import type { Family, InkName, Kit, PictorialKey, PostmarkPlace, Style } from '#/postmarks/kit'
+import { pictorials } from '#/postmarks/pictorials'
 
 // How each visitor's postmark is dealt. A city has a house style, one ink and three or four
 // frame families, so its stamps read as related on the wall; each visitor then gets the next

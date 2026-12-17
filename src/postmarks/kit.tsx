@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react'
 
 import { generator, hash } from '#/lib/seeded-random'
-
-import metrics from './postmark-metrics.json'
-import { pictorials, pictorialStroke } from './postmark-pictorials'
+import metrics from '#/postmarks/metrics.json'
+import { pictorials, pictorialStroke } from '#/postmarks/pictorials'
 
 // What every postmark layout shares: the place, its seeded design and the visitor's print, the
 // lettering fit (from Allo's measured metrics), the clearance specs that postmark-clearance.ts

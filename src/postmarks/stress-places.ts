@@ -1,4 +1,4 @@
-import type { PostmarkPlace } from './postmark-kit'
+import type { PostmarkPlace } from '#/postmarks/kit'
 
 // Real places whose names are hard to letter, for the combination sweep on /dev/postmarks: the
 // longest, the widest (M and W), stacked Vietnamese accents, cedillas and ogoneks that drop below

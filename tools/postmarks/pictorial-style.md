@@ -4,7 +4,7 @@ Every postmark in the postmark footer carries a pictorial of the visitor's place
 
 The look comes from Japan Post's scenic postmarks (風景印, fūkeiin) and Deutsche Post's special handstamps, thickened for a screen. Postal dies print lines of 0.2–0.4 mm on a 35 mm stamp, which would vanish on a 64 px screen tile, so every line here is about 2–2.5 times the die's relative weight.
 
-The eight drawings in `src/dev/postmark-pictorials.tsx` are the reference set. When this guide and the reference set seem to disagree, match the reference set and fix the guide.
+The eight drawings in `src/postmarks/pictorials.tsx` are the reference set. When this guide and the reference set seem to disagree, match the reference set and fix the guide.
 
 ## The canvas
 
@@ -96,10 +96,10 @@ A city with many visitors needs several drawings, or its wall repeats. Each draw
 ## Process
 
 1. Pick the subject and write its "why it belongs" line.
-2. Draw it in `src/dev/postmark-pictorials.tsx`, in an entry of its own with its `scopes`.
+2. Draw it in `src/postmarks/pictorials.tsx`, in an entry of its own with its `scopes`.
 3. Open `/dev/postmarks` and find it in **Pictorials**, which shows every drawing at 64 px and 200 px beside the reference set. Check it at 64 px: that's its size on the wall.
 4. Copy the **measured** ink box from the sheet into `ink`. The sheet flags any drawing whose stored box is off by more than 2 units.
-5. Run `bun test src/dev/postmark-pictorials.test.ts`. It enforces the canvas, weights, colours and budgets above.
+5. Run `bun test src/postmarks/pictorials.test.ts`. It enforces the canvas, weights, colours and budgets above.
 6. Look at it in a few families on the same page (Every family). The clearance line must still say the lettering clears every border.
 
 ## Review checklist

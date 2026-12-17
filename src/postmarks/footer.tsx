@@ -1,17 +1,16 @@
 import { useMemo, useSyncExternalStore } from 'react'
 
-import { currentPile, subscribePile } from '#/lib/postmark-client'
-
-import { PostmarkPile } from './postmark-pile'
-import { visitorPlaces } from './postmark-visitor-places'
-import { fakeArrivals, stampRecords } from './postmark-visits'
-import type { StampRecord } from './postmark-visits'
+import { currentPile, subscribePile } from '#/postmarks/client'
+import { PostmarkPile } from '#/postmarks/pile'
+import { visitorPlaces } from '#/postmarks/visitor-places'
+import { fakeArrivals, stampRecords } from '#/postmarks/visits'
+import type { StampRecord } from '#/postmarks/visits'
 
 // The homepage's postmark footer, a pile of visitors' postmarks at the foot of the page. Its
-// stamps come from the ledger (src/lib/postmark-ledger.ts): every real visitor's, the newest on
+// stamps come from the ledger (src/postmarks/ledger.ts): every real visitor's, the newest on
 // top, over a bottom layer of made-up ones that the real ones bury as they come, so the pile
 // looks lived in from the first day. A visitor is stamped once they use the page, not when it
-// merely loads (src/lib/postmark-client.ts).
+// merely loads (src/postmarks/client.ts).
 //
 // With the dev tools, `?postmarks=` shows that many made-up visitors instead, and `?you=` pins
 // one of them as yours.

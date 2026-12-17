@@ -1,5 +1,5 @@
 // Fetches the outlines of a few real places from OpenStreetMap (Nominatim) for the postmark
-// prototype on /dev/postmarks, and writes them to src/dev/postmark-places.json as SVG paths
+// prototype on /dev/postmarks, and writes them to src/postmarks/places.json as SVG paths
 // fitted to a 100 x 100 box. Outline data © OpenStreetMap contributors, ODbL.
 //
 // Usage: bun tools/postmarks/outlines.ts
@@ -7,7 +7,7 @@ import { writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { nominatimOutline } from '../../src/lib/osm-outline'
+import { nominatimOutline } from '../../src/postmarks/osm-outline'
 
 // A visitor's place as the stamp names it, and the Nominatim search that finds its boundary.
 const places = [
@@ -95,4 +95,4 @@ const file = join(
   'postmark-places.json',
 )
 await writeFile(file, `${JSON.stringify(out, null, 2)}\n`)
-console.log(`${out.length} places → src/dev/postmark-places.json`)
+console.log(`${out.length} places → src/postmarks/places.json`)

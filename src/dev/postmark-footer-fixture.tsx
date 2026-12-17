@@ -1,12 +1,11 @@
 import { useMemo, useState, useSyncExternalStore } from 'react'
 
 import { Button } from '#/components/ui/button'
-import { currentStats, subscribeStats } from '#/lib/postmark-client'
-
-import { PostmarkPile } from './postmark-pile'
-import { visitorPlaces } from './postmark-visitor-places'
-import { fakeArrivals, postmarkDate, stampRecords } from './postmark-visits'
-import type { Arrival } from './postmark-visits'
+import { currentStats, subscribeStats } from '#/postmarks/client'
+import { PostmarkPile } from '#/postmarks/pile'
+import { visitorPlaces } from '#/postmarks/visitor-places'
+import { fakeArrivals, postmarkDate, stampRecords } from '#/postmarks/visits'
+import type { Arrival } from '#/postmarks/visits'
 
 // The postmark footer's pile (postmark-pile.tsx) with made-up visitors, at any count: the newest
 // stamps lie on top where every name shows, the older ones pack tighter as they sink, and the
@@ -14,7 +13,7 @@ import type { Arrival } from './postmark-visits'
 // marked "thanks for visiting!": at first the newest, or the one Stamp adds. Others visit adds
 // eight visitors after them, as a visitor coming back later finds the pile: theirs still on top,
 // the rest fresh. Shuffle shows another day: other visitors, and however many had come by then.
-// Above them, the ledger's live counts (src/lib/postmark-ledger.ts), which the site doesn't show.
+// Above them, the ledger's live counts (src/postmarks/ledger.ts), which the site doesn't show.
 
 const counts = [12, 60, 300, 1500] as const
 // Shuffle's days run from this many visitors in to this many, evenly on a log scale, so a young
