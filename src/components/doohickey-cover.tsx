@@ -1,7 +1,7 @@
 import { Fragment, createElement, isValidElement, useEffect, useRef } from 'react'
 import type { CSSProperties } from 'react'
 
-import { SampleButton } from '#/components/doohickey-sample'
+import { ComposerScene } from '#/components/doohickey-composer'
 import { writing } from '#/components/doohickey-writing'
 import type { WritingBlock } from '#/components/doohickey-writing'
 import { LineReveal, enterLineStep } from '#/components/line-reveal'
@@ -26,9 +26,9 @@ export function DoohickeyCover({ id }: { id: string }) {
     <div data-doohickey-cover aria-hidden="true" inert className="fixed inset-0 z-40 bg-surface-1">
       <div className="absolute inset-x-0 top-6 bottom-0 flex flex-col sm:top-12 pointer-coarse:top-14 sm:pointer-coarse:top-14">
         <div
-          className={`mx-auto flex h-[50dvh] w-[min(100%_-_3rem,34rem)] shrink-0 items-center justify-center rounded-2xl ${cardFill}`}
+          className={`relative mx-auto h-[50dvh] w-[min(100%_-_3rem,34rem)] shrink-0 rounded-2xl ${cardFill}`}
         >
-          {doohickey?.sample === 'button' && <SampleButton inCard />}
+          {doohickey?.sample === 'composer' && <ComposerScene inCard />}
         </div>
         <DoohickeyText id={id} name={doohickey?.name} made={doohickey?.made} />
       </div>

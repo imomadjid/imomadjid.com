@@ -187,7 +187,8 @@ glass at 3x (`tools/glass-tints`, its `plain` swatch, scored by `plainfit.py`).
   (`src/lib/glass.ts`).
 
 Where it appears: the homepage's link buttons (`LinkButton`), any `Button` or `IconButton` with
-`glass="static"` (the lightbox's arrows), and the first doohickey's sample button.
+`glass="static"` (the lightbox's arrows), and the controls in the first doohickey's hero, a
+phone's message composer (`ComposerScene`), whose send button is tinted glass.
 
 ### Tinted glass
 
