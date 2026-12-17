@@ -346,7 +346,7 @@ export function DoohickeyCarousel({
                     data-card-face
                     className={`relative aspect-square rounded-2xl ${cardFill} group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-focus-ring group-data-lifted:invisible`}
                   >
-                    {item.sample === 'composer' && <ComposerScene inCard />}
+                    {item.sample === 'composer' && <ComposerScene place="card" />}
                   </div>
                   {/* In from the card's edge by its corner radius, where the curve ends. Its name
                       flies to the open doohickey's title (a shared element), so it hides with the

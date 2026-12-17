@@ -13,11 +13,11 @@
  * stands on its box's foot and runs up as far as a tall box shows; only its lowest `shown` points
  * have to fit.
  */
-export const scene = { width: 432, height: 420, shown: 280 } as const
+export const scene = { width: 432, height: 516, shown: 280 } as const
 
 /** The phone's body and screen, from the drawing's top-left corner; both run off its top. */
-export const body = { left: 1, right: 431, bottom: 419, radius: 76 } as const
-export const screen = { left: 15, right: 417, bottom: 405, radius: 62 } as const
+export const body = { left: 1, right: 431, bottom: scene.height - 1, radius: 76 } as const
+export const screen = { left: 15, right: 417, bottom: scene.height - 15, radius: 62 } as const
 
 /** A height above the screen's bottom edge, as a distance down the drawing. */
 const up = (points: number) => screen.bottom - points
@@ -80,6 +80,8 @@ const bubble = (
   return { from, tail, top, text, textWidth, left, width, height }
 }
 export const bubbles: readonly Bubble[] = [
+  bubble('me', true, up(484), 'morning', 62.85),
+  bubble('them', false, up(432), 'hey', 27.48),
   bubble('them', true, up(388), 'did you redo your site?', 172.48),
   bubble('me', false, up(336), 'yeah!', 41.12),
   bubble('me', true, up(292), 'the buttons are liquid glass now', 240.64),

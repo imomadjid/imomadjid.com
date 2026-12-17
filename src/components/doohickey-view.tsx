@@ -154,7 +154,7 @@ function DoohickeyContent({
   // Empty until the real doohickeys go in, but for the first one's picture.
   return (
     <div ref={ref} className="absolute inset-0">
-      {doohickey?.sample === 'composer' && <ComposerScene />}
+      {doohickey?.sample === 'composer' && <ComposerScene place="view" />}
     </div>
   )
 }

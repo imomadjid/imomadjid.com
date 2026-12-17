@@ -17,10 +17,20 @@ import {
 } from '#/lib/composer-scene'
 import { glassSurface } from '#/lib/glass'
 
-// One point of the drawing: the phone across 76% of its box's width, 12% clear either side and
-// below, or smaller where a short box couldn't otherwise hold its lowest points. A taller box
-// shows more of the conversation above.
-const pointSize = `min(calc(76cqw / ${scene.width}), calc((100cqh - 12cqw - 1.5rem) / ${scene.shown}))`
+/**
+ * Where the drawing is shown: the homepage's card, the server's picture of the open card on a
+ * direct visit (`cover`), or the open view. The card stands the phone a little higher, with more
+ * room under it than at its sides, so the conversation fills its top; the open card keeps it as
+ * far from its foot as from its sides.
+ */
+type Place = 'card' | 'cover' | 'view'
+const footRoom = { card: '17cqw', cover: '12cqw', view: '12cqw' } as const
+
+// One point of the drawing: the phone across 76% of its box's width, 12% clear either side, or
+// smaller where a short box couldn't otherwise hold its lowest points. A taller box shows more of
+// the conversation above, and the phone runs on off its top.
+const pointSize = (foot: string) =>
+  `min(calc(76cqw / ${scene.width}), calc((100cqh - ${foot} - 1.5rem) / ${scene.shown}))`
 const pt = (value: number) => `calc(${value} * var(--pt))`
 const place = (box: { left: number; top: number; width: number; height: number }) => ({
   left: pt(box.left),
@@ -35,13 +45,14 @@ const place = (box: { left: number; top: number; width: number; height: number }
 const glass = `absolute rounded-full ${glassSurface.loading}`
 
 // The drawing's box, with its point size set on it for everything inside to count in.
-const sceneStyle: CSSProperties & { '--pt': string } = {
-  '--pt': pointSize,
+const sceneStyle = (foot: string): CSSProperties & { '--pt': string; '--foot': string } => ({
+  '--pt': pointSize(foot),
+  '--foot': foot,
   width: pt(scene.width),
   height: pt(scene.height),
   // On the drawing, not its box: a box's own container units read the box above it.
-  marginBottom: '12cqw',
-}
+  marginBottom: foot,
+})
 
 // iOS's system blue, light and dark, which its send button wears.
 const sendTint = 'tint-[#0088ff] dark:tint-[#0091ff]'
@@ -54,9 +65,15 @@ const sendTint = 'tint-[#0088ff] dark:tint-[#0091ff]'
  * The card and the open card both show it, and it flies between them as a shared element; in the
  * card it is only a picture, the card being the link.
  */
-export function ComposerScene({ inCard = false }: { inCard?: boolean }) {
+export function ComposerScene({ place: shownIn }: { place: Place }) {
+  const inCard = shownIn !== 'view'
   return (
-    <div className="[container-type:size] absolute inset-0 flex items-end justify-center overflow-hidden rounded-[inherit]">
+    // The card and the cover crop the phone, which runs on off their top. The view leaves that to
+    // its own crop (the flight's clip-path), which follows the card as it grows: cropped here, at
+    // the open card's full size, the drawing was cut off while it flew at the card's size and place.
+    <div
+      className={`[container-type:size] absolute inset-0 flex items-end justify-center rounded-[inherit] ${inCard ? 'overflow-hidden' : ''}`}
+    >
       <div
         data-doohickey-shared="composer"
         {...(inCard
@@ -67,7 +84,7 @@ export function ComposerScene({ inCard = false }: { inCard?: boolean }) {
                 'A phone in Messages, typing “it’s just CSS”: the add button, the text field and its blue send button are pseudo glass, and the rest is drawn in outline.',
             })}
         className="relative shrink-0"
-        style={sceneStyle}
+        style={sceneStyle(footRoom[shownIn])}
       >
         <Outlines />
         <span
@@ -112,16 +129,24 @@ export function ComposerScene({ inCard = false }: { inCard?: boolean }) {
 }
 
 /**
- * The phone and the conversation, in thin lines that fade out toward the top, where the phone
- * runs on. Only this layer fades: a mask over the glass would cut what its frost sees down to the
- * drawing alone.
+ * The phone and the conversation, in thin lines that fade out toward the top of the box they are
+ * shown in, where the phone runs on: the fade is set from the box's top (its container units), so a
+ * tall drawing fades as near the top in a card as in the open card. Only this layer fades: a mask
+ * over the glass would cut what its frost sees down to the drawing alone.
  */
+// The box's top, down the drawing; or the drawing's own top, where a tall box shows all of it.
+const boxTop = `max(0px, ${scene.height} * var(--pt) + var(--foot) - 100cqh)`
+const fade: CSSProperties = {
+  maskImage: `linear-gradient(to bottom, transparent calc(${boxTop} + 3cqh), black calc(${boxTop} + 30cqh))`,
+}
+
 function Outlines() {
   return (
     <svg
       aria-hidden
       viewBox={`0 0 ${scene.width} ${scene.height}`}
-      className="absolute inset-0 size-full overflow-visible [mask-image:linear-gradient(to_bottom,transparent_10%,black_60%)] text-neutral-300 dark:text-neutral-700"
+      className="absolute inset-0 size-full overflow-visible text-neutral-300 dark:text-neutral-700"
+      style={fade}
       fill="none"
       stroke="currentColor"
       strokeWidth={1}
