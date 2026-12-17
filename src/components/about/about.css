@@ -1,0 +1,14 @@
+/* The About section's treatments: one sheet per package, each its builder's own. src/styles.css
+   imports this, so every rule is in the server-rendered sheet and nothing flashes in after
+   hydration. Tailwind already scans src/components/about for classes; these sheets are for what
+   utilities can't say: @keyframes, @font-face, @property, and `@utility` for an animation a class
+   names. Name each one after its package (`@keyframes jakarta-rain`, `@utility animate-type-glow`)
+   so the sheets never collide. Put plain selectors in `@layer components` so utilities still win
+   over them, and keep their dark colours on the `dark:` variant's selectors (src/theme.css): the
+   scene's tone, not only `.dark`. */
+@import './intro-marks/intro-marks.css';
+@import './jakarta/jakarta.css';
+@import './type/type.css';
+@import './work/work.css';
+@import './academy/academy.css';
+@import './play/play.css';

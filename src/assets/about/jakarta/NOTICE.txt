@@ -1,0 +1,13 @@
+vector-world.webp, vector-world-small.webp, vector-indonesia.webp, vector-west-java.webp, vector-jakarta.webp
+
+Data maps for the small globe before "Jakarta" in the homepage's About section and the map it dives into (src/components/about/jakarta/earth-globe.ts), made on 16 December 2026. They are not pictures: red is land (antialiased), green the distance to the nearest drawn line (borders, or roads in the two closest views) and blue a land-cover class (built-up or ice, bare, open, forest); the shader colours them in a palette sampled from Apple Maps on the web (maps.apple.com, light and dark, December 2026). They are lossless WebP and must stay lossless: lossy coding would bend the distances the lines are drawn from.
+
+vector-world (4096 x 2048) and vector-world-small (1024 x 512) are equirectangular from 180 W, north at the top. The other three are Web Mercator over these bounds:
+- vector-indonesia (4096 x 1638): 89 E to 147 E, 9.11062 N to 13.912 S.
+- vector-west-java (3072 x 2048): 103.8456 E to 109.8456 E, 4.21717 S to 8.19292 S.
+- vector-jakarta (2160 x 1440): 106.5156 E to 107.1756 E, 5.94628 S to 6.38374 S.
+
+Sources:
+1. Land, lakes, country borders, glaciers and Antarctic ice shelves in the world and Indonesia maps: Natural Earth 1:10m (ne_10m_land, ne_10m_lakes, ne_10m_admin_0_boundary_lines_land, ne_10m_glaciated_areas, ne_10m_antarctic_ice_shelves_polys), https://www.naturalearthdata.com, public domain.
+2. Water, parks, woods and major roads in the western Java and Jakarta maps: OpenStreetMap data, (c) OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright, read from OpenFreeMap's vector tiles (planet 2026-12-14, OpenMapTiles schema, https://openfreemap.org, https://openmaptiles.org) at zoom 9 and 12. These two maps are produced works derived from OpenStreetMap; wherever they are shown, credit "(c) OpenStreetMap contributors" with a link to https://www.openstreetmap.org/copyright.
+3. Land-cover classes (where land is green, bare or built up): classified from the colour of satellite imagery, then smoothed and posterised, so they are an estimate, not a land-cover dataset: NASA Blue Marble Next Generation (world; NASA Earth Observatory, public domain), "Sentinel-2 cloudless 2016" by EOX IT Services GmbH (Indonesia and western Java; contains modified Copernicus Sentinel data 2016; CC BY 4.0, https://s2maps.eu) and a composite of Copernicus Sentinel-2 L2A scenes (Jakarta; contains modified Copernicus Sentinel data 2024-2026). No imagery is kept in these files.

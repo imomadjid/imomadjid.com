@@ -28,6 +28,7 @@
     "src/lib/springs.ts",
     "src/lib/type-scale.ts"
   ],
+  "ignoreExports": [{ "file": "src/dev/about-parts/*.tsx", "exports": ["parts"] }],
   "ignoreDependencies": ["@oxlint/plugins", "@tanstack/intent"],
   "duplicates": {
     "ignore": ["tools/oxlint/anti-slop/**"]
@@ -38,6 +39,7 @@
   "entry": [
     "tools/gallery/metadata.ts",
     "tools/glass-live/scenes.ts",
+    "tools/glass-tints/amount.ts",
     "tools/glass-live/shoot.ts",
     "tools/glass-live/motion.ts",
     "tools/glass-live/lag.ts",

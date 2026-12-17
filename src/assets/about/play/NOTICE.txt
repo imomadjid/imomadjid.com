@@ -1,0 +1,8 @@
+hands.webp
+
+Two hands reaching in, used by the poke easter egg on the About avatar.
+Source: an image found on Pinterest; its original author and licence are
+unknown. The white background was removed to cut the hands out, and the
+cut-out was re-encoded as WebP (quality 80, 640 x 379).
+
+Kept at Imo's request. Replace it if its owner can be found and asks.
