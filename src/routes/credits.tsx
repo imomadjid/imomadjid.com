@@ -1,6 +1,7 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 
+import { siteUrl } from '#/lib/site'
 import { textLinkClass } from '#/lib/text-link'
 import { cn } from '#/lib/utils'
 
@@ -9,7 +10,6 @@ import { cn } from '#/lib/utils'
 // (public/fonts/<family>/LICENSE, src/assets/about/<package>/NOTICE.txt). Nothing on the
 // homepage links here; llms.txt and the sitemap do.
 
-const siteUrl = 'https://imomadjid.com/'
 const title = 'Credits · Imo Madjid'
 const description = 'The fonts, maps, imagery, data and libraries imomadjid.com uses.'
 
@@ -204,6 +204,17 @@ const groups: Group[] = [
       {
         name: 'Company logos',
         note: 'The marks on the pills belong to DocDraft, Meeting.ai and Apple.',
+      },
+      {
+        name: 'The shrimp',
+        href: 'https://www.thiings.co',
+        by: 'Thiings',
+        note: 'The shrimp beside Krillion Bench in the projects.',
+      },
+      {
+        name: 'Book and Quill',
+        by: 'Mojang Studios',
+        note: 'The book and quill beside Book n Quill in the projects is Minecraft’s own item texture, as the app’s icon. © Mojang AB.',
       },
       {
         name: 'The hands',

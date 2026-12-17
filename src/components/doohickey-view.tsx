@@ -5,8 +5,8 @@ import { animate, useMotionValue, useReducedMotion } from 'motion/react'
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 
+import { ComposerScene } from '#/components/doohickey-composer'
 import { DoohickeyText } from '#/components/doohickey-cover'
-import { SampleButton } from '#/components/doohickey-sample'
 import { IconButton } from '#/components/ui/icon-button'
 import { setDoohickeyCloser } from '#/lib/doohickey-close'
 import { DoohickeyFlight } from '#/lib/doohickey-flight'
@@ -151,10 +151,10 @@ function DoohickeyContent({
   }, [id, direction, reduceMotion])
 
   const doohickey = id ? doohickeyById(id) : undefined
-  // Empty until the real doohickeys go in, but for the first one's sample button.
+  // Empty until the real doohickeys go in, but for the first one's picture.
   return (
-    <div ref={ref} className="absolute inset-0 flex items-center justify-center">
-      {doohickey?.sample === 'button' && <SampleButton />}
+    <div ref={ref} className="absolute inset-0">
+      {doohickey?.sample === 'composer' && <ComposerScene place="view" />}
     </div>
   )
 }
@@ -229,6 +229,14 @@ export default function DoohickeyView({
   const [flight] = useState(() => new DoohickeyFlight(progress, { landed: setLanded, closed }))
   const rootRef = useRef<HTMLElement>(null)
   const scrollerRef = useRef<HTMLDivElement>(null)
+  // The router saves and restores every scrolled element's scroll by its place in the page, and each
+  // open's scroller takes the place of the last: without an id of its own, a close (going Back)
+  // set it to where an earlier view, even one from before a reload, had been scrolled. Random, as a
+  // counter would restart after a reload and match what the router kept in sessionStorage.
+  const scroller = useCallback((element: HTMLDivElement | null) => {
+    scrollerRef.current = element
+    element?.setAttribute('data-scroll-restoration-id', crypto.randomUUID())
+  }, [])
 
   // A step starts the next doohickey at its top, its card in view.
   useLayoutEffect(() => {
@@ -345,7 +353,7 @@ export default function DoohickeyView({
           still a scroll container), so a close takes off from where the card has scrolled to. The
           flight places the card in its frame (src/lib/doohickey-flight.ts). */}
       <div
-        ref={scrollerRef}
+        ref={scroller}
         data-flight="scroller"
         className={cn(
           'fixed inset-0',

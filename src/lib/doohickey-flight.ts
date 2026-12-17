@@ -512,9 +512,14 @@ export class DoohickeyFlight {
     if (card) recedePage(card, false, tuning.recede)
     const velocity = this.releaseVelocity
     this.releaseVelocity = undefined
-    if (reduceMotion) {
-      // Nothing moves: the view fades out where it is.
+    // With reduced motion nothing moves, and nor does it when the open card has scrolled away: flown
+    // home from out of sight, it dropped in from above the window across most of the screen, its
+    // name with it. Either way the view fades out where it is.
+    if (reduceMotion || !this.openCardInView()) {
       this.stop()
+      // The card is back in its place under the fading view, so the view fades into it rather
+      // than leaving a gap that fills once it has gone.
+      lift(null)
       const root = this.root
       if (!root) {
         this.finishClose()
@@ -528,6 +533,15 @@ export class DoohickeyFlight {
       return
     }
     this.run(0, velocity)
+  }
+
+  /** Whether enough of the open card is on screen (a quarter of it) to fly home from. */
+  private openCardInView() {
+    const scroller = this.root?.querySelector<HTMLElement>('[data-flight="scroller"]')
+    const wide = wideRect()
+    const top = wide.y - (scroller?.scrollTop ?? 0)
+    const shown = Math.min(top + wide.height, innerHeight) - Math.max(top, 0)
+    return shown >= wide.height * 0.25
   }
 
   /** A swipe takes the view from the spring and aims it at the card's full-size place. */

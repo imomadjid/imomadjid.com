@@ -16,21 +16,30 @@ export type Doohickey = {
   /** Its address: /doohickeys/<id>. */
   id: string
   name: string
+  /** A line on what it is, for its page's description and link previews. */
+  description: string
+  /** What its social card (public/og/doohickeys/<id>.jpg, from /dev/og-doohickey) shows. */
+  cardAlt: string
   /** When it was made, as year and month (1 to 12). */
   made: { year: number; month: number }
-  /** A placeholder its card and open card both show, to try a shared element on. */
-  sample?: 'button'
+  /** A picture its card and open card both show, which flies between them as a shared element. */
+  sample?: 'composer'
 }
 
-// What each says is in src/components/doohickey-writing.tsx. The Untitled ones are placeholders
-// until the real doohickeys go in.
+// What each says is in src/components/doohickey-writing.tsx.
 export const doohickeys: readonly Doohickey[] = [
-  // The site's static glass, written up; its card holds a glass button, which flies as a shared
-  // element.
-  { id: 'pseudo-glass', name: 'Pseudo Glass', made: { year: 2026, month: 12 }, sample: 'button' },
-  { id: 'untitled-2', name: 'Untitled 2', made: { year: 2026, month: 12 } },
-  { id: 'untitled-3', name: 'Untitled 3', made: { year: 2026, month: 12 } },
-  { id: 'untitled-4', name: 'Untitled 4', made: { year: 2026, month: 12 } },
+  // The site's static glass, written up; its card holds a phone's message composer in it
+  // (ComposerScene), which flies as a shared element.
+  {
+    id: 'pseudo-glass',
+    name: 'Pseudo Glass',
+    description:
+      'Liquid Glass in plain CSS, with no dependencies or libraries, fitted to iOS 27’s own glass.',
+    cardAlt:
+      'An iPhone’s Messages composer in pseudo glass typing “it’s just CSS”, with the name Pseudo Glass',
+    made: { year: 2026, month: 12 },
+    sample: 'composer',
+  },
 ]
 
 // Made once: `toLocaleString` with options builds a formatter on every call, on every render.

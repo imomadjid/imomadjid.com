@@ -13,6 +13,7 @@ import { DoohickeyCover } from '#/components/doohickey-cover'
 import { loadDoohickeyView, loadedDoohickeyView } from '#/components/doohickey-view-loader'
 import { Logo } from '#/components/logo'
 import { ProfileAvatar } from '#/components/profile-avatar'
+import { AntijankDuoIcon, LukisMark, NameAWomanMark, SiliconMark } from '#/components/project-icons'
 import { ProjectList } from '#/components/project-list'
 import type { Project } from '#/components/project-list'
 import { Signature } from '#/components/signature'
@@ -26,11 +27,11 @@ import { recedeClass } from '#/lib/page-recede'
 import { PostmarkStamp } from '#/lib/postmark-client'
 import { projectFile, projectVideo } from '#/lib/project-media'
 import { signatureTiming } from '#/lib/signature-settings'
+import { siteUrl } from '#/lib/site'
 import { useSleepFocus } from '#/lib/sleep-focus-client'
 import { textLinkClass } from '#/lib/text-link'
 import { cn } from '#/lib/utils'
 
-const siteUrl = 'https://imomadjid.com/'
 const title = 'Imo Madjid'
 const description = 'Software engineer at DocDraft, based in Jakarta.'
 // The Person's line, which portfolios.here also shows on Imo's entry there. From the intro.
@@ -102,9 +103,8 @@ export const Route = createFileRoute('/_home')({
       { name: 'twitter:image:alt', content: ogImage.alt },
       { 'script:ld+json': structuredData },
     ],
-    // The Worker also answers on workers.dev; the canonical keeps search results on the domain.
+    // Each page names its own canonical (src/routes/_home/index.tsx, and an open doohickey's).
     links: [
-      { rel: 'canonical', href: siteUrl },
       { rel: 'me', href: portfoliosEntry },
       // The About section's display faces shown at rest, a few KB each, so no word swaps width
       // as its face arrives.
@@ -122,6 +122,7 @@ const projects = [
       'Headless animation review for coding agents. It reports jank as text, with no screenshots.',
     year: 2026,
     href: 'https://github.com/imomadjid/antijank',
+    icon: { kind: 'mark', Mark: AntijankDuoIcon },
     // The README's cover, light and dark.
     preview: {
       kind: 'image',
@@ -135,6 +136,7 @@ const projects = [
     description: 'A general knowledge benchmark for LLMs on Krillion.io.',
     year: 2026,
     href: 'https://krillion-bench.vercel.app',
+    icon: { kind: 'file', src: projectFile('krillion-bench/icon.webp') },
     // The live results site: score chart, tooltips, all configurations, a model search. It has
     // no dark mode.
     preview: {
@@ -147,6 +149,7 @@ const projects = [
     description: 'A playful notepad with a Minecraft Java Book and Quill interface.',
     year: 2026,
     href: 'https://book-n-quill.mhmmadjid.workers.dev',
+    icon: { kind: 'file', src: projectFile('book-n-quill/icon.png'), pixelated: true },
     // Writes a packing list, turns the page, and signs it. The app has no dark mode.
     preview: {
       kind: 'video',
@@ -158,6 +161,7 @@ const projects = [
     description: 'A local-first painterly image editor, built with Astro and WebGPU.',
     year: 2026,
     href: 'https://lukis.imomadjid.com',
+    icon: { kind: 'mark', Mark: LukisMark },
     // Drags a photo in, paints it, moves Paint and Brush, then presses Restart, which returns to
     // the first frame so the loop is seamless. Captured frame by frame at 60 fps. The photo is
     // "Manarola, Italy" by Linh Nguyen, CC0
@@ -174,6 +178,7 @@ const projects = [
       'Scores finfluencers’ stock calls on Instagram and X against real forward prices, versus SPY.',
     year: 2026,
     href: 'https://influencer-tracker-beta.vercel.app',
+    icon: { kind: 'file', src: projectFile('influencer-tracker/icon.svg') },
     // Leaderboard, the top creator's scorecard, then one of their tickers against SPY.
     preview: {
       kind: 'video',
@@ -186,6 +191,7 @@ const projects = [
     description: 'An iPhone app that uses vision machine learning to help sort trash.',
     year: 2025,
     href: 'https://github.com/imomadjid/Binsight',
+    icon: { kind: 'file', src: projectFile('binsight/icon.webp') },
     // The four app screenshots from the README.
     preview: { kind: 'image', light: projectFile('binsight/screens.webp') },
   },
@@ -195,6 +201,7 @@ const projects = [
       'A 60-second game: name as many women as you can, and each one joins a tally everyone shares.',
     year: 2024,
     href: 'https://name-a-woman.pages.dev',
+    icon: { kind: 'mark', Mark: NameAWomanMark },
     // Five names, each card's portrait forming from dots. Played back 1.4x, since the recorder
     // rendered the dots below 60 fps.
     preview: {
@@ -209,6 +216,7 @@ const projects = [
       "A Figma design system used by more than 11,000 people, made for COMPFEST, Indonesia's largest student-held computer science event.",
     year: 2022,
     href: 'https://www.figma.com/community/file/1082210150893947691/silicon-design-system',
+    icon: { kind: 'mark', Mark: SiliconMark },
     // The Figma Community cover, cropped from 2:1 to 16:9.
     preview: { kind: 'image', light: projectFile('silicon-design-system/cover.webp') },
   },

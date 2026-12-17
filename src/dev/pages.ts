@@ -73,6 +73,13 @@ export const devPages = [
     description: 'The Open Graph image: the Sunlit wall with the logo, captured by tools/og.',
   },
   {
+    to: '/dev/og-doohickey',
+    label: 'Doohickey social card',
+    icon: Image,
+    description:
+      "A doohickey's Open Graph image: its card and name in the sunlight, captured by tools/og.",
+  },
+  {
     to: '/dev/postmarks',
     label: 'Postmarks',
     icon: MapPin,
