@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from 'react'
 
-import type { LedgerStats, Pile } from '#/lib/postmark-ledger'
+import type { LedgerStats, Pile } from '#/postmarks/ledger'
 
-// The page's side of the postmark ledger (src/lib/postmark-api.ts), as stores for
+// The page's side of the postmark ledger (src/postmarks/api.ts), as stores for
 // useSyncExternalStore. The homepage subscribes as it opens (PostmarkStamp), so the pile is
 // looked at then and the visitor is stamped on their first move of the mouse, click, key,
 // wheel or touch anywhere on the page, however far they scroll. It takes an action as the
@@ -34,7 +34,7 @@ async function ask(method: 'GET' | 'POST') {
     headers: { Accept: 'application/json' },
   })
   if (!response.ok) return undefined
-  // SAFETY: the ledger's API answers a Pile (src/lib/postmark-api.ts).
+  // SAFETY: the ledger's API answers a Pile (src/postmarks/api.ts).
   return withOutlines((await response.json()) as Pile)
 }
 
@@ -131,7 +131,7 @@ const statsListeners = new Set<() => void>()
 function readStats() {
   void fetch('/api/postmarks/stats')
     .then(async (response) =>
-      // SAFETY: the ledger's API answers its stats (src/lib/postmark-api.ts).
+      // SAFETY: the ledger's API answers its stats (src/postmarks/api.ts).
       response.ok ? ((await response.json()) as LedgerStats) : undefined,
     )
     .then((next) => {

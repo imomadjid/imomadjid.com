@@ -23,8 +23,8 @@ import {
   rimLettering,
   Text,
   textUnits,
-} from './postmark-kit'
-import type { Family, Kit, Line, Point } from './postmark-kit'
+} from '#/postmarks/kit'
+import type { Family, Kit, Line, Point } from '#/postmarks/kit'
 
 // Postmark layout families after real postmarks, as the design research describes them (sizes
 // from Japan Post's scenic postmarks, Deutsche Post's special-handstamp rules, USPS pictorial

@@ -1,6 +1,6 @@
-import type { PostmarkPlace } from './postmark-kit'
-import places from './postmark-places.json'
-import regionOutlines from './postmark-region-outlines.json'
+import type { PostmarkPlace } from '#/postmarks/kit'
+import places from '#/postmarks/places.json'
+import regionOutlines from '#/postmarks/region-outlines.json'
 
 // Where the prototype wall's made-up visitors come from, and how often: mostly Depok and the
 // rest of Indonesia, then the places the pilot drew for. Each place's map outline is its region's

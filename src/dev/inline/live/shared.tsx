@@ -2,11 +2,11 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 
 import { useMediaQuery } from '#/lib/media-query'
-import { currentPile, subscribePile } from '#/lib/postmark-client'
 import { useSleepFocus } from '#/lib/sleep-focus-client'
 import { wallColor } from '#/lib/sunlit-scene'
 import { tw } from '#/lib/tw'
 import { cn } from '#/lib/utils'
+import { currentPile, subscribePile } from '#/postmarks/client'
 
 // Shared pieces for the "live" batch: Jakarta's clock and sun, Imo's Sleep Focus, the visitor's
 // stamp, the lab's preview chips and a static-glass card.

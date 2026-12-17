@@ -1,18 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { Button } from '#/components/ui/button'
+import { houseStyle, mapOutline, pictorialPool } from '#/postmarks/deal'
+import type { BagItem } from '#/postmarks/deal'
+import { families, familyNames } from '#/postmarks/kit'
+import { pictorials } from '#/postmarks/pictorials'
+import places from '#/postmarks/places.json'
+import { Postmark } from '#/postmarks/postmark'
+import type { PostmarkPlace } from '#/postmarks/postmark'
+import { stressPlaces } from '#/postmarks/stress-places'
 
-import { Postmark } from './postmark'
-import type { PostmarkPlace } from './postmark'
 import { checkClearance } from './postmark-clearance'
-import { houseStyle, mapOutline, pictorialPool } from './postmark-deal'
-import type { BagItem } from './postmark-deal'
-import { families, familyNames } from './postmark-kit'
 import { PostmarkMixer } from './postmark-mixer'
 import { PictorialSheet } from './postmark-pictorial-sheet'
-import { pictorials } from './postmark-pictorials'
-import places from './postmark-places.json'
-import { stressPlaces } from './postmark-stress-places'
 import { PostmarkSweep } from './postmark-sweep'
 
 // Postmarks for the postmark footer, dealt per visitor (postmark-deal.ts). A city has a house style

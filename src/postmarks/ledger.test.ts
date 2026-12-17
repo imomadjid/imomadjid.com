@@ -2,10 +2,9 @@ import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
 
-import { placeholderOutline } from '#/dev/postmark-visitor-places'
-
-import { Ledger, addressGroup, isBot, placeFor } from './postmark-ledger'
-import type { Sql, Visit } from './postmark-ledger'
+import { Ledger, addressGroup, isBot, placeFor } from '#/postmarks/ledger'
+import type { Sql, Visit } from '#/postmarks/ledger'
+import { placeholderOutline } from '#/postmarks/visitor-places'
 
 // The ledger over Node's SQLite (Bun runs it), as a Durable Object's storage runs it.
 function memory(): Sql {

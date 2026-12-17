@@ -4,11 +4,10 @@ import { createPortal } from 'react-dom'
 
 import { tw } from '#/lib/tw'
 import { cn } from '#/lib/utils'
-
-import { Postmark, postmarkSize } from './postmark'
-import { ThanksNote, thanksReach } from './postmark-thanks'
-import { pileLayout, pileSettings } from './postmark-visits'
-import type { StampRecord } from './postmark-visits'
+import { Postmark, postmarkSize } from '#/postmarks/postmark'
+import { ThanksNote, thanksReach } from '#/postmarks/thanks'
+import { pileLayout, pileSettings } from '#/postmarks/visits'
+import type { StampRecord } from '#/postmarks/visits'
 
 // The postmark footer's pile at the foot of the page (postmark-visits.ts): the newest stamps on
 // top, spread out enough that every name shows, the older ones packed tighter as they sink,

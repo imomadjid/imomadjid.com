@@ -1,12 +1,11 @@
 import type { DurableObjectState } from 'cloudflare:workers'
 
-import { dealPostmark } from '#/dev/postmark-deal'
-import type { PostmarkPlace } from '#/dev/postmark-kit'
-import { placeholderOutline, visitorPlaces } from '#/dev/postmark-visitor-places'
-import { pileSettings, postmarkDate, stampFor } from '#/dev/postmark-visits'
-import type { StampRecord } from '#/dev/postmark-visits'
-
-import { regionOutline } from './osm-outline'
+import { dealPostmark } from '#/postmarks/deal'
+import type { PostmarkPlace } from '#/postmarks/kit'
+import { regionOutline } from '#/postmarks/osm-outline'
+import { placeholderOutline, visitorPlaces } from '#/postmarks/visitor-places'
+import { pileSettings, postmarkDate, stampFor } from '#/postmarks/visits'
+import type { StampRecord } from '#/postmarks/visits'
 
 // The postmark footer's ledger: one stamp per visitor, saved the day they first came and never
 // dealt again. It runs in a Durable Object (postmark-ledger-object.ts) over its SQLite storage,

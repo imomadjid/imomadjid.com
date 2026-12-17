@@ -104,7 +104,7 @@ const config = defineConfig({
       ...toolingIgnores,
       'bun.lock',
       'src/lib/live-glass-material.json',
-      'src/dev/postmark-metrics.json',
+      'src/postmarks/metrics.json',
     ],
   },
   lint: {
@@ -141,9 +141,10 @@ const config = defineConfig({
     },
     overrides: [
       { files: fluidRegistryFiles, rules: vendoredStyleRules },
-      // FF's public shape API (ShapeProvider, defaultShape) trips the shape rule where it is used.
+      // FF's public shape API (ShapeProvider, defaultShape) trips the shape rule where it is used,
+      // and a postmark's shapes are its geometry: the outlines its lettering must clear.
       {
-        files: ['src/dev/**', 'src/routes/__root.tsx'],
+        files: ['src/dev/**', 'src/postmarks/**', 'src/routes/__root.tsx'],
         rules: { 'anti-slop/no-shape-in-symbol-names': 'off' },
       },
     ],

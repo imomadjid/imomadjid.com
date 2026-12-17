@@ -24,13 +24,13 @@ import { loadDoohickeyView, loadedDoohickeyView } from '#/doohickeys/view-loader
 import { fontPreload } from '#/lib/about/fonts'
 import { defaultAmbientSettings } from '#/lib/ambient-settings'
 import { recedeClass } from '#/lib/page-recede'
-import { PostmarkStamp } from '#/lib/postmark-client'
 import { projectFile, projectVideo } from '#/lib/project-media'
 import { signatureTiming } from '#/lib/signature-settings'
 import { siteUrl } from '#/lib/site'
 import { useSleepFocus } from '#/lib/sleep-focus-client'
 import { textLinkClass } from '#/lib/text-link'
 import { cn } from '#/lib/utils'
+import { PostmarkStamp } from '#/postmarks/client'
 
 const title = 'Imo Madjid'
 const description = 'Software engineer at DocDraft, based in Jakarta.'
@@ -246,7 +246,7 @@ const GallerySection = lazy(() => import('#/components/gallery'))
 // The postmark footer, a pile of visitors' postmarks at the foot of the page. Lazy, as the
 // Gallery is; the visitor's stamp doesn't wait for it (PostmarkStamp).
 const PostmarkFooter = lazy(() =>
-  import('#/dev/postmark-footer').then(({ PostmarkFooter }) => ({
+  import('#/postmarks/footer').then(({ PostmarkFooter }) => ({
     default: PostmarkFooter,
   })),
 )
@@ -426,7 +426,7 @@ function Home() {
         </div>
       </div>
       {/* The postmark pile's foot blur, at the page's foot, which is the pile's, and outside the
-          shrinking wrapper above (src/dev/postmark-pile.tsx says why). */}
+          shrinking wrapper above (src/postmarks/pile.tsx says why). */}
       <div data-pile-foot className="pointer-events-none absolute inset-x-0 bottom-0" />
       {/* A visit straight to a doohickey's address paints it open from the first frame. */}
       {openedOnLoad && <DoohickeyCover id={openedOnLoad} />}

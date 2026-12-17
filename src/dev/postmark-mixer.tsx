@@ -1,8 +1,8 @@
 import { useState } from 'react'
 
-import { Postmark } from './postmark'
-import { accepts, axisValues, families, familyNames, postmarkStyle } from './postmark-kit'
-import type { Axis, Family, PostmarkPlace, Style } from './postmark-kit'
+import { accepts, axisValues, families, familyNames, postmarkStyle } from '#/postmarks/kit'
+import type { Axis, Family, PostmarkPlace, Style } from '#/postmarks/kit'
+import { Postmark } from '#/postmarks/postmark'
 
 // Assembles one place's postmark from a family and a choice on each style axis, as the postmark footer
 // will at run time. Options a family doesn't accept are disabled; left on the place's own, an

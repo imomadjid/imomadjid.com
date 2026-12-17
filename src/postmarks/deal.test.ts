@@ -9,11 +9,11 @@ import {
   pictorialPool,
   readableName,
   smallestName,
-} from './postmark-deal'
-import { accepts, axisValues } from './postmark-kit'
-import type { PostmarkPlace } from './postmark-kit'
-import places from './postmark-places.json'
-import { stressPlaces } from './postmark-stress-places'
+} from '#/postmarks/deal'
+import { accepts, axisValues } from '#/postmarks/kit'
+import type { PostmarkPlace } from '#/postmarks/kit'
+import places from '#/postmarks/places.json'
+import { stressPlaces } from '#/postmarks/stress-places'
 
 const realPlaces: PostmarkPlace[] = places
 const everyPlace = [...realPlaces, ...stressPlaces]

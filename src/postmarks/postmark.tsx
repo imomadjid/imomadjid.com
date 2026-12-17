@@ -1,10 +1,10 @@
 import { useId } from 'react'
 import type { CSSProperties } from 'react'
 
-import { dealPostmark, drawFamily } from './postmark-deal'
-import type { Deal } from './postmark-deal'
-import { dates, familyNames, inkOf, subjectOf, visitorPrint } from './postmark-kit'
-import type { Family, Kit, PostmarkPlace, Print, Style } from './postmark-kit'
+import { dealPostmark, drawFamily } from '#/postmarks/deal'
+import type { Deal } from '#/postmarks/deal'
+import { dates, familyNames, inkOf, subjectOf, visitorPrint } from '#/postmarks/kit'
+import type { Family, Kit, PostmarkPlace, Print, Style } from '#/postmarks/kit'
 
 // A passport-style postmark for a visitor's place, dealt by postmark-deal.ts: the place's house
 // ink and the next family and pictorial from its shuffle bags, with the visitor's own lettering,
@@ -12,7 +12,7 @@ import type { Family, Kit, PostmarkPlace, Print, Style } from './postmark-kit'
 // took) is the visitor's too. The families are in postmark-families.tsx and
 // postmark-classic.tsx.
 
-export type { PostmarkPlace } from './postmark-kit'
+export type { PostmarkPlace } from '#/postmarks/kit'
 
 /** How wide and tall a saved stamp shows at `size`, as `Postmark` draws it, before it's turned. */
 export function postmarkSize(place: PostmarkPlace, deal: Deal, print: Print, size: number) {

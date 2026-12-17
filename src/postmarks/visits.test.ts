@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { visitorPlaces } from './postmark-visitor-places'
-import { fakeArrivals, pileLayout, pileSettings, stampRecords } from './postmark-visits'
+import { visitorPlaces } from '#/postmarks/visitor-places'
+import { fakeArrivals, pileLayout, pileSettings, stampRecords } from '#/postmarks/visits'
 
 void test('a longer list of visitors starts with the shorter one, stamped the same', () => {
   const shorter = stampRecords(fakeArrivals(50, visitorPlaces))

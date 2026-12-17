@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { Postmark } from './postmark'
+import { accepts, families } from '#/postmarks/kit'
+import type { Family, PostmarkPlace, Style } from '#/postmarks/kit'
+import { Postmark } from '#/postmarks/postmark'
+
 import { checkClearance } from './postmark-clearance'
-import { accepts, families } from './postmark-kit'
-import type { Family, PostmarkPlace, Style } from './postmark-kit'
 
 // Every combination of style choices each family accepts, for one place at a time, checked by
 // the clearance check. Each combination gets its own design seed, so families' variants (ground

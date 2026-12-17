@@ -6,13 +6,13 @@ import {
 
 import { weatherApi, weatherPath } from '#/lib/about/weather-api'
 import { withByteRange } from '#/lib/byte-range'
-import { postmarkApi, postmarkPath } from '#/lib/postmark-api'
-import type { LedgerStub } from '#/lib/postmark-api'
 import { sleepApi, sleepPath } from '#/lib/sleep-focus'
 import type { SleepStub } from '#/lib/sleep-focus'
+import { postmarkApi, postmarkPath } from '#/postmarks/api'
+import type { LedgerStub } from '#/postmarks/api'
 
 // The postmark footer's ledger, a Durable Object (wrangler.jsonc binds it as POSTMARKS).
-export { PostmarkLedger } from '#/lib/postmark-ledger-object'
+export { PostmarkLedger } from '#/postmarks/ledger-object'
 // Sleep Focus's state, a Durable Object (wrangler.jsonc binds it as SLEEP).
 export { SleepFocus } from '#/lib/sleep-focus-object'
 

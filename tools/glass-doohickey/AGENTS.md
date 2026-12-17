@@ -1,0 +1,5 @@
+# tools/glass-doohickey
+
+A capture fixture that runs on a Mac with Xcode and an iOS simulator.
+
+- `tools/glass-doohickey/` is the Doohickeys cards' fixture: a SwiftUI app (iOS 26+, `xcodegen generate`) drawing square Liquid Glass cards with 16 pt corners and captions on the site's wall in either theme, plain or with detail behind (`-backdrop dark|light|darkdetail|lightdetail`), per variant (`regular`, `clear`, `black30`/`50`/`70` for `.regular.tint(.black.opacity())`, `clearblack30`/`50`, `wall50`) at a given size. `capture.sh <out> <variants> <backdrop> [size]` takes 3x PNGs from an iOS 27 simulator named `GlassDoohickey` (iPhone 16 Pro), cards at (40, 24) pt in frames `size` + 80 pt tall; `shoot.ts <out>` captures the homepage's row at 3x in headless Chrome with WebGPU (`UNLIT=1` hides the Sunlit canvas), first card at (368, 60); `regions.py` reports fill, rims, edge, shadow and caption levels per card (`-v` prints edge profiles). The dark `glass-card` values (large glass, used in the `/dev/inline` lab; the cards themselves are no longer glass) are fitted to `black50` at 352 pt.

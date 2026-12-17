@@ -4,8 +4,8 @@ import { test } from 'node:test'
 import { createElement, Fragment } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-import { pictorials } from './postmark-pictorials'
-import type { Pictorial } from './postmark-pictorials'
+import { pictorials } from '#/postmarks/pictorials'
+import type { Pictorial } from '#/postmarks/pictorials'
 
 // Enforces the rules of tools/postmarks/pictorial-style.md that markup can show, so pictorials
 // drawn by many hands stay one style. Review at 64 px on /dev/postmarks covers the rest.
