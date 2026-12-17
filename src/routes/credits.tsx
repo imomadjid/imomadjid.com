@@ -185,7 +185,7 @@ const groups: Group[] = [
         href: 'https://github.com/microsoft/fluentui-emoji',
         by: 'Microsoft',
         licence: mit,
-        note: 'The waving hand on “Hey” and the stickers on “messy”, cut out with a white rim. The weather art on “Jakarta” is drawn after its weather set.',
+        note: 'The waving hand on “Hey” and the stickers on “messy”, cut out with a white rim. The clouds and sun on “Jakarta” are drawn in code the way its vector weather set is drawn, its colours and layers, in longer shapes of their own.',
       },
       {
         name: 'WWDC25 stickers',
