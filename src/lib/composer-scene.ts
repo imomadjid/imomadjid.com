@@ -55,44 +55,132 @@ export const homeIndicator: Box = {
   height: 5,
 }
 
-export type Bubble = Box & { from: 'them' | 'me'; tail: boolean }
+export type Bubble = Box & { from: 'them' | 'me'; tail: boolean; text: string; textWidth: number }
 
 /**
- * The conversation above the composer, as outlines with a bar for each one's line of text, so
- * nothing in it reads louder than the glass. Placed as iOS 27 places them (measured in a 9to5Mac
- * screenshot of the same phone): 40 pt tall, 16.5 pt in from the screen's side, 4 pt apart within
- * one sender's run and 12 pt between senders, the last of a run with a tail.
+ * The conversation above the composer, in outline with its text in a faint grey, so nothing in it
+ * reads louder than the glass. Placed as iOS 27 places them (measured in the simulator's Messages
+ * at 3x): 40 pt tall, 16 pt in from the screen's side, 4 pt apart within one sender's run and
+ * 12 pt between senders, the last of a run with a tail. Each is as wide as its text in SF Pro at
+ * 17 pt (measured on a Mac) and 13.9 pt either side, as iOS pads it: its "it's just CSS" was 119 pt
+ * for 91.2 pt of text.
  */
-const side = 16.5
+const side = 16
 const height = 40
+const pad = 13.9
+const bubble = (
+  from: Bubble['from'],
+  tail: boolean,
+  top: number,
+  text: string,
+  textWidth: number,
+) => {
+  const width = textWidth + 2 * pad
+  const left = from === 'them' ? screen.left + side : screen.right - side - width
+  return { from, tail, top, text, textWidth, left, width, height }
+}
 export const bubbles: readonly Bubble[] = [
-  { from: 'them', tail: true, left: screen.left + side, top: up(388), width: 170, height },
-  { from: 'me', tail: false, left: screen.right - side - 120, top: up(336), width: 120, height },
-  { from: 'me', tail: true, left: screen.right - side - 190, top: up(292), width: 190, height },
-  { from: 'them', tail: false, left: screen.left + side, top: up(240), width: 212, height },
-  { from: 'them', tail: true, left: screen.left + side, top: up(196), width: 150, height },
-  { from: 'me', tail: true, left: screen.right - side - 176, top: up(144), width: 176, height },
+  bubble('them', true, up(388), 'did you redo your site?', 172.48),
+  bubble('me', false, up(336), 'yeah!', 41.12),
+  bubble('me', true, up(292), 'the buttons are liquid glass now', 240.64),
+  bubble('them', false, up(240), 'wait, how??', 88.06),
+  bubble('them', true, up(196), 'is that real liquid glass', 167.88),
+  bubble('me', true, up(144), 'nope', 38.32),
 ]
 
-/** "Delivered" under the last bubble of mine, 25 pt in from the screen's side. */
-export const delivered: Box = { left: screen.right - 25 - 62, top: up(96.5), width: 62, height: 8 }
+/** Where a bubble's text sits: in from its leading side by its padding, its baseline 26 pt down. */
+export const textOrigin = ({ left, top }: Bubble) => ({ x: left + pad, y: top + 26 })
 
 /**
- * A bubble's outline. iOS 27's tail droops from under the bubble's corner on the sender's side,
- * 6.5 pt down and about 9 pt in, rather than sticking out sideways.
+ * "Delivered" under the last bubble of mine, where iOS 27 sets it (measured in the simulator): in
+ * 11 pt semibold, its baseline 16.3 pt under the bubble and its end 37.3 pt in from the screen's
+ * side, so it ends left of the tail.
  */
+export const delivered = {
+  right: screen.right - 37.3,
+  baseline: up(104) + 16.3,
+  width: 51.71,
+} as const
+
+/**
+ * iOS 27's tail, traced from a bubble sent in the iOS 27.2 simulator's Messages, captured at 3x,
+ * at its outline's half-coverage contour, smoothed and resampled every half point (a 9to5Mac
+ * screenshot of the same phone traces within a tenth of a point of it): [in from the bubble's side, down from its bottom], in
+ * points, from where it leaves the corner's arc, round its tip (8.5 pt in, 6.8 pt down) and back
+ * along a near-straight diagonal to the bottom edge, 24 pt in. It droops under the corner rather
+ * than sticking out sideways.
+ */
+const tailOutline: readonly (readonly [number, number])[] = [
+  [-9.46, -2.64],
+  [-9.75, -2.23],
+  [-9.95, -1.78],
+  [-10.13, -1.31],
+  [-10.28, -0.83],
+  [-10.4, -0.35],
+  [-10.48, 0.14],
+  [-10.49, 0.64],
+  [-10.44, 1.14],
+  [-10.33, 1.63],
+  [-10.19, 2.11],
+  [-10.02, 2.58],
+  [-9.81, 3.03],
+  [-9.58, 3.47],
+  [-9.32, 3.9],
+  [-9.05, 4.32],
+  [-8.79, 4.75],
+  [-8.59, 5.21],
+  [-8.5, 5.7],
+  [-8.58, 6.19],
+  [-8.87, 6.59],
+  [-9.33, 6.75],
+  [-9.82, 6.7],
+  [-10.3, 6.54],
+  [-10.76, 6.35],
+  [-11.22, 6.15],
+  [-11.67, 5.93],
+  [-12.11, 5.7],
+  [-12.56, 5.47],
+  [-13.0, 5.24],
+  [-13.44, 5.0],
+  [-13.88, 4.76],
+  [-14.31, 4.51],
+  [-14.74, 4.25],
+  [-15.16, 3.99],
+  [-15.59, 3.72],
+  [-16.0, 3.44],
+  [-16.42, 3.16],
+  [-16.83, 2.88],
+  [-17.24, 2.6],
+  [-17.65, 2.31],
+  [-18.06, 2.03],
+  [-18.47, 1.73],
+  [-18.87, 1.44],
+  [-19.28, 1.16],
+  [-19.7, 0.88],
+  [-20.14, 0.64],
+  [-20.58, 0.42],
+  [-21.05, 0.24],
+  [-21.54, 0.12],
+  [-22.03, 0.06],
+  [-22.53, 0.03],
+  [-23.03, 0.02],
+  [-23.53, 0.02],
+  [-23.88, 0.02],
+]
+
+/** A bubble's outline, with iOS 27's tail under its corner on the sender's side if it ends a run. */
 export function bubblePath({ from, tail, left, top, width, height }: Bubble) {
   const r = height / 2
   const bottom = top + height
   // Drawn as a bubble from me (tail bottom right), mirrored about its middle for one from them.
   const x = (value: number) => (from === 'me' ? left + value : left + width - value)
   const sweep = from === 'me' ? 1 : 0
+  const [start, ...rest] = tailOutline
   const corner = tail
     ? [
-        // Round the corner to where the tail leaves it, down to the tip and back along the bottom.
-        `A ${r} ${r} 0 0 ${sweep} ${x(width - 10.5)} ${bottom - 2.6}`,
-        `C ${x(width - 9.5)} ${bottom + 1} ${x(width - 8)} ${bottom + 5} ${x(width - 8.5)} ${bottom + 6.5}`,
-        `C ${x(width - 12)} ${bottom + 6} ${x(width - 16)} ${bottom} ${x(width - 24)} ${bottom}`,
+        // Round the corner to where the tail leaves it, then along the traced tail.
+        `A ${r} ${r} 0 0 ${sweep} ${x(width + start[0])} ${bottom + start[1]}`,
+        ...rest.map(([along, down]) => `L ${x(width + along)} ${bottom + down}`),
       ]
     : [`A ${r} ${r} 0 0 ${sweep} ${x(width - r)} ${bottom}`]
   return [
