@@ -1,0 +1,9 @@
+waving-hand.webp: Microsoft Fluent UI Emoji, 3D style ("Waving hand", default skin tone), from
+https://github.com/microsoft/fluentui-emoji, scaled from its 256 px PNG to 72 px.
+
+stickers/*.webp: die-cut stickers made from Fluent UI Emoji 3D (laptop, rocket, sparkles, camera
+with flash, balance scale, red apple, graduation cap, film frames): the artwork at 200 px in a
+256 px canvas, its alpha dilated by a 9 px disk into a white rim, a 22% black shadow blurred 4 px
+and offset 3 px down, then scaled to 80 px.
+
+Licence: MIT (LICENSE-fluentui-emoji.txt). Keep the licence text with these files.

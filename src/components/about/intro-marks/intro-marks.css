@@ -1,0 +1,103 @@
+/* The intro-marks package's keyframes and rules (see ../about.css): “fast-paced” running and the
+   stickers rocking by “messy”. Ambient motion holds its frame unless an ancestor sets
+   --intro-marks-play to running (on screen, in a showing tab, motion allowed); under reduced
+   motion none of it runs and each shows its still state. */
+
+@layer components {
+  /* “fast-paced”: every letter leans forward, and a deeper lean runs through the word, letter
+     after letter, as a stride does. The origin is the letter's baseline in its 1.8 line. */
+  .intro-marks-stride {
+    transform: skewX(-11deg);
+    transform-origin: 50% calc(100% - 0.536em);
+    animation: intro-marks-stride 1.9s ease-in-out infinite;
+    animation-play-state: var(--intro-marks-play, paused);
+  }
+
+  /* The smear a letter leaves behind it: two fainter copies, trailing. */
+  .intro-marks-smear {
+    transform-origin: 50% calc(100% - 0.536em);
+    text-shadow:
+      -0.07em 0 0 color-mix(in srgb, currentColor 26%, transparent),
+      -0.15em 0 0 color-mix(in srgb, currentColor 11%, transparent);
+  }
+
+  /* A streak of the wall's colour racing back through the letters, cutting them where it
+     passes. It fades in and out at the word's ends, so nothing has to clip it. */
+  .intro-marks-streak {
+    position: absolute;
+    left: 0;
+    width: 46%;
+    height: 0.085em;
+    border-radius: 1em;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      var(--surface-1) 22%,
+      var(--surface-1) 70%,
+      transparent
+    );
+    opacity: 0;
+    animation: intro-marks-streak var(--intro-marks-every, 2.6s) linear infinite;
+    animation-delay: var(--intro-marks-wait, 0s);
+    animation-play-state: var(--intro-marks-play, paused);
+  }
+
+  /* A sticker rocking a little where it's stuck, each at its own pace. */
+  .intro-marks-rock {
+    animation: intro-marks-rock var(--intro-marks-rock-time, 6s) ease-in-out infinite alternate;
+    animation-play-state: var(--intro-marks-play, paused);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .intro-marks-stride,
+    .intro-marks-rock {
+      animation: none;
+    }
+
+    /* Still, the streaks rest where they cut the word: shorter, and apart, so it reads at once. */
+    .intro-marks-streak {
+      left: var(--intro-marks-still, 20%);
+      width: 20%;
+      animation: none;
+      opacity: 1;
+    }
+  }
+}
+
+@keyframes intro-marks-stride {
+  0%,
+  55%,
+  100% {
+    transform: skewX(-11deg);
+  }
+  25% {
+    transform: skewX(-18deg) translateX(0.03em);
+  }
+}
+
+@keyframes intro-marks-streak {
+  0% {
+    translate: 150% 0;
+    opacity: 0;
+  }
+  4% {
+    opacity: 1;
+  }
+  18% {
+    opacity: 1;
+  }
+  23%,
+  100% {
+    translate: -40% 0;
+    opacity: 0;
+  }
+}
+
+@keyframes intro-marks-rock {
+  from {
+    rotate: calc(var(--intro-marks-rock, 3deg) * -1);
+  }
+  to {
+    rotate: var(--intro-marks-rock, 3deg);
+  }
+}

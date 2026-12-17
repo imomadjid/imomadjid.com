@@ -4,6 +4,7 @@ import {
   defaultStreamHandler,
 } from '@tanstack/react-start/server'
 
+import { weatherApi, weatherPath } from '#/lib/about/weather-api'
 import { withByteRange } from '#/lib/byte-range'
 import { postmarkApi, postmarkPath } from '#/lib/postmark-api'
 import type { LedgerStub } from '#/lib/postmark-api'
@@ -26,6 +27,9 @@ type Env = {
   SLEEP_TOKEN?: string
 }
 
+// The part of the Workers runtime's execution context the Worker uses.
+type Context = { waitUntil: (work: Promise<unknown>) => void }
+
 // Start's own entry, as @tanstack/react-start/server-entry builds it.
 const start = createServerEntry({ fetch: createStartHandler(defaultStreamHandler) })
 
@@ -35,8 +39,13 @@ const start = createServerEntry({ fetch: createStartHandler(defaultStreamHandler
 const rangedMedia = /^\/assets\/[^/]+\.(?:webm|mp4)$/
 
 export default {
-  async fetch(request: Request, env: Env) {
+  async fetch(request: Request, env: Env, context: Context) {
     const { pathname } = new URL(request.url)
+    if (pathname === weatherPath)
+      return weatherApi(request, {
+        cache: await caches.open('about-weather'),
+        waitUntil: (work) => context.waitUntil(work),
+      })
     if (pathname.startsWith(postmarkPath))
       return postmarkApi(request, env.POSTMARKS.get(env.POSTMARKS.idFromName('ledger')))
     if (pathname === sleepPath || pathname.startsWith(`${sleepPath}/`))

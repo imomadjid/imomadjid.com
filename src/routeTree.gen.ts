@@ -10,9 +10,11 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as HomeRouteImport } from './routes/_home'
+import { Route as CreditsRouteImport } from './routes/credits'
 import { Route as DevRouteRouteImport } from './routes/dev/route'
 import { Route as HomeIndexRouteImport } from './routes/_home/index'
 import { Route as DevIndexRouteImport } from './routes/dev/index'
+import { Route as DevAboutPartsRouteImport } from './routes/dev/about-parts'
 import { Route as DevComponentsRouteImport } from './routes/dev/components'
 import { Route as DevGalleryWarpRouteImport } from './routes/dev/gallery-warp'
 import { Route as DevGlassRouteImport } from './routes/dev/glass'
@@ -31,6 +33,11 @@ const HomeRoute = HomeRouteImport.update({
   id: '/_home',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CreditsRoute = CreditsRouteImport.update({
+  id: '/credits',
+  path: '/credits',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DevRouteRoute = DevRouteRouteImport.update({
   id: '/dev',
   path: '/dev',
@@ -44,6 +51,11 @@ const HomeIndexRoute = HomeIndexRouteImport.update({
 const DevIndexRoute = DevIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => DevRouteRoute,
+} as any)
+const DevAboutPartsRoute = DevAboutPartsRouteImport.update({
+  id: '/about-parts',
+  path: '/about-parts',
   getParentRoute: () => DevRouteRoute,
 } as any)
 const DevComponentsRoute = DevComponentsRouteImport.update({
@@ -115,6 +127,8 @@ const HomeDoohickeysIdRoute = HomeDoohickeysIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/dev': typeof DevRouteRouteWithChildren
   '/': typeof HomeIndexRoute
+  '/credits': typeof CreditsRoute
+  '/dev/about-parts': typeof DevAboutPartsRoute
   '/dev/components': typeof DevComponentsRoute
   '/dev/gallery-warp': typeof DevGalleryWarpRoute
   '/dev/glass': typeof DevGlassRoute
@@ -131,6 +145,8 @@ export interface FileRoutesByFullPath {
   '/doohickeys/$id': typeof HomeDoohickeysIdRoute
 }
 export interface FileRoutesByTo {
+  '/credits': typeof CreditsRoute
+  '/dev/about-parts': typeof DevAboutPartsRoute
   '/dev/components': typeof DevComponentsRoute
   '/dev/gallery-warp': typeof DevGalleryWarpRoute
   '/dev/glass': typeof DevGlassRoute
@@ -151,6 +167,8 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/dev': typeof DevRouteRouteWithChildren
   '/_home': typeof HomeRouteWithChildren
+  '/credits': typeof CreditsRoute
+  '/dev/about-parts': typeof DevAboutPartsRoute
   '/dev/components': typeof DevComponentsRoute
   '/dev/gallery-warp': typeof DevGalleryWarpRoute
   '/dev/glass': typeof DevGlassRoute
@@ -172,6 +190,8 @@ export interface FileRouteTypes {
   fullPaths:
     | '/dev'
     | '/'
+    | '/credits'
+    | '/dev/about-parts'
     | '/dev/components'
     | '/dev/gallery-warp'
     | '/dev/glass'
@@ -188,6 +208,8 @@ export interface FileRouteTypes {
     | '/doohickeys/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/credits'
+    | '/dev/about-parts'
     | '/dev/components'
     | '/dev/gallery-warp'
     | '/dev/glass'
@@ -207,6 +229,8 @@ export interface FileRouteTypes {
     | '__root__'
     | '/dev'
     | '/_home'
+    | '/credits'
+    | '/dev/about-parts'
     | '/dev/components'
     | '/dev/gallery-warp'
     | '/dev/glass'
@@ -227,6 +251,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   DevRouteRoute: typeof DevRouteRouteWithChildren
   HomeRoute: typeof HomeRouteWithChildren
+  CreditsRoute: typeof CreditsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -236,6 +261,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof HomeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/credits': {
+      id: '/credits'
+      path: '/credits'
+      fullPath: '/credits'
+      preLoaderRoute: typeof CreditsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dev': {
@@ -257,6 +289,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/dev/'
       preLoaderRoute: typeof DevIndexRouteImport
+      parentRoute: typeof DevRouteRoute
+    }
+    '/dev/about-parts': {
+      id: '/dev/about-parts'
+      path: '/about-parts'
+      fullPath: '/dev/about-parts'
+      preLoaderRoute: typeof DevAboutPartsRouteImport
       parentRoute: typeof DevRouteRoute
     }
     '/dev/components': {
@@ -354,6 +393,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface DevRouteRouteChildren {
+  DevAboutPartsRoute: typeof DevAboutPartsRoute
   DevComponentsRoute: typeof DevComponentsRoute
   DevGalleryWarpRoute: typeof DevGalleryWarpRoute
   DevGlassRoute: typeof DevGlassRoute
@@ -370,6 +410,7 @@ interface DevRouteRouteChildren {
 }
 
 const DevRouteRouteChildren: DevRouteRouteChildren = {
+  DevAboutPartsRoute: DevAboutPartsRoute,
   DevComponentsRoute: DevComponentsRoute,
   DevGalleryWarpRoute: DevGalleryWarpRoute,
   DevGlassRoute: DevGlassRoute,
@@ -404,6 +445,7 @@ const HomeRouteWithChildren = HomeRoute._addFileChildren(HomeRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   DevRouteRoute: DevRouteRouteWithChildren,
   HomeRoute: HomeRouteWithChildren,
+  CreditsRoute: CreditsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

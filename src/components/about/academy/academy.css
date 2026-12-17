@@ -1,0 +1,100 @@
+/* The academy package's rules (see ../about.css): the WWDC25 stickers on the Academy pill
+   (academy-pill.tsx). Every name is prefixed academy-. The springs are custom properties the
+   pill's wrapper sets from the site's own (`--academy-slap`, `--academy-fan`, `--academy-press`:
+   a duration and a linear() easing each). */
+
+@layer components {
+  /* A small die-cut sticker: a hairline where its edge meets the paper and a soft contact
+     shadow, as a thin vinyl casts. */
+  .academy-cut {
+    filter: drop-shadow(0 0 0.5px rgb(0 0 0 / 0.3)) drop-shadow(0 0.6px 0.8px rgb(0 0 0 / 0.2))
+      drop-shadow(0 1.5px 2.5px rgb(0 0 0 / 0.1));
+
+    @variant dark {
+      filter: drop-shadow(0 0.6px 0.8px rgb(0 0 0 / 0.7)) drop-shadow(0 2px 4px rgb(0 0 0 / 0.5));
+    }
+  }
+
+  /* A sticker waits a touch large and out of focus, then slaps on. Hovering the pill fans the
+     two apart. */
+  .academy-sticker {
+    opacity: 0;
+    scale: 1.25;
+    filter: blur(3px);
+    rotate: var(--academy-tilt);
+    transition:
+      opacity var(--academy-slap),
+      scale var(--academy-slap),
+      filter var(--academy-slap),
+      rotate var(--academy-fan),
+      translate var(--academy-fan);
+
+    &[data-shown] {
+      opacity: 1;
+      scale: 1;
+      filter: none;
+
+      /* Drawings that load after the pill has shipped still slap on. */
+      @starting-style {
+        opacity: 0;
+        scale: 1.25;
+        filter: blur(3px);
+      }
+    }
+  }
+
+  .academy-hello {
+    --academy-tilt: -7deg;
+
+    [data-fanned] > & {
+      --academy-tilt: -10deg;
+      translate: -3px -1.5px;
+    }
+  }
+
+  .academy-clarus {
+    --academy-tilt: 8deg;
+
+    [data-fanned] > & {
+      --academy-tilt: 11deg;
+      translate: 3px -1.5px;
+    }
+  }
+
+  /* The sticker itself lifts under a resting pointer and gives under a press. */
+  .academy-face {
+    transition: scale var(--academy-fan);
+
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        scale: 1.07;
+      }
+    }
+
+    &:active {
+      scale: 0.95;
+      transition: scale var(--academy-press);
+    }
+  }
+
+  /* Clarus turns to face the other way. */
+  .academy-flip {
+    transition: scale var(--academy-fan);
+
+    [aria-pressed='true'] > & {
+      scale: -1 1;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .academy-sticker,
+    .academy-face,
+    .academy-flip {
+      transition: none;
+    }
+
+    .academy-face:hover:not(:active) {
+      scale: none;
+    }
+  }
+}

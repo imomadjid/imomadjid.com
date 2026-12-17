@@ -1,0 +1,15 @@
+The browser window over the About section's company pills (src/components/about/work/browser-window.tsx)
+shows the top of each company's public page:
+
+  docdraft.webp          docdraft.ai
+  meeting-ai.webp        meeting.ai, light theme (its cookie notice dismissed)
+  meeting-ai-dark.webp   meeting.ai, dark theme (its cookie notice dismissed)
+  academy.webp           developeracademy.apps.binus.ac.id (Apple Developer Academy @ BINUS; the site
+                         has no dark theme)
+
+Captured 16 December 2026 in headless Chromium at 1280 x 800, scaled to 912 x 570 (the window's
+304 x 190 page at 3x) and saved as WebP at quality 75. Nothing on the pages was clicked or submitted
+beyond dismissing Meeting.ai's cookie notice.
+
+Each page's content and marks belong to its owner: DocDraft, Meeting.ai, and BINUS University and
+Apple. They are shown as screenshots of the sites the pills link to, and nothing more.

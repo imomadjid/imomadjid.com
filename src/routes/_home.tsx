@@ -2,6 +2,10 @@ import { createFileRoute, Outlet, useMatch, useRouter } from '@tanstack/react-ro
 import { lazy, Suspense, useState } from 'react'
 import type { ReactNode } from 'react'
 
+import { loadAboutParagraphs, loadedAboutParagraphs } from '#/components/about/about-loader'
+import { PokeAvatar } from '#/components/about/play/poke-avatar'
+import { aboutBodyClass } from '#/components/about/shared/copy'
+import { typeFontPreloads } from '#/components/about/type/faces'
 import { AmbientLight } from '#/components/ambient-light'
 import { BlindWand } from '#/components/blind-wand'
 import { DoohickeyCarousel } from '#/components/doohickey-carousel'
@@ -14,9 +18,8 @@ import type { Project } from '#/components/project-list'
 import { Signature } from '#/components/signature'
 import { TableOfContents } from '#/components/table-of-contents'
 import type { PageSection } from '#/components/table-of-contents'
-import { LinkButton } from '#/components/ui/link-button'
-import { WordReveal } from '#/components/word-reveal'
 import { DevDialRoot } from '#/dev/dial-root'
+import { fontPreload } from '#/lib/about/fonts'
 import { defaultAmbientSettings } from '#/lib/ambient-settings'
 import { doohickeys } from '#/lib/doohickeys'
 import { recedeClass } from '#/lib/page-recede'
@@ -32,7 +35,7 @@ const title = 'Imo Madjid'
 const description = 'Software engineer at DocDraft, based in Jakarta.'
 // The Person's line, which portfolios.here also shows on Imo's entry there. From the intro.
 const personDescription =
-  'Software engineer at DocDraft, based in Jakarta, who likes to think his love for design, engineering, and product makes him worthy of being called a design engineer.'
+  'Software engineer at DocDraft, based in Jakarta, whose love for design, engineering, and product is why he’d call himself a design engineer.'
 // Imo's entry on portfolios.here, which links back here as his own site (rel="me" both ways).
 const portfoliosEntry = 'https://portfolios.here/imo-madjid'
 const ogImage = {
@@ -74,6 +77,12 @@ const structuredData = {
 // The homepage's layout: the page itself, under / and under each open doohickey
 // (/doohickeys/<id>), so opening one leaves the page mounted beneath it.
 export const Route = createFileRoute('/_home')({
+  // Loads the About paragraphs' code (src/components/about/about-loader.ts says why) before the
+  // server renders the page, and before a client-side visit does. A load that hydrates the page
+  // doesn't run it.
+  loader: async () => {
+    await loadAboutParagraphs()
+  },
   head: () => ({
     meta: [
       { title },
@@ -97,6 +106,9 @@ export const Route = createFileRoute('/_home')({
     links: [
       { rel: 'canonical', href: siteUrl },
       { rel: 'me', href: portfoliosEntry },
+      // The About section's display faces shown at rest, a few KB each, so no word swaps width
+      // as its face arrives.
+      ...[...typeFontPreloads, '/fonts/corben-magnets/corben-bold-magnets.woff2'].map(fontPreload),
     ],
   }),
   component: Home,
@@ -205,6 +217,20 @@ const projects = [
 // The open doohickey, full screen over the page. Lazy: its route's loader loads it, which a hover
 // or focus on a card preloads.
 const LazyDoohickeyView = lazy(loadDoohickeyView)
+
+// The About paragraphs, hydrated once their code is in (src/components/about/about-loader.ts).
+const LazyAboutParagraphs = lazy(() =>
+  loadAboutParagraphs().then(({ AboutParagraphs }) => ({ default: AboutParagraphs })),
+)
+
+function AboutBody() {
+  const [Paragraphs] = useState(() => loadedAboutParagraphs() ?? LazyAboutParagraphs)
+  return (
+    <Suspense>
+      <Paragraphs />
+    </Suspense>
+  )
+}
 
 // Lazy, so the first load carries neither its code nor its photos.
 const GallerySection = lazy(() => import('#/components/gallery'))
@@ -320,61 +346,18 @@ function Home() {
         <Section id="about" className="flex min-h-svh flex-col justify-center py-16">
           {/* The wand hangs from above the page to the bottom of this row, where a toggle sat. */}
           <div className="relative mb-10 flex animate-enter items-center justify-between gap-6">
-            <ProfileAvatar isSleeping={isSleeping} />
+            {/* Poke it five times. */}
+            <PokeAvatar>
+              <ProfileAvatar isSleeping={isSleeping} />
+            </PokeAvatar>
             <BlindWand settings={defaultAmbientSettings} />
           </div>
 
-          <div className="space-y-8 text-base leading-[1.8] text-neutral-600 transition-colors duration-300 motion-reduce:transition-none dark:text-neutral-400">
-            {/* Cut for now, kept to revisit. It ended the first sentence: “…worthy of being called
-                a design engineer, though honestly, I’m still in the shadows of some inspiring giants
-                in this field.” */}
-            <p className="text-neutral-900 transition-colors duration-300 [--enter-index:1] motion-reduce:transition-none dark:text-neutral-100">
-              <WordReveal>
-                Hey, I’m Imo. I’m a software engineer based in Jakarta, but in the fast-paced, messy
-                world of tech we’re in, I like to think my love for design, engineering, and product
-                makes me worthy of being called a design engineer.
-              </WordReveal>
-            </p>
-
-            <p className="[--enter-index:2]">
-              <WordReveal>
-                I’m a software engineer at{' '}
-                <LinkButton href="https://docdraft.ai" logoSrc="/images/companies/docdraft.svg">
-                  DocDraft
-                </LinkButton>
-                , building experiences that help Americans through high-stress, anxious legal
-                situations. Before that, I was a UX engineer at{' '}
-                <LinkButton href="https://meeting.ai" logoSrc="/images/companies/meeting-ai.png">
-                  Meeting.ai
-                </LinkButton>
-                , where I designed and built apps across web and mobile that use AI before, during,
-                and after meetings.
-              </WordReveal>
-            </p>
-
-            <p className="[--enter-index:3]">
-              <WordReveal>
-                I was lucky enough to get selected for the{' '}
-                <LinkButton
-                  href="https://developeracademy.apps.binus.ac.id/"
-                  logoSrc="/images/companies/apple.svg"
-                  invertLogo
-                >
-                  Apple Developer Academy
-                </LinkButton>
-                , where I learned to build native experiences for the Apple ecosystem alongside
-                world-class developers and mentors, in an environment even Steve Jobs would love.
-              </WordReveal>
-            </p>
-
-            <p className="[--enter-index:4]">
-              <WordReveal>
-                I want you to guess my taste in design and engineering from just playing around with
-                this site. I’m the type of guy who cares less about what I’m building and more{' '}
-                <em>how</em> to make it leave a lasting impression, something that inspires people
-                and genuinely makes them say “wow.”
-              </WordReveal>
-            </p>
+          {/* The paragraphs and their treatments (src/components/about/). Their code loads as the
+              page hydrates, outside its first load: until it has, the server's HTML stands, entrance
+              and all (src/components/about/about-loader.ts). */}
+          <div className={aboutBodyClass}>
+            <AboutBody />
           </div>
 
           <div className="mt-12 flex flex-wrap items-center justify-between gap-x-10 gap-y-6">

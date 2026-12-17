@@ -1,0 +1,266 @@
+/* The pills' browser window (browser-window.tsx). It loads with the window, on a pill's first
+   hover or focus, so none of it is in the first load. Plain CSS, as Tailwind doesn't process a
+   sheet loaded this way: the window lies in the body, outside the Sunlit scene, so its dark
+   rules follow `.dark` on <html>, as the `dark:` variant does there. Every class is work-win-. */
+
+@keyframes work-win-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@layer components {
+  /* Placed by script with a transform and faded; closed, it takes no part in the page. */
+  .work-win {
+    --win-chrome: #ececf0;
+    --win-page: #fff;
+    --win-ink: #1d1d1f;
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 50;
+    width: 304px;
+    height: 222px;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    will-change: transform, opacity;
+  }
+
+  :root.dark .work-win {
+    --win-chrome: #1c1c1f;
+    --win-page: #161618;
+    --win-ink: #f5f5f7;
+  }
+
+  .work-win[data-shown] {
+    visibility: visible;
+  }
+
+  /* Without motion it stands over its pill and only fades. */
+  .work-win[data-calm] {
+    transition:
+      opacity 150ms ease,
+      visibility 150ms;
+  }
+
+  .work-win[data-calm][data-open] {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .work-win-body {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border-radius: 16px;
+    background: var(--win-chrome);
+    box-shadow:
+      0 0 0 0.5px rgb(0 0 0 / 0.14),
+      0 12px 32px -8px rgb(0 0 0 / 0.28),
+      0 2px 6px rgb(0 0 0 / 0.08);
+  }
+
+  :root.dark .work-win-body {
+    box-shadow:
+      0 0 0 0.5px rgb(255 255 255 / 0.14),
+      inset 0 0.5px 0 rgb(255 255 255 / 0.12),
+      0 14px 36px -8px rgb(0 0 0 / 0.6);
+  }
+
+  /* Three columns: the lights, the field, and Safari's buttons in a slot as wide as the lights,
+     so the field stands in the middle of the window. The lights' first centre is 16px in and
+     16px down, on the corner's own centre, and the buttons' last centre mirrors it. */
+  .work-win-bar {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: 37px minmax(0, 1fr) 37px;
+    align-items: center;
+    gap: 10px;
+    height: 32px;
+    padding: 0 11.5px;
+    color: var(--win-ink);
+  }
+
+  .work-win-lights {
+    display: flex;
+    flex: none;
+    gap: 5px;
+  }
+
+  /* A light is glass over its colour: lighter toward the foot, a bright rim top and bottom inside
+     a darker hairline, a faint white halo outside. */
+  .work-win-lights > i {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background:
+      radial-gradient(62% 52% at 50% 76%, rgb(255 255 255 / 0.4), transparent),
+      linear-gradient(var(--light-top), var(--light-foot));
+    box-shadow:
+      inset 0 0 0 0.5px var(--light-rim),
+      inset 0 0.75px 0.5px rgb(255 255 255 / 0.5),
+      inset 0 -0.75px 0.5px rgb(255 255 255 / 0.35),
+      0 0 0 0.5px rgb(255 255 255 / 0.55),
+      0 0.5px 1px rgb(0 0 0 / 0.12);
+  }
+
+  :root.dark .work-win-lights > i {
+    box-shadow:
+      inset 0 0 0 0.5px var(--light-rim),
+      inset 0 0.75px 0.5px rgb(from var(--light-shine) r g b / 0.6),
+      inset 0 -0.75px 0.5px rgb(from var(--light-shine) r g b / 0.6),
+      0 0.5px 1px rgb(0 0 0 / 0.3);
+  }
+
+  .work-win-lights > i:nth-child(1) {
+    --light-top: #ff6d66;
+    --light-foot: #ff8483;
+    --light-rim: #eb584e;
+  }
+
+  .work-win-lights > i:nth-child(2) {
+    --light-top: #ffb901;
+    --light-foot: #ffd645;
+    --light-rim: #e9a400;
+  }
+
+  .work-win-lights > i:nth-child(3) {
+    --light-top: #62d33d;
+    --light-foot: #92e573;
+    --light-rim: #4dac2e;
+  }
+
+  :root.dark .work-win-lights > i:nth-child(1) {
+    --light-top: #f45140;
+    --light-foot: #f9665e;
+    --light-rim: #d9412f;
+    --light-shine: #f5c3bc;
+  }
+
+  :root.dark .work-win-lights > i:nth-child(2) {
+    --light-top: #ffad0a;
+    --light-foot: #ffcf25;
+    --light-rim: #e09600;
+    --light-shine: #f7e68a;
+  }
+
+  :root.dark .work-win-lights > i:nth-child(3) {
+    --light-top: #13c400;
+    --light-foot: #51c639;
+    --light-rim: #0fa300;
+    --light-shine: #b9f5ab;
+  }
+
+  /* The address field: a capsule naming the host. */
+  .work-win-address {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    height: 22px;
+    padding: 0 7px;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.75);
+    box-shadow:
+      inset 0 0 0 0.5px rgb(0 0 0 / 0.06),
+      inset 0 0.5px 0 #fff,
+      0 0.5px 1.5px rgb(0 0 0 / 0.08);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: 0;
+  }
+
+  :root.dark .work-win-address {
+    background: #2a2a2e;
+    box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.1);
+  }
+
+  .work-win-address > svg,
+  .work-win-tools > svg {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    opacity: 0.45;
+  }
+
+  /* Share, new tab and tab overview, a little stronger than the field's glyphs, as they stand on
+     the toolbar rather than in the field. */
+  .work-win-tools {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .work-win-tools > svg {
+    opacity: 0.55;
+  }
+
+  /* The host, centred while it fits. Too long, it starts at the field's start and fades out over
+     its last 18px instead of ending in an ellipsis. */
+  .work-win-host {
+    display: flex;
+    flex: 1;
+    justify-content: center;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .work-win-host[data-long] {
+    justify-content: flex-start;
+    mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent);
+  }
+
+  .work-win-host > span {
+    flex: none;
+    animation: work-win-fade-in 160ms ease-out;
+  }
+
+  /* The page, under the toolbar, with only a soft edge where it passes beneath. */
+  .work-win-page {
+    position: absolute;
+    inset: 32px 0 0;
+    background: var(--win-page);
+  }
+
+  .work-win-page::after {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 7px;
+    background: linear-gradient(var(--win-chrome), transparent);
+    opacity: 0.7;
+    content: '';
+  }
+
+  .work-win-shot {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 160ms ease;
+  }
+
+  .work-win-shot[data-on] {
+    opacity: 1;
+  }
+
+  .work-win-shot > img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .work-win-shot {
+      transition: none;
+    }
+
+    .work-win-host > span {
+      animation: none;
+    }
+  }
+}

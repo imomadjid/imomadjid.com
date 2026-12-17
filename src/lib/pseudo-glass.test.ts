@@ -20,13 +20,9 @@ void test('the highlighted snippet is the static glass the site draws', () => {
 })
 
 void test('the essay quotes the snippet at its minified size', () => {
-  // As plain CSS: the utility as a class, its dark variant as a nested rule.
-  const plain = snippet
-    .replace('@utility pseudo-glass', '.pseudo-glass')
-    .replace('@variant dark', '.dark &')
   const { code } = transform({
     filename: 'pseudo-glass.css',
-    code: Buffer.from(plain),
+    code: Buffer.from(snippet),
     minify: true,
   })
   const kb = (bytes: number) => (bytes / 1000).toFixed(1)

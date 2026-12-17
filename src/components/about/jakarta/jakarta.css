@@ -1,0 +1,265 @@
+/* The jakarta package's rules (see ../about.css): the globe before “Jakarta” and the window it
+   dives into (globe.tsx, globe-window.tsx), and the word in Jakarta's weather (weather-word.tsx,
+   weather-scene.tsx). */
+
+/* The word's two colours cross-fade as the weather comes in and changes: from the text's own
+   colour to the sky's. */
+@property --jakarta-weather-a {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #171717;
+}
+@property --jakarta-weather-b {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #171717;
+}
+
+@layer components {
+  /* The globe in the line: a hairline and a short shadow ground it on the page, and its air
+     glows a little past its edge, as Apple's globe does in space. */
+  .jakarta-globe {
+    box-shadow:
+      0 0 0 0.5px rgb(0 60 110 / 0.22),
+      0 1px 2.5px rgb(0 40 90 / 0.22),
+      0 0 0.3em -0.04em rgb(90 190 255 / 0.45);
+    @variant dark {
+      box-shadow:
+        0 0 0 0.5px rgb(150 180 255 / 0.3),
+        0 0 0.36em -0.04em rgb(80 120 255 / 0.55);
+    }
+  }
+  /* What shows before the planet is drawn, and where WebGL 2 isn't there: the sea. */
+  .jakarta-globe-still {
+    background: radial-gradient(circle at 40% 34%, #a6e0f8, #8dd7f6 62%, #7ccbec);
+    @variant dark {
+      background: radial-gradient(circle at 40% 34%, #2c44a0, #213782 62%, #1b2e70);
+    }
+  }
+
+  /* The window the globe grows into. --shown is how much of its full size the window has
+     reached, --grown the same from 0 in the line to 1 landed, --pin-x and --pin-y Jakarta's
+     place from its middle, --pinned whether Jakarta is in it. */
+  .jakarta-globe-panel {
+    will-change: transform;
+    transition: opacity 0.18s linear;
+  }
+  /* The window's edge: a hairline of light inside it and a shadow that comes in as it lifts. */
+  .jakarta-globe-rim {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    scale: var(--shown, 1);
+    box-shadow:
+      0 0 0 0.5px rgb(0 20 60 / 0.3),
+      0 calc(var(--grown, 0) * 18px) calc(var(--grown, 0) * 44px) calc(var(--grown, 0) * -12px)
+        rgb(0 16 50 / 0.45),
+      0 0 calc(var(--grown, 0) * 22px) rgb(64 150 255 / 0.22);
+    @variant dark {
+      box-shadow:
+        0 0 0 0.5px rgb(140 190 255 / 0.3),
+        0 calc(var(--grown, 0) * 18px) calc(var(--grown, 0) * 48px) calc(var(--grown, 0) * -12px)
+          rgb(0 0 0 / 0.7),
+        0 0 calc(var(--grown, 0) * 26px) rgb(64 150 255 / 0.28);
+    }
+  }
+  /* Jakarta's ring and label ride its dot: the ring once the window has opened, the label once
+     the camera is still. */
+  .jakarta-globe-label {
+    top: calc(50% + var(--pin-y, 0px) + 12px);
+    left: calc(50% + var(--pin-x, 0px));
+    translate: -50% 0;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .jakarta-globe-panel[data-still] .jakarta-globe-label {
+    opacity: var(--pinned, 1);
+  }
+  .jakarta-globe-pulse {
+    position: absolute;
+    top: calc(50% + var(--pin-y, 0px));
+    left: calc(50% + var(--pin-x, 0px));
+    width: 14px;
+    height: 14px;
+    margin: -7px 0 0 -7px;
+    border: 1.5px solid #fff;
+    border-radius: 50%;
+    filter: opacity(calc(var(--pinned, 1) * clamp(0, (var(--grown, 0) - 0.9) * 10, 1)));
+    animation: jakarta-globe-pulse 3.2s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+      opacity: 0;
+    }
+  }
+
+  /* The word, in the text's colour until its weather comes in, then in the weather's, taken
+     from the art: the sun's amber, a pale cloud's slate violet, the rain's blue, a storm cloud's
+     indigo. Its sky crossfades in with it. */
+  .jakarta-weather {
+    --jakarta-weather-a: var(--color-neutral-900, oklch(20.5% 0 0));
+    --jakarta-weather-b: var(--color-neutral-900, oklch(20.5% 0 0));
+    transition:
+      --jakarta-weather-a 700ms ease,
+      --jakarta-weather-b 700ms ease;
+    @variant dark {
+      --jakarta-weather-a: var(--color-neutral-100, oklch(97% 0 0));
+      --jakarta-weather-b: var(--color-neutral-100, oklch(97% 0 0));
+    }
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+  .jakarta-weather[data-sky] .jakarta-weather-word {
+    background-image: linear-gradient(100deg, var(--jakarta-weather-a), var(--jakarta-weather-b));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .jakarta-weather[data-sky='clear'] {
+    --jakarta-weather-a: #d97706;
+    --jakarta-weather-b: #ea580c;
+    @variant dark {
+      --jakarta-weather-a: #fcd34d;
+      --jakarta-weather-b: #fb923c;
+    }
+  }
+  .jakarta-weather[data-sky='partly cloudy'] {
+    --jakarta-weather-a: #c98a12;
+    --jakarta-weather-b: #ea6a0c;
+    @variant dark {
+      --jakarta-weather-a: #f5d77a;
+      --jakarta-weather-b: #fba24a;
+    }
+  }
+  .jakarta-weather[data-sky='overcast'] {
+    --jakarta-weather-a: #5d5a9c;
+    --jakarta-weather-b: #7a76c2;
+    @variant dark {
+      --jakarta-weather-a: #cfccf5;
+      --jakarta-weather-b: #aeaae6;
+    }
+  }
+  .jakarta-weather[data-sky='haze'] {
+    --jakarta-weather-a: #6f6c9e;
+    --jakarta-weather-b: #8f8bc4;
+    @variant dark {
+      --jakarta-weather-a: #d9d6f7;
+      --jakarta-weather-b: #bbb7ea;
+    }
+  }
+  .jakarta-weather:is([data-sky='drizzle'], [data-sky='rain']) {
+    --jakarta-weather-a: #3a37ee;
+    --jakarta-weather-b: #2f6bf2;
+    @variant dark {
+      --jakarta-weather-a: #9ea4ff;
+      --jakarta-weather-b: #7fb1ff;
+    }
+  }
+  .jakarta-weather[data-sky='heavy rain'] {
+    --jakarta-weather-a: #3a2fd6;
+    --jakarta-weather-b: #3331f5;
+    @variant dark {
+      --jakarta-weather-a: #a99dff;
+      --jakarta-weather-b: #8f9bff;
+    }
+  }
+  .jakarta-weather[data-sky='storm'] {
+    --jakarta-weather-a: #4a2bc8;
+    --jakarta-weather-b: #3a37ee;
+    @variant dark {
+      --jakarta-weather-a: #b7a6ff;
+      --jakarta-weather-b: #949dff;
+    }
+  }
+  /* The letters swell as they get wet and settle as they dry. */
+  .jakarta-weather-word,
+  .jakarta-weather-halo {
+    transition: font-weight 900ms cubic-bezier(0.4, 0, 0.6, 1);
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+  /* The letters' cut-out ring: the wall's colour, stroked round them, under the word. */
+  .jakarta-weather-halo {
+    color: var(--jakarta-wall, var(--surface-1));
+    -webkit-text-stroke: 0.13em var(--jakarta-wall, var(--surface-1));
+  }
+
+  /* The sky: a line along the word's baseline (0.55em above the line box's foot, measured),
+     which everything in it is placed up from. Nothing in it takes room in the line. A new sky
+     fades in. */
+  .jakarta-sky {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0.55em;
+    height: 0;
+    display: block;
+    pointer-events: none;
+    animation: jakarta-sky-in 700ms ease both;
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+  /* Each piece is its own layer, so moving it never repaints its art. */
+  .jakarta-sky-piece {
+    position: absolute;
+    display: block;
+    will-change: translate;
+  }
+  /* The far clouds sit back in the air; clouds seen through haze are paler. */
+  .jakarta-sky-far {
+    opacity: 0.86;
+  }
+  .jakarta-sky-faint {
+    opacity: 0.62;
+  }
+  .jakarta-sky-far.jakarta-sky-faint {
+    opacity: 0.45;
+  }
+  /* Lightning: the bolt shows only as it strikes (the script sets its opacity), and the sky
+     behind the storm's cloud lights with it. */
+  .jakarta-sky-bolt {
+    opacity: 0;
+    filter: drop-shadow(0 0 0.06em rgb(255 190 90 / 0.8));
+  }
+  .jakarta-sky-glow {
+    position: absolute;
+    display: block;
+    width: 2.8em;
+    height: 1.7em;
+    opacity: 0;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgb(255 226 160 / 0.75), rgb(255 226 160 / 0));
+    @variant dark {
+      background: radial-gradient(closest-side, rgb(214 204 255 / 0.5), rgb(214 204 255 / 0));
+    }
+  }
+  /* Haze: soft lavender bands that drift through; the script moves them and breathes them. */
+  .jakarta-sky-haze {
+    position: absolute;
+    display: block;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgb(196 190 238 / 0.7), rgb(196 190 238 / 0));
+    @variant dark {
+      background: radial-gradient(closest-side, rgb(206 204 240 / 0.26), rgb(206 204 240 / 0));
+    }
+  }
+}
+
+@keyframes jakarta-globe-pulse {
+  from {
+    opacity: 0.9;
+    scale: 1;
+  }
+  55%,
+  to {
+    opacity: 0;
+    scale: 2.6;
+  }
+}
+@keyframes jakarta-sky-in {
+  from {
+    opacity: 0;
+  }
+}
