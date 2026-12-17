@@ -221,8 +221,13 @@ function useDive({
     box.style.transform = to ? `translate(${to.dx * rest}px, ${to.dy * rest}px)` : ''
     box.style.setProperty('--shown', (shown / half).toFixed(4))
     box.style.setProperty('--grown', clamp(grown).toFixed(3))
-    // The globe in the line shows only while the window sits exactly on it.
-    inline.style.opacity = grown > 0.004 ? '0' : ''
+    // The line's em, which the globe's own edge is sized in: the globe is 1.3em across.
+    box.style.setProperty('--em', `${((2 * from) / 1.3).toFixed(2)}px`)
+    // The globe in the line shows only while the window sits exactly on it, and then wears its
+    // own edge: the window's goes, or the two would stack until it unmounts.
+    const home = grown <= 0.004
+    inline.style.opacity = home ? '' : '0'
+    box.style.setProperty('--line', home ? '0' : (1 - grown).toFixed(3))
     // Jakarta's ring and label ride its dot while it is in the window.
     const spot = earthSpot(pose, jakartaPlace)
     const inside = spot.facing && Math.hypot(spot.x, spot.y) < shown - 10
