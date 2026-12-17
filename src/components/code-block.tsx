@@ -10,9 +10,11 @@ import { RollingValue } from '#/components/rolling-value'
 import { IconButton } from '#/components/ui/icon-button'
 import { cardFill } from '#/lib/doohickeys'
 import { figuresClass } from '#/lib/figures'
+import { glassSurface } from '#/lib/glass'
 import { iconShown, iconSwap } from '#/lib/icon-swap'
 import { type HighlightedSnippet, snippetText } from '#/lib/pseudo-glass'
 import { swiftui, toMotion } from '#/lib/transition'
+import { tw } from '#/lib/tw'
 import { cn } from '#/lib/utils'
 
 type TokenStyle = CSSProperties & { '--code-light': string; '--code-dark': string }
@@ -25,6 +27,12 @@ const collapsedStyle: CSSProperties & { '--fade': number } = {
   height: collapsedHeight,
   '--fade': 0,
 }
+
+/** The card's fill laid over the wall as one opaque colour (`cardFill` is 4% black, or 4% white
+ *  in dark, over `--surface-1`), for the sticky header, which code scrolls under. */
+const cardOnWall = tw(
+  'bg-[color-mix(in_srgb,var(--surface-1),black_4%)] dark:bg-[color-mix(in_srgb,var(--surface-1),white_4%)]',
+)
 
 /** The toggle's two labels. Both name the same press, so only the last word rolls over. */
 const labels = ['Show more', 'Show less'] as const
@@ -100,7 +108,14 @@ export function CodeBlock({ label, snippet }: { label: string; snippet: Highligh
 
   return (
     <figure className={cn('relative rounded-[22px]', cardFill)}>
-      <figcaption className="flex h-11 items-center justify-between py-1.5 pr-1.5 pl-4">
+      {/* The header sticks to the top of the page while the block scrolls past, on an opaque copy
+          of the card's fill over the wall, so code passing under it doesn't show through. */}
+      <figcaption
+        className={cn(
+          'sticky top-0 z-10 flex h-11 items-center justify-between rounded-t-[22px] py-1.5 pr-1.5 pl-4',
+          cardOnWall,
+        )}
+      >
         <span
           className={cn(
             'text-xs font-semibold text-neutral-500 uppercase transition-colors duration-300 motion-reduce:transition-none',
@@ -161,7 +176,10 @@ export function CodeBlock({ label, snippet }: { label: string; snippet: Highligh
           </code>
         </pre>
       </div>
-      <div className="flex justify-center p-1.5">
+      {/* The toggle sticks to the foot of the page while an open block runs past it, above the
+          doohickey's own Back button where that shows (below lg), and floats on static glass
+          while open, since code then passes under it. */}
+      <div className="sticky bottom-0 z-10 flex justify-center p-1.5 max-lg:bottom-[calc(max(2rem,env(safe-area-inset-bottom))+4rem)]">
         <ButtonPrimitive
           aria-expanded={open}
           aria-controls={codeId}
@@ -173,7 +191,18 @@ export function CodeBlock({ label, snippet }: { label: string; snippet: Highligh
         >
           <span
             aria-hidden="true"
-            className="absolute inset-px -z-10 rounded-[inherit] transition-colors duration-180 group-hover:bg-hover group-active:bg-active"
+            className={cn(
+              'absolute -z-10 rounded-[inherit] transition-opacity duration-300 ease-out motion-reduce:transition-none',
+              glassSurface.rest,
+              !open && 'opacity-0',
+            )}
+          />
+          <span
+            aria-hidden="true"
+            className={cn(
+              'absolute inset-px -z-10 rounded-[inherit] transition-colors duration-180 group-hover:bg-hover group-active:bg-active',
+              open && 'hidden',
+            )}
           />
           <RollingValue
             value={open ? 'Show less' : 'Show more'}
