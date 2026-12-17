@@ -1,6 +1,7 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 
+import { siteUrl } from '#/lib/site'
 import { textLinkClass } from '#/lib/text-link'
 import { cn } from '#/lib/utils'
 
@@ -9,7 +10,6 @@ import { cn } from '#/lib/utils'
 // (public/fonts/<family>/LICENSE, src/assets/about/<package>/NOTICE.txt). Nothing on the
 // homepage links here; llms.txt and the sitemap do.
 
-const siteUrl = 'https://imomadjid.com/'
 const title = 'Credits · Imo Madjid'
 const description = 'The fonts, maps, imagery, data and libraries imomadjid.com uses.'
 

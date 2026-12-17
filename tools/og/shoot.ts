@@ -1,7 +1,8 @@
 // Captures /dev/og from the running dev server (bun run dev) as the 1200 x 630 social card.
 // Usage: bun tools/og/shoot.ts [out]   (default public/og.jpg)
-// Env: URL (default http://localhost:3000), CHROME (default Google Chrome), QUERY (/dev/og's
-// tuning overrides, such as ?logo=72), AIM (the beam's aim as x,y fractions of the card).
+// Env: URL (default http://localhost:3000), CHROME (default Google Chrome), PAGE (the fixture,
+// default /dev/og; a doohickey's is /dev/og-doohickey?id=<id>), QUERY (/dev/og's tuning overrides,
+// such as ?logo=72), AIM (the beam's aim as x,y fractions of the card).
 import { chromium } from 'playwright-core'
 
 const out = process.argv[2] ?? 'public/og.jpg'
@@ -17,7 +18,9 @@ const page = await browser.newPage({
   deviceScaleFactor: 1,
   colorScheme: 'light',
 })
-await page.goto(`${base}/dev/og${process.env.QUERY ?? ''}`, { waitUntil: 'load' })
+await page.goto(`${base}${process.env.PAGE ?? '/dev/og'}${process.env.QUERY ?? ''}`, {
+  waitUntil: 'load',
+})
 await page.waitForSelector('canvas[data-renderer="webgpu"]', { timeout: 15_000 })
 // Let the dawn entrance settle, so the card shows the resting light.
 await page.waitForFunction(

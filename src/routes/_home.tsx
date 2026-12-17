@@ -27,11 +27,11 @@ import { recedeClass } from '#/lib/page-recede'
 import { PostmarkStamp } from '#/lib/postmark-client'
 import { projectFile, projectVideo } from '#/lib/project-media'
 import { signatureTiming } from '#/lib/signature-settings'
+import { siteUrl } from '#/lib/site'
 import { useSleepFocus } from '#/lib/sleep-focus-client'
 import { textLinkClass } from '#/lib/text-link'
 import { cn } from '#/lib/utils'
 
-const siteUrl = 'https://imomadjid.com/'
 const title = 'Imo Madjid'
 const description = 'Software engineer at DocDraft, based in Jakarta.'
 // The Person's line, which portfolios.here also shows on Imo's entry there. From the intro.
@@ -103,9 +103,8 @@ export const Route = createFileRoute('/_home')({
       { name: 'twitter:image:alt', content: ogImage.alt },
       { 'script:ld+json': structuredData },
     ],
-    // The Worker also answers on workers.dev; the canonical keeps search results on the domain.
+    // Each page names its own canonical (src/routes/_home/index.tsx, and an open doohickey's).
     links: [
-      { rel: 'canonical', href: siteUrl },
       { rel: 'me', href: portfoliosEntry },
       // The About section's display faces shown at rest, a few KB each, so no word swaps width
       // as its face arrives.
