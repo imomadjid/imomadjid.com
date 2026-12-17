@@ -631,6 +631,7 @@
   --glass-fill-100: var(--glass-fill-light-100);
   --glass-knee-share-100: 0;
   --glass-tint-lift: var(--glass-tint-lift-light);
+  --glass-tint-show: 0.1;
   --glass-card-shade: transparent;
   --glass-card-shadow: var(--glass-shadow-light);
 }
@@ -712,6 +713,7 @@
   --glass-fill-100: var(--glass-fill-dark-100);
   --glass-knee-share-100: var(--glass-knee-share-dark-100);
   --glass-tint-lift: var(--glass-tint-lift-dark);
+  --glass-tint-show: 0;
   --glass-card-shade: var(--glass-card-shade-dark);
   --glass-card-shadow: var(--glass-card-shadow-dark);
 }
@@ -729,6 +731,7 @@
   --glass-fill-100: var(--glass-fill-light-100);
   --glass-knee-share-100: 0;
   --glass-tint-lift: var(--glass-tint-lift-light);
+  --glass-tint-show: 0.1;
   --glass-card-shade: transparent;
   --glass-card-shadow: var(--glass-shadow-light);
 }
