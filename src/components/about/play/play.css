@@ -131,4 +131,11 @@
       --play-metal: linear-gradient(transparent, transparent);
     }
   }
+
+  /* The still copy of the Taste paragraph a glimm wave crossfades through as the paragraph
+     changes hands (./glimm-wave.tsx): its words rest as they are, with no entrance to replay. */
+  .play-ghost * {
+    animation: none !important;
+    transition: none !important;
+  }
 }
