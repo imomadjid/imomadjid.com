@@ -18,7 +18,7 @@ export type CloudPiece = {
   x: number
   /** Its flat base, em above the baseline. */
   y: number
-  /** Its width, em (it is 0.6 of that tall). */
+  /** Its width, em (it is 0.52 of that tall). */
   w: number
   flip?: boolean
   /** How much of the sky's rain falls from it, 0 to 1. */

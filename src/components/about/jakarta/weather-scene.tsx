@@ -4,7 +4,7 @@ import type { CSSProperties, RefObject } from 'react'
 import type { Sky } from '#/lib/about/jakarta-weather'
 import { cn } from '#/lib/utils'
 
-import { Bolt, Cloud, Sun } from './weather-art'
+import { Bolt, CLOUD_HEIGHT, Cloud, Sun } from './weather-art'
 import { createRain, drift, scatter, sceneOf, strike } from './weather-engine'
 import type { CloudPiece, Piece, Source } from './weather-engine'
 
@@ -31,10 +31,10 @@ const pieceStyle = (piece: Piece): CSSProperties =>
   piece.kind === 'cloud'
     ? {
         left: `calc(${piece.x * 100}% - ${piece.w / 2}em)`,
-        // The art is 62 units tall to its 100 wide, its base 2 units above its foot.
+        // The art's flat base is 2 units above its foot, of its 100 wide.
         bottom: `${piece.y - piece.w * 0.02}em`,
         width: `${piece.w}em`,
-        height: `${piece.w * 0.62}em`,
+        height: `${piece.w * CLOUD_HEIGHT}em`,
       }
     : {
         left: `calc(${piece.x * 100}% - ${piece.w / 2}em)`,
@@ -240,7 +240,13 @@ export function WeatherScene({
           {piece.kind === 'sun' ? (
             <Sun corona={corona} />
           ) : (
-            <Cloud tone={piece.tone} flip={piece.flip} glow={piece.lit ? glow : undefined} />
+            <Cloud
+              tone={piece.tone}
+              // The main cloud billows; the far and near ones lie long along the word.
+              kind={piece.depth === 'back' ? 'cumulus' : 'long'}
+              flip={piece.flip}
+              glow={piece.lit ? glow : undefined}
+            />
           )}
         </span>
       )
