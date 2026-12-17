@@ -29,9 +29,9 @@ const place = (box: { left: number; top: number; width: number; height: number }
   height: pt(box.height),
 })
 
-// Each control's glass, under its label in paint order rather than in an isolated group below it
-// (Button's `isolate` and `-z-10`): Chrome ends a backdrop at such a group, so the frost saw
-// nothing and the outlines behind showed through sharp.
+// Each control's glass, first in paint order so its label draws over it. Button sinks its glass
+// with `-z-10` instead, which needs an `isolate` parent: without one, the glass drops behind the
+// whole page and the outlines show through it sharp.
 const glass = `absolute rounded-full ${glassSurface.loading}`
 
 // The drawing's box, with its point size set on it for everything inside to count in.
