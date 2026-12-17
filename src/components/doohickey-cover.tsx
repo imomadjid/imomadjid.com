@@ -28,7 +28,7 @@ export function DoohickeyCover({ id }: { id: string }) {
         <div
           className={`relative mx-auto h-[50dvh] w-[min(100%_-_3rem,34rem)] shrink-0 rounded-2xl ${cardFill}`}
         >
-          {doohickey?.sample === 'composer' && <ComposerScene inCard />}
+          {doohickey?.sample === 'composer' && <ComposerScene place="cover" />}
         </div>
         <DoohickeyText id={id} name={doohickey?.name} made={doohickey?.made} />
       </div>
