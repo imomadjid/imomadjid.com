@@ -66,6 +66,7 @@
 :root {
   --enter-step: 150ms;
   --enter-char-step: 0.8ms;
+  --enter-line-step: 70ms;
   --enter-duration: 900ms;
 }
 
@@ -90,6 +91,15 @@
   @media (prefers-reduced-motion: no-preference) {
     animation-name: enter-focus;
   }
+}
+
+/* A LineReveal line: one line of a paragraph fading up, opacity only so it animates off the main
+   thread, each --enter-line-step after the line before, from the paragraph's own slot. */
+@utility animate-enter-line {
+  animation: enter-fade 600ms ease-out backwards;
+  animation-delay: calc(
+    var(--enter-index, 0) * var(--enter-step) + var(--enter-line, 0) * var(--enter-line-step)
+  );
 }
 
 /* A figure (an image, a block of code): large, so a lighter blur over a shorter time than a
@@ -126,7 +136,8 @@
 /* A doohickey's block that started below the fold as it opened (DoohickeyText) is simply there:
    its entrance would play out of sight. */
 [data-enter-skip],
-[data-enter-skip] .animate-enter-word {
+[data-enter-skip] .animate-enter-word,
+[data-enter-skip] .animate-enter-line {
   animation: none;
 }
 
