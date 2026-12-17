@@ -1,18 +1,19 @@
-import { describe, expect, test } from 'bun:test'
+import { strict as assert } from 'node:assert'
 import { existsSync, readFileSync } from 'node:fs'
+import { test } from 'node:test'
 
 import { doohickeys } from '#/lib/doohickeys'
 
 // Each doohickey's page points link previews at its own social card, and search engines at it.
-describe('doohickey pages', () => {
-  for (const { id } of doohickeys) {
-    test(`${id} has its social card`, () => {
-      expect(existsSync(`public/og/doohickeys/${id}.jpg`)).toBe(true)
-    })
-    test(`${id} is in the sitemap`, () => {
-      expect(readFileSync('public/sitemap.xml', 'utf8')).toContain(
+for (const { id } of doohickeys) {
+  void test(`${id} has its social card`, () => {
+    assert.ok(existsSync(`public/og/doohickeys/${id}.jpg`))
+  })
+  void test(`${id} is in the sitemap`, () => {
+    assert.ok(
+      readFileSync('public/sitemap.xml', 'utf8').includes(
         `<loc>https://imomadjid.com/doohickeys/${id}</loc>`,
-      )
-    })
-  }
-})
+      ),
+    )
+  })
+}
