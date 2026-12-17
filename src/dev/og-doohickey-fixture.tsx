@@ -10,7 +10,8 @@ import { cardFill, doohickeyById } from '#/lib/doohickeys'
 import { tunedSettings, useTuningQuery } from './scene-tuning'
 
 // The homepage card's light (`src/dev/og-fixture.tsx`), lit from the right, without its shadows:
-// the blinds wide open with no rails and no leaves, so only the sunlight's warm beam is left.
+// the blinds opened past their spacing (at 1 the slats' soft edges still meet) with no rails, and
+// no leaves, so only the sunlight's warm beam is left.
 const cardSettings: AmbientSettings = {
   ...defaultAmbientSettings,
   light: {
@@ -20,7 +21,7 @@ const cardSettings: AmbientSettings = {
     progressiveSoftness: 3,
     beamWidth: 0.3,
   },
-  blinds: { ...defaultAmbientSettings.blinds, opening: 1, railWidth: 0 },
+  blinds: { ...defaultAmbientSettings.blinds, opening: 1.5, railWidth: 0 },
   foliage: { ...defaultAmbientSettings.foliage, density: 0 },
 }
 

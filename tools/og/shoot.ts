@@ -22,11 +22,13 @@ await page.goto(`${base}${process.env.PAGE ?? '/dev/og'}${process.env.QUERY ?? '
   waitUntil: 'load',
 })
 await page.waitForSelector('canvas[data-renderer="webgpu"]', { timeout: 15_000 })
-// Let the dawn entrance settle, so the card shows the resting light.
+// Let the dawn entrance settle, so the card shows the resting light. A scene with nothing moving
+// (no leaves) stops drawing a hair short of 0, so near enough is settled.
 await page.waitForFunction(
   () =>
-    document.querySelector<HTMLCanvasElement>('canvas[data-entrance]')?.dataset.entrance ===
-    '0.000',
+    Number(
+      document.querySelector<HTMLCanvasElement>('canvas[data-entrance]')?.dataset.entrance ?? 1,
+    ) < 0.01,
   undefined,
   { timeout: 15_000 },
 )
