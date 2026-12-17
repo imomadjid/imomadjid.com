@@ -90,8 +90,8 @@ export function ComposerScene({ inCard = false }: { inCard?: boolean }) {
           <span className="relative leading-none whitespace-nowrap">it’s just CSS</span>
           {/* The caret, in the system blue, as iOS draws it after the last letter. */}
           <span
-            className={`relative ml-px self-center rounded-full bg-[#0088ff] dark:bg-[#0091ff] ${inCard ? '' : 'animate-caret motion-reduce:animate-none'}`}
-            style={{ width: pt(2), height: pt(21) }}
+            className={`relative self-center rounded-full bg-[#0088ff] dark:bg-[#0091ff] ${inCard ? '' : 'animate-caret motion-reduce:animate-none'}`}
+            style={{ width: pt(2), height: pt(21), marginLeft: pt(1) }}
           />
         </span>
         <span
