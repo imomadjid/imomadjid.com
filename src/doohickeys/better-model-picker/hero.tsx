@@ -22,6 +22,7 @@ import {
   popover,
   prompt,
   send,
+  wheelFade,
   wheelRow,
   wheels,
 } from '#/doohickeys/better-model-picker/scene'
@@ -236,7 +237,12 @@ function Picker({ interactive }: { interactive: boolean }) {
         className="relative flex shrink-0 items-center"
         style={{ gap: pt(12), fontSize: pt(28), scale: contentScale }}
       >
-        <Wheel {...wheels.lab} turnable={open} render={(lab) => logos[lab]} />
+        <Wheel
+          {...wheels.lab}
+          turnable={open}
+          gap={wheelRow.logoGap}
+          render={(lab) => logos[lab]}
+        />
         <span className="flex font-medium" style={{ gap: '0.25em' }}>
           <Wheel {...wheels.tier} turnable={open} />
           <Wheel {...wheels.version} turnable={open} />
@@ -285,12 +291,10 @@ const logos = {
   gemini: <GeminiMark style={logoSize} />,
 } satisfies Record<(typeof wheels.lab.items)[number], ReactNode>
 
-const rowPitch = wheelRow.height + wheelRow.gap
-
 /**
  * One part of the open picker, a column that turns like a wheel: it shows its one row, and while
  * the picker is open, hovering it brings in the rows above and below it (`items`, top to bottom),
- * fading out each way so only the nearest shows, faintly, and fading out on the right where a row
+ * fading out each way to nothing at the popover's edges, so only the nearest peeks in, and fading out on the right where a row
  * is wider than the wheel. They fade in and out over 200 ms on an
  * ease-out, a state swap rather than a move. They're only a picture so far: nothing picks them.
  */
@@ -299,12 +303,14 @@ function Wheel<Item extends string>({
   shown,
   turnable,
   render = (item) => item,
+  gap = wheelRow.gap,
   className = '',
 }: {
   items: readonly Item[]
   shown: number
   turnable: boolean
   render?: (item: Item) => ReactNode
+  gap?: number
   className?: string
 }) {
   const row = (item: Item) => (
@@ -316,29 +322,53 @@ function Wheel<Item extends string>({
     </span>
   )
   // The shown row's middle, down the column of every row.
-  const middle = shown * rowPitch + wheelRow.height / 2
-  const edge = (rows: number, sign: number) => pt(middle + sign * rows * rowPitch)
-  const taper = `linear-gradient(to bottom, transparent ${edge(wheelRow.clear, -1)}, black ${edge(wheelRow.solid, -1)}, black ${edge(wheelRow.solid, 1)}, transparent ${edge(wheelRow.clear, 1)})`
-  // The rows' box runs `truncate` past the wheel's right edge, so a row that fits keeps all of
-  // itself and a longer one fades out over that stretch and is cut there.
-  const truncation = `linear-gradient(to right, black calc(100% - ${wheelRow.truncate}), transparent)`
+  const middle = shown * (wheelRow.height + gap) + wheelRow.height / 2
+  const edge = (distance: number, sign: number) => pt(middle + sign * distance)
+  // One way's fade, from the shown row out (`sign` 1 down, -1 up), as stops at `wheelFade`'s
+  // opacities spread evenly from `solid` to `clear`.
+  const fadeStops = (sign: number) =>
+    wheelFade.map((alpha, index) => {
+      const at =
+        wheelRow.solid + ((wheelRow.clear - wheelRow.solid) * index) / (wheelFade.length - 1)
+      return `rgb(0 0 0 / ${alpha}) ${edge(at, sign)}`
+    })
+  const taper = `linear-gradient(to bottom, ${[...fadeStops(-1).reverse(), ...fadeStops(1)].join(', ')})`
+  // A row wider than the wheel is cut at the wheel's right edge, the shown row's, and fades out
+  // over the 0.75 em before it; a row that fits keeps all of itself. Which rows overflow is
+  // measured, after the font has loaded and whenever the wheel's size changes.
+  const rows = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    const box = rows.current
+    if (!box) return
+    const mark = () => {
+      for (const slot of box.children)
+        slot.toggleAttribute('data-overflows', slot.scrollWidth > slot.clientWidth + 1)
+    }
+    mark()
+    void document.fonts.ready.then(mark)
+    const observer = new ResizeObserver(mark)
+    observer.observe(box)
+    return () => observer.disconnect()
+  }, [])
   return (
     <span className={`group/wheel relative flex ${className}`}>
       {row(items[shown])}
       <span
+        ref={rows}
         aria-hidden
-        className={`pointer-events-none absolute left-0 flex flex-col overflow-hidden opacity-0 transition-opacity duration-200 ease-out ${turnable ? 'group-hover/wheel:opacity-100' : ''}`}
+        className={`pointer-events-none absolute inset-x-0 flex flex-col opacity-0 transition-opacity duration-200 ease-out ${turnable ? 'group-hover/wheel:opacity-100' : ''}`}
         style={{
-          top: pt(-shown * rowPitch),
-          right: `calc(-1 * ${wheelRow.truncate})`,
-          gap: pt(wheelRow.gap),
-          maskImage: `${taper}, ${truncation}`,
-          maskComposite: 'intersect',
+          top: pt(-shown * (wheelRow.height + gap)),
+          gap: pt(gap),
+          maskImage: taper,
         }}
       >
         {items.map((item, index) => (
           // The shown row stays in place above it, so its slot here is left empty.
-          <span key={item} className={index === shown ? 'invisible' : undefined}>
+          <span
+            key={item}
+            className={`overflow-hidden data-overflows:[mask-image:linear-gradient(to_right,black_calc(100%-0.75em),transparent)] ${index === shown ? 'invisible' : ''}`}
+          >
             {row(item)}
           </span>
         ))}

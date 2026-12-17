@@ -99,9 +99,20 @@ export const wheels = {
 } as const
 
 /**
- * A wheel's rows, in points: each as tall as the logo, 2 apart, so the next row up or down
- * straddles the popover's edge. They fade out from half a row past the middle to 1.5 rows, so the
- * nearest shows faintly and the rest not at all. A row wider than its wheel (the shown row's width)
- * fades out over `truncate` past the wheel's edge rather than ending in an ellipsis.
+ * A wheel's rows, in points: each as tall as the logo, 2 apart, or 8 for the logos, which fill
+ * their rows where a word's letters leave room above and below. The rows above and below fade out
+ * from the shown row's own edges (`solid`, from its middle) on an ease (`wheelFade`) to nothing just
+ * inside the popover's top and bottom (`clear`), so the nearest peeks in faintly and nothing passes the popover. A row wider
+ * than its wheel (the shown row's width) is cut at the wheel's edge, fading out over the 0.75 em
+ * before it rather than ending in an ellipsis.
  */
-export const wheelRow = { height: 32, gap: 2, solid: 0.5, clear: 1.5, truncate: '0.75em' } as const
+export const wheelRow = {
+  height: 32,
+  gap: 2,
+  logoGap: 8,
+  solid: 16,
+  clear: popover.height / 2 - 4,
+} as const
+
+/** How opaque a wheel's other rows are along their fade (0 at `solid`, 1 at `clear`): an ease-out of the opacity, so they thin quickly and tail off to nothing rather than ending in a visible cut. */
+export const wheelFade = [1, 0.82, 0.62, 0.42, 0.24, 0.09, 0] as const
