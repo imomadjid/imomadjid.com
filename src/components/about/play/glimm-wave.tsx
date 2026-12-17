@@ -1,5 +1,14 @@
 import type { GlimmScopeHandle } from 'glimm/react'
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import type { ComponentType, ReactNode } from 'react'
 
 import { useCalm } from '#/components/about/shared/media'
@@ -20,6 +29,12 @@ import type { WaveScopeProps } from './wave-scope'
 // page's entrance in every word), and back out as the wave ends. Text drawn through the canvas
 // comes out a touch heavier than the page's own, so it is only in the canvas while a wave runs,
 // and on the wall's own colour: on nothing it would come out heavier and brighter still.
+//
+// Each hand-off crossfades through a still copy of the paragraph laid over the box (`ghostOf`):
+// moved in, the paragraph is gone a frame before the canvas first draws it; moved back out, the
+// canvas's heavier copy would jump to the page's own, and the canvas shows blank for a frame
+// before React unmounts it. The copy fades in over the canvas, holds till the scope has gone, and
+// fades out into the live paragraph.
 
 /** Room round the text inside the box, which clips: nothing hanging off a line is cut, and the
     band fades out over it rather than ending on an edge. */
@@ -31,6 +46,8 @@ const fade = `linear-gradient(to right, transparent, #000 ${PAD}px calc(100% - $
 const UNSTICK = 5000
 /** How many frames the paragraph may take to be drawn in the canvas before the wave goes plain. */
 const DRAW_WITHIN = 20
+/** How long each hand-off's crossfade takes (ms). */
+const HAND_OFF = 200
 
 type Loaded = { Scope: ComponentType<WaveScopeProps>; drawsHtml: () => boolean }
 let loading: Promise<Loaded> | undefined
@@ -71,6 +88,42 @@ function giveBack(root: Element) {
       ?.loseContext()
 }
 
+/**
+ * A still copy of `text` laid over `box`, on the wall's colour, standing in for the paragraph as
+ * it changes hands. Its own animations are off (`play-ghost` in play.css), so its words show
+ * as they rest rather than replaying their entrance.
+ */
+function ghostOf(text: HTMLElement, box: HTMLElement, from: number) {
+  // SAFETY: a deep clone of an element is an element of the same kind.
+  const ghost = text.cloneNode(true) as HTMLElement
+  ghost.setAttribute('aria-hidden', 'true')
+  ghost.inert = true
+  ghost.classList.add('play-ghost')
+  ghost.style.position = 'absolute'
+  ghost.style.inset = '0'
+  ghost.style.pointerEvents = 'none'
+  ghost.style.background = wallColor.get() ?? backdropOf(box)
+  ghost.style.opacity = String(from)
+  box.append(ghost)
+  return ghost
+}
+
+/** Fades `ghost` to `to`, then runs `done`. */
+function fadeGhost(ghost: HTMLElement, to: number, done: () => void) {
+  const fade = ghost.animate([{ opacity: ghost.style.opacity }, { opacity: String(to) }], {
+    duration: HAND_OFF,
+    easing: 'ease-out',
+    fill: 'forwards',
+  })
+  fade.onfinish = () => {
+    // Kept as a style, so a fade after it starts where this one ended.
+    ghost.style.opacity = String(to)
+    fade.cancel()
+    done()
+  }
+  return fade
+}
+
 type Run = { at: [number, number]; page: boolean }
 
 /** Wraps the paragraph a wave runs through. Lay it out as the paragraph's own block. */
@@ -86,6 +139,7 @@ export function GlimmWave({ children }: { children: ReactNode }) {
   const busy = useRef(false)
   const unstick = useRef(0)
   const frame = useRef(0)
+  const ghost = useRef<HTMLElement | null>(null)
 
   // Near the screen, glimm loads at an idle moment, so the first press has it.
   useEffect(() => {
@@ -101,7 +155,7 @@ export function GlimmWave({ children }: { children: ReactNode }) {
   }, [onScreen, calm])
 
   /** Puts the paragraph back in its place, and lets the next wave go. */
-  const release = useCallback(() => {
+  const putBack = useCallback(() => {
     window.clearTimeout(unstick.current)
     cancelAnimationFrame(frame.current)
     const element = box.current
@@ -113,14 +167,44 @@ export function GlimmWave({ children }: { children: ReactNode }) {
       giveBack(element)
     }
     busy.current = false
+    // The copy stays over it till the scope has gone (below): React unmounts the scope a task
+    // later, and the canvas, its context given back, would show blank for a frame.
     setRun(null)
   }, [])
+
+  // With the scope gone and the paragraph back under it, the copy fades into the live paragraph.
+  useLayoutEffect(() => {
+    const leaving = ghost.current
+    if (run || !leaving) return
+    ghost.current = null
+    const fading = fadeGhost(leaving, 0, () => leaving.remove())
+    return () => {
+      fading.cancel()
+      leaving.remove()
+    }
+  }, [run])
+
+  /** As the wave ends: fades a copy in over the canvas, then puts the paragraph back under it. */
+  const release = useCallback(() => {
+    window.clearTimeout(unstick.current)
+    const element = box.current
+    const text = content.current
+    if (!element || !text || text.parentElement === element) {
+      putBack()
+      return
+    }
+    ghost.current?.remove()
+    ghost.current = ghostOf(text, element, 0)
+    fadeGhost(ghost.current, 1, putBack)
+  }, [putBack])
 
   useEffect(
     () => () => {
       window.clearTimeout(unstick.current)
       cancelAnimationFrame(frame.current)
       busy.current = false
+      ghost.current?.remove()
+      ghost.current = null
     },
     [],
   )
@@ -140,20 +224,42 @@ export function GlimmWave({ children }: { children: ReactNode }) {
     }
     let frames = 0
     let drawn = 0
+    // Whether the canvas has drawn the paragraph: till then the copy stands in for it.
+    let painted = false
+    const onPaint = () => {
+      painted = true
+    }
+    let canvas: Element | null = null
     const wait = () => {
       frames += 1
       const page = element.querySelector('[drawable]')
       if (page && text.parentElement !== page) {
         element.style.height = `${element.offsetHeight}px`
         text.style.background = wallColor.get() ?? backdropOf(element)
+        ghost.current?.remove()
+        ghost.current = ghostOf(text, element, 1)
+        canvas = page.closest('canvas')
+        canvas?.addEventListener('paint', onPaint)
         page.moveBefore(text, null)
       }
-      if (text.parentElement === page) drawn += 1
-      if (drawn >= 2 || frames > DRAW_WITHIN) start()
-      else frame.current = requestAnimationFrame(wait)
+      if (text.parentElement === page && painted) drawn += 1
+      if (drawn >= 2 || frames > DRAW_WITHIN) {
+        // Drawn, the canvas takes over from the copy; never drawn, the copy stays till the end.
+        if (painted && ghost.current) {
+          const leaving = ghost.current
+          fadeGhost(leaving, 0, () => {
+            leaving.remove()
+            if (ghost.current === leaving) ghost.current = null
+          })
+        }
+        start()
+      } else frame.current = requestAnimationFrame(wait)
     }
     frame.current = requestAnimationFrame(run.page ? wait : start)
-    return () => cancelAnimationFrame(frame.current)
+    return () => {
+      cancelAnimationFrame(frame.current)
+      canvas?.removeEventListener('paint', onPaint)
+    }
     // oxlint-disable-next-line react/exhaustive-deps -- runs once for each wave, as it mounts
   }, [run, loaded])
 
