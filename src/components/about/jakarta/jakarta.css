@@ -44,20 +44,30 @@
     will-change: transform;
     transition: opacity 0.18s linear;
   }
-  /* The window's edge: a hairline of light inside it and a shadow that comes in as it lifts. */
+  /* The window's edge. Near the line it wears the globe's own edge (its hairline, short shadow
+     and glow, sized in the line's em, --em) as much as --line says, and trades it for its own
+     hairline and a shadow that come in as it lifts, so nothing changes in the frame the globe
+     takes over again. Sized by
+     its inset, not scaled, so a hairline stays a hairline at any size. */
   .jakarta-globe-rim {
     position: absolute;
-    inset: 0;
+    inset: calc(50% * (1 - var(--shown, 1)));
     border-radius: 50%;
-    scale: var(--shown, 1);
     box-shadow:
-      0 0 0 0.5px rgb(0 20 60 / 0.3),
+      0 0 0 0.5px rgb(0 60 110 / calc(0.22 * var(--line))),
+      0 0 0 0.5px rgb(0 20 60 / calc(0.3 * var(--grown, 0))),
+      0 1px 2.5px rgb(0 40 90 / calc(0.22 * var(--line))),
+      0 0 calc(0.3 * var(--em, 16px)) calc(-0.04 * var(--em, 16px))
+        rgb(90 190 255 / calc(0.45 * var(--line))),
       0 calc(var(--grown, 0) * 18px) calc(var(--grown, 0) * 44px) calc(var(--grown, 0) * -12px)
         rgb(0 16 50 / 0.45),
       0 0 calc(var(--grown, 0) * 22px) rgb(64 150 255 / 0.22);
     @variant dark {
       box-shadow:
-        0 0 0 0.5px rgb(140 190 255 / 0.3),
+        0 0 0 0.5px rgb(150 180 255 / calc(0.3 * var(--line))),
+        0 0 0 0.5px rgb(140 190 255 / calc(0.3 * var(--grown, 0))),
+        0 0 calc(0.36 * var(--em, 16px)) calc(-0.04 * var(--em, 16px))
+          rgb(80 120 255 / calc(0.55 * var(--line))),
         0 calc(var(--grown, 0) * 18px) calc(var(--grown, 0) * 48px) calc(var(--grown, 0) * -12px)
           rgb(0 0 0 / 0.7),
         0 0 calc(var(--grown, 0) * 26px) rgb(64 150 255 / 0.28);

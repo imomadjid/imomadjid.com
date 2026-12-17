@@ -1,10 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
-import type { PointerEvent } from 'react'
+import type { ComponentType, PointerEvent } from 'react'
 
 import { PreviewMedia } from '#/components/project-preview-media'
 import type { ProjectPreview } from '#/components/project-preview-media'
 import { figuresClass } from '#/lib/figures'
 import { cn } from '#/lib/utils'
+
+/**
+ * A project's icon before its title: its own icon file (`pixelated` for pixel art, scaled up
+ * crisp), or a mark drawn in the title's colour.
+ */
+export type ProjectIcon =
+  | { kind: 'file'; src: string; pixelated?: boolean }
+  | { kind: 'mark'; Mark: ComponentType<{ className?: string }> }
 
 export type Project = {
   name: string
@@ -15,6 +23,25 @@ export type Project = {
   href: string
   /** What the hover preview shows; without one the box stays a plain placeholder. */
   preview?: ProjectPreview
+  icon?: ProjectIcon
+}
+
+// As an app list's icons are: a column of its own beside the title and description.
+const iconClass = 'size-8 shrink-0'
+
+function ProjectIconView({ icon }: { icon: ProjectIcon }) {
+  if (icon.kind === 'mark') return <icon.Mark className={iconClass} />
+  // Pixel art is scaled up crisp, whole pixels at 32 px: twice its 16.
+  return (
+    <img
+      src={icon.src}
+      alt=""
+      width={32}
+      height={32}
+      decoding="async"
+      className={cn(iconClass, 'object-contain', icon.pixelated && '[image-rendering:pixelated]')}
+    />
+  )
 }
 
 type Preview = {
@@ -59,45 +86,59 @@ function ProjectRow({
         }}
         onFocus={() => onEnter(index)}
         onBlur={(event) => onBlur(event.relatedTarget)}
-        className="block rounded-lg py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+        className="flex items-start gap-3.5 rounded-lg py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
       >
-        <span className="flex items-start justify-between gap-6">
+        {/* The icon's own column, so the title and description keep one left edge. Most icons
+            carry their own colours, so every one mutes by fading rather than by colour. */}
+        {project.icon && (
           <span
             className={cn(
-              'font-medium transition-colors duration-200 motion-reduce:transition-none',
-              muted
-                ? 'text-neutral-400 dark:text-neutral-600'
-                : 'text-neutral-900 dark:text-neutral-100',
+              'flex text-neutral-900 transition-opacity duration-200 motion-reduce:transition-none dark:text-neutral-100',
+              muted && 'opacity-40',
             )}
           >
-            {/* Measured for the preview: leading-none makes its box the text's own top and
-                bottom, so the preview lines up with the letters, not the line's leading. */}
-            <span ref={titleRef} className="inline-block leading-none">
-              {project.name}
+            <ProjectIconView icon={project.icon} />
+          </span>
+        )}
+        <span className="block min-w-0 flex-1">
+          <span className="flex items-start justify-between gap-6">
+            <span
+              className={cn(
+                'font-medium transition-colors duration-200 motion-reduce:transition-none',
+                muted
+                  ? 'text-neutral-400 dark:text-neutral-600'
+                  : 'text-neutral-900 dark:text-neutral-100',
+              )}
+            >
+              {/* Measured for the preview: leading-none makes its box the text's own top and
+                  bottom, so the preview lines up with the letters, not the line's leading. */}
+              <span ref={titleRef} className="inline-block leading-none">
+                {project.name}
+              </span>
+            </span>
+            {/* Allo's open figures (ss03), slashed zero, and tabular figures. A size below the
+                title, in a line box as tall as the title's: Allo centers its line box on cap
+                height, and the figures are cap height, so they center on the title's first line. */}
+            <span
+              className={cn(
+                figuresClass,
+                'text-xs leading-6 transition-colors duration-200 motion-reduce:transition-none',
+                muted ? 'text-neutral-300 dark:text-neutral-700' : 'text-neutral-500',
+              )}
+            >
+              {project.year}
             </span>
           </span>
-          {/* Allo's open figures (ss03), slashed zero, and tabular figures. A size below the
-              title, in a line box as tall as the title's: Allo centers its line box on cap
-              height, and the figures are cap height, so they center on the title's first line. */}
           <span
             className={cn(
-              figuresClass,
-              'text-xs leading-6 transition-colors duration-200 motion-reduce:transition-none',
-              muted ? 'text-neutral-300 dark:text-neutral-700' : 'text-neutral-500',
+              'mt-0.5 block text-sm leading-relaxed transition-colors duration-200 motion-reduce:transition-none',
+              muted
+                ? 'text-neutral-400 dark:text-neutral-600'
+                : 'text-neutral-600 dark:text-neutral-400',
             )}
           >
-            {project.year}
+            {project.description}
           </span>
-        </span>
-        <span
-          className={cn(
-            'mt-0.5 block text-sm leading-relaxed transition-colors duration-200 motion-reduce:transition-none',
-            muted
-              ? 'text-neutral-400 dark:text-neutral-600'
-              : 'text-neutral-600 dark:text-neutral-400',
-          )}
-        >
-          {project.description}
         </span>
       </a>
     </li>
