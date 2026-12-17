@@ -5,8 +5,8 @@ import { animate, useMotionValue, useReducedMotion } from 'motion/react'
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 
+import { ComposerScene } from '#/components/doohickey-composer'
 import { DoohickeyText } from '#/components/doohickey-cover'
-import { SampleButton } from '#/components/doohickey-sample'
 import { IconButton } from '#/components/ui/icon-button'
 import { setDoohickeyCloser } from '#/lib/doohickey-close'
 import { DoohickeyFlight } from '#/lib/doohickey-flight'
@@ -151,10 +151,10 @@ function DoohickeyContent({
   }, [id, direction, reduceMotion])
 
   const doohickey = id ? doohickeyById(id) : undefined
-  // Empty until the real doohickeys go in, but for the first one's sample button.
+  // Empty until the real doohickeys go in, but for the first one's picture.
   return (
-    <div ref={ref} className="absolute inset-0 flex items-center justify-center">
-      {doohickey?.sample === 'button' && <SampleButton />}
+    <div ref={ref} className="absolute inset-0">
+      {doohickey?.sample === 'composer' && <ComposerScene />}
     </div>
   )
 }

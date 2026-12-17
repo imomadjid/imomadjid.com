@@ -5,7 +5,7 @@ import { animate, useMotionValue, useReducedMotion } from 'motion/react'
 import type { AnimationPlaybackControls, ValueAnimationTransition } from 'motion/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { SampleButton } from '#/components/doohickey-sample'
+import { ComposerScene } from '#/components/doohickey-composer'
 import { IconButton } from '#/components/ui/icon-button'
 import { useRowDrag } from '#/components/use-row-drag'
 import { useRowWheel } from '#/components/use-row-wheel'
@@ -341,16 +341,12 @@ export function DoohickeyCarousel({
                   className="group block rounded-2xl outline-none"
                 >
                   {/* A faint fill on the wall (cardFill), lit as the wall is. Empty for now, but
-                      for the first card's sample button. */}
+                      for the first card's picture. */}
                   <div
                     data-card-face
                     className={`relative aspect-square rounded-2xl ${cardFill} group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-focus-ring group-data-lifted:invisible`}
                   >
-                    {item.sample === 'button' && (
-                      <span className="absolute inset-0 flex items-center justify-center">
-                        <SampleButton inCard />
-                      </span>
-                    )}
+                    {item.sample === 'composer' && <ComposerScene inCard />}
                   </div>
                   {/* In from the card's edge by its corner radius, where the curve ends. Its name
                       flies to the open doohickey's title (a shared element), so it hides with the
