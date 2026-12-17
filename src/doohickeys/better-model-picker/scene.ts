@@ -47,8 +47,8 @@ export const picker: Box = {
 export const pickerMiddle = { x: picker.left + picker.width / 2, y: picker.top + control / 2 }
 
 // The open picker's logo and text, twice the closed picker's: a 32 px logo and 28 px Allo, 12 px
-// apart, 216.8 px across (measured in Chromium).
-const popoverContent = { width: 216.8, height: 32 }
+// apart, 217.6 px across (measured in Chromium).
+const popoverContent = { width: 217.6, height: 32 }
 const popoverPadding = 24
 
 /**
@@ -82,3 +82,26 @@ export const prompt = {
  * off to the left, where it fades out.
  */
 export const fitted = { width: 340, height: 360 } as const
+
+/**
+ * What each part of the open picker turns through, top to bottom, and which one it shows. The labs
+ * (OpenAI, then Anthropic, then Google); Claude's tiers, the most capable at the top: Mythos and
+ * Fable, the Mythos class above Opus (Mythos itself is for invited partners), then Opus, Sonnet and
+ * Haiku; Opus's versions, newest first, none above 5.5; and the thinking efforts, most at the top
+ * (the API's max, xhigh, high, medium and low, as Claude's apps name them). From Anthropic's models
+ * overview and effort docs, December 2026.
+ */
+export const wheels = {
+  lab: { items: ['openai', 'claude', 'gemini'], shown: 1 },
+  tier: { items: ['Mythos', 'Fable', 'Opus', 'Sonnet', 'Haiku'], shown: 2 },
+  version: { items: ['5.5', '5', '4.8', '4.7', '4.6', '4.5', '4.1', '4'], shown: 0 },
+  effort: { items: ['Max', 'Extra high', 'High', 'Medium', 'Low'], shown: 2 },
+} as const
+
+/**
+ * A wheel's rows, in points: each as tall as the logo, 2 apart, so the next row up or down
+ * straddles the popover's edge. They fade out from half a row past the middle to 1.5 rows, so the
+ * nearest shows faintly and the rest not at all. A row wider than its wheel (the shown row's width)
+ * fades out over `truncate` past the wheel's edge rather than ending in an ellipsis.
+ */
+export const wheelRow = { height: 32, gap: 2, solid: 0.5, clear: 1.5, truncate: '0.75em' } as const
