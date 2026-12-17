@@ -34,6 +34,20 @@ const cardOnWall = tw(
   'bg-[color-mix(in_srgb,var(--surface-1),black_4%)] dark:bg-[color-mix(in_srgb,var(--surface-1),white_4%)]',
 )
 
+/**
+ * Lines wrap rather than scroll sideways. A wrapped line's continuation hangs two characters past
+ * its own indentation, as editors indent a soft wrap, so a long value still reads as one line:
+ * the line is padded that far in and its first row pulled back out by as much.
+ */
+function hangingIndent(line: HighlightedSnippet['lines'][number]): CSSProperties {
+  const indent = (line[0]?.[0] ?? '').length - (line[0]?.[0] ?? '').trimStart().length
+  const hang = `${indent + 2}ch`
+  return { paddingLeft: hang, textIndent: `-${hang}` }
+}
+
+/** How much of the open and close the toggle's glass takes to come and go, at the closed end. */
+const glassOver = 0.05
+
 /** The toggle's two labels. Both name the same press, so only the last word rolls over. */
 const labels = ['Show more', 'Show less'] as const
 
@@ -48,7 +62,7 @@ const reveal = toMotion(swiftui.smooth)
  * A block of code highlighted ahead of time (tools/pseudo-glass/highlight.ts writes the colours
  * with Shiki), so the page ships colours rather than a highlighter: each token carries its light
  * and dark theme's colour, and the theme picks one. It sits in the doohickey cards' faint fill,
- * scrolls sideways where a line outruns it, and copies its text with a button in its corner.
+ * wraps a line that outruns it, and copies its text with a button in its corner.
  *
  * Its controls sit 6 px in from its edges, and its corners are concentric with theirs: the copy
  * button is 32 px round (a 16 px radius), so the block's corners are 16 + 6 = 22 px.
@@ -63,6 +77,7 @@ export function CodeBlock({ label, snippet }: { label: string; snippet: Highligh
   const reduceMotion = useReducedMotion()
   const codeId = useId()
   const codeRef = useRef<HTMLDivElement>(null)
+  const glassRef = useRef<HTMLSpanElement>(null)
   // How open the block is, 0 to 1: one spring drives its height and its fade, so a press
   // mid-way turns round with the spring's speed instead of starting over.
   const openness = useMotionValue(0)
@@ -77,6 +92,11 @@ export function CodeBlock({ label, snippet }: { label: string; snippet: Highligh
     code.style.height =
       value >= 1 ? 'auto' : `${collapsedHeight + (full - collapsedHeight) * value}px`
     code.style.setProperty('--fade', String(Math.min(Math.max(value, 0), 1)))
+    // The toggle floats on glass while code can pass under it, and only settles flat as the block
+    // lands: the glass fades over the last `glassOver` of the way, so it holds the whole collapse
+    // (faded at the press, the bare label crossed the code on the way down).
+    if (glassRef.current)
+      glassRef.current.style.opacity = String(Math.min(Math.max(value / glassOver, 0), 1))
   })
 
   function toggle() {
@@ -152,13 +172,13 @@ export function CodeBlock({ label, snippet }: { label: string; snippet: Highligh
       >
         <pre
           style={own}
-          className="overflow-x-auto px-4 pb-1 font-mono text-[0.8125rem] leading-5 text-(--code-light) dark:text-(--code-dark) [&_span]:text-(--code-light) dark:[&_span]:text-(--code-dark)"
+          className="px-4 pb-1 font-mono text-[0.8125rem] leading-5 break-words whitespace-pre-wrap text-(--code-light) dark:text-(--code-dark) [&_span]:text-(--code-light) dark:[&_span]:text-(--code-dark)"
         >
           <code>
             {snippet.lines.map((line, row) => (
               // The lines never reorder, so their place names them.
               // oxlint-disable-next-line react/no-array-index-key
-              <span key={row} className="block">
+              <span key={row} className="block" style={hangingIndent(line)}>
                 {line.map(([text, color], at) => {
                   if (color === 0) return text
                   const [light, dark] = snippet.palette[color]
@@ -190,12 +210,9 @@ export function CodeBlock({ label, snippet }: { label: string; snippet: Highligh
           className="group relative isolate inline-flex h-8 cursor-pointer items-center gap-1 rounded-full pr-2.5 pl-3.5 text-xs font-semibold text-neutral-600 transition-colors duration-80 outline-none hover:text-neutral-950 focus-visible:ring-1 focus-visible:ring-focus-ring dark:text-neutral-400 dark:hover:text-neutral-50"
         >
           <span
+            ref={glassRef}
             aria-hidden="true"
-            className={cn(
-              'absolute -z-10 rounded-[inherit] transition-opacity duration-300 ease-out motion-reduce:transition-none',
-              glassSurface.rest,
-              !open && 'opacity-0',
-            )}
+            className={cn('absolute -z-10 rounded-[inherit] opacity-0', glassSurface.rest)}
           />
           <span
             aria-hidden="true"

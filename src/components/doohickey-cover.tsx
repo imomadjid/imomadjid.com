@@ -4,7 +4,7 @@ import type { CSSProperties } from 'react'
 import { SampleButton } from '#/components/doohickey-sample'
 import { writing } from '#/components/doohickey-writing'
 import type { WritingBlock } from '#/components/doohickey-writing'
-import { WordReveal } from '#/components/word-reveal'
+import { LineReveal, enterLineStep } from '#/components/line-reveal'
 import { type Doohickey, cardFill, doohickeyById, madeLabel } from '#/lib/doohickeys'
 import { figuresClass } from '#/lib/figures'
 import { cn } from '#/lib/utils'
@@ -37,36 +37,49 @@ export function DoohickeyCover({ id }: { id: string }) {
 }
 
 /** An entrance slot, as the About section's paragraphs take theirs (`--enter-index`). */
-const slot = (index: number): CSSProperties & { '--enter-index': number } => ({
+const slot = (index: number | string): CSSProperties & { '--enter-index': number | string } => ({
   '--enter-index': index,
 })
 
-/** `--enter-step` and `--enter-char-step` in src/styles.css, which the timing below counts in. */
+/** `--enter-step` in src/styles.css, which the timing below counts in. */
 const enterStep = 150
-const enterCharStep = 0.8
 
-/** The lead comes into focus as the card nears its size: the second slot, 0.3 s into the
- *  open's 0.5 s spring. Our own tuning. */
-const leadAt = 2 * enterStep
+/** The lead comes in as the card lands, the open's 0.5 s spring done, so its reveal doesn't
+ *  compete with the flight for frames. Our own tuning. */
+const leadAt = 500
 
-/** How many characters a paragraph's word reveal counts, as WordReveal does: an inline element
- *  counts as a word of 8. */
-const revealLength = (runs: Extract<WritingBlock, { kind: 'paragraph' }>['runs']) =>
-  runs.reduce<number>((sum, run) => sum + (isValidElement(run) ? 8 : run.length), 0)
+/** About how many characters a line of the column holds, to guess the lead's lines before
+ *  LineReveal has measured them (only the first render, before the first paint, uses it). */
+const lineChars = 80
+
+/** A guess at a paragraph's lines from its length, an inline element counting as 8 characters. */
+const guessLines = (block: WritingBlock | undefined) =>
+  block?.kind === 'paragraph'
+    ? Math.max(
+        1,
+        Math.ceil(
+          block.runs.reduce<number>((sum, run) => sum + (isValidElement(run) ? 8 : run.length), 0) /
+            lineChars,
+        ),
+      )
+    : 1
 
 /**
- * When each block comes in on an open, as a slot (`--enter-index`, which may be fractional). Only
- * the lead, the first block, comes in word by word: two paragraphs revealing at once read as two
- * waves rather than reading order. The rest come in whole, from when the lead's last word starts
- * (from halfway through its sweep, the next paragraph showed before the lead's last line), a beat
- * (120 ms, our own) apart, so the eye has one place to be.
+ * When each block comes in on an open, as an `--enter-index` slot (fractional, in `--enter-step`s).
+ * Only the lead, the first block, comes in a line at a time (LineReveal): two paragraphs revealing
+ * at once read as two waves rather than reading order. The rest come in whole as the lead's last
+ * line starts, a beat (120 ms, our own) apart, so the eye has one place to be: LineReveal sets how
+ * many lines it found as `--lead-lines` on the blocks' container (`data-enter-blocks`), and their slots count from it in
+ * CSS (a guess from the lead's length until it has measured, before the first paint).
  */
-function entranceSlots(blocks: readonly WritingBlock[]): number[] {
-  const lead = blocks[0]
-  const sweep = lead?.kind === 'paragraph' ? revealLength(lead.runs) * enterCharStep : 0
-  const after = leadAt + sweep
+function entranceSlots(blocks: readonly WritingBlock[]): string[] {
+  const lead = blocks[0]?.kind === 'paragraph'
   return blocks.map((_, index) =>
-    index === 0 ? leadAt / enterStep : (after + (index - 1) * 120) / enterStep,
+    index === 0
+      ? String(leadAt / enterStep)
+      : lead
+        ? `calc((${leadAt} + (var(--lead-lines, ${guessLines(blocks[0])}) - 1) * ${enterLineStep} + ${(index - 1) * 120}) / ${enterStep})`
+        : String((leadAt + (index - 1) * 120) / enterStep),
   )
 }
 
@@ -164,7 +177,7 @@ export function DoohickeyText({
           </p>
         )}
       </div>
-      <div ref={blocksRef} data-doohickey-leave>
+      <div ref={blocksRef} data-doohickey-leave data-enter-blocks>
         {blocks.map((block, index) =>
           block.kind === 'figure' ? (
             <div
@@ -182,7 +195,11 @@ export function DoohickeyText({
               className={cn('mt-4', enter && index > 0 && 'animate-enter')}
               style={slot(slots[index])}
             >
-              {enter && index === 0 ? <WordReveal>{block.runs}</WordReveal> : inline(block.runs)}
+              {enter && index === 0 ? (
+                <LineReveal start={leadAt}>{block.runs}</LineReveal>
+              ) : (
+                inline(block.runs)
+              )}
             </p>
           ),
         )}
