@@ -1,14 +1,17 @@
-// Highlights the Pseudo Glass doohickey's snippet (src/lib/pseudo-glass.ts) with Shiki, in Keksi's
+// Highlights the Pseudo Glass doohickey's snippet (src/doohickeys/pseudo-glass/snippet.ts) with Shiki, in Keksi's
 // IDX Monospace theme's light and dark (themes/, MIT, from the VS Code extension
-// keksiqc.idx-monospace-theme 1.5.0, github.com/keksiqc/monospace-theme), into src/lib/pseudo-glass-snippet.json, so the page ships colours rather than
+// keksiqc.idx-monospace-theme 1.5.0, github.com/keksiqc/monospace-theme), into src/doohickeys/pseudo-glass/snippet.json, so the page ships colours rather than
 // a highlighter. Run it after changing the static glass in src/styles.css:
 //   bun tools/pseudo-glass/highlight.ts
-// src/lib/pseudo-glass.test.ts fails until it has been.
+// src/doohickeys/pseudo-glass/snippet.test.ts fails until it has been.
 import { readFileSync, writeFileSync } from 'node:fs'
 
 import { codeToTokens } from 'shiki'
 
-import { type HighlightedSnippet, pseudoGlassSnippet } from '../../src/lib/pseudo-glass.ts'
+import {
+  type HighlightedSnippet,
+  pseudoGlassSnippet,
+} from '../../src/doohickeys/pseudo-glass/snippet.ts'
 
 const root = new URL('../../', import.meta.url)
 const theme = (name: string) =>
@@ -59,5 +62,5 @@ const json = [
   '}',
   '',
 ].join('\n')
-writeFileSync(new URL('src/lib/pseudo-glass-snippet.json', root), json)
+writeFileSync(new URL('src/doohickeys/pseudo-glass/snippet.json', root), json)
 console.log(`${lines.length} lines, ${palette.length} colours`)

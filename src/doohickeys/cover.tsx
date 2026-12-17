@@ -1,11 +1,11 @@
 import { Fragment, createElement, isValidElement, useEffect, useRef } from 'react'
 import type { CSSProperties } from 'react'
 
-import { ComposerScene } from '#/components/doohickey-composer'
-import { writing } from '#/components/doohickey-writing'
-import type { WritingBlock } from '#/components/doohickey-writing'
 import { LineReveal, enterLineStep } from '#/components/line-reveal'
-import { type Doohickey, cardFill, doohickeyById, madeLabel } from '#/lib/doohickeys'
+import { type Doohickey, cardFill, doohickeyById, madeLabel } from '#/doohickeys/list'
+import { ComposerScene } from '#/doohickeys/pseudo-glass/composer'
+import { writing } from '#/doohickeys/writing'
+import type { WritingBlock } from '#/doohickeys/writing'
 import { figuresClass } from '#/lib/figures'
 import { cn } from '#/lib/utils'
 
@@ -14,7 +14,7 @@ import { cn } from '#/lib/utils'
  * before the open view's code has loaded: the page's colour over the whole page, the open card's
  * card at its place with what it holds, and its name (the contents above it are the homepage's
  * own, already in their doohickey rows). Without it the homepage showed first and the
- * open card popped in over it. Its boxes mirror `wideRect` in src/lib/doohickey-flight.ts (the
+ * open card popped in over it. Its boxes mirror `wideRect` in src/doohickeys/flight.ts (the
  * homepage's column, 34rem at most, 24 px in from the sides and centred; 24 px down, 48 px from
  * 640 px, below the 56 px swipe strip on a touch screen; half the screen tall), so
  * the view takes over from it without a jump; the view hides it as it mounts (`setRoot`), and it
@@ -110,7 +110,7 @@ const placeholder: readonly WritingBlock[] = [
 ]
 
 /**
- * The open doohickey's name and what it says (src/components/doohickey-writing.tsx), under the open card in the homepage's column (34rem
+ * The open doohickey's name and what it says (src/doohickeys/writing.tsx), under the open card in the homepage's column (34rem
  * wide, centred, in from the screen's sides as the page is), set as the homepage's intro is. The
  * name is the card's caption grown (a shared element, `title`): it flies from under the card, so
  * its box is as wide as its text and as tall for its size as the caption's (`text-sm`'s 20/14),

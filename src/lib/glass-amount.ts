@@ -19,7 +19,7 @@
 // tools/glass-tints/amount.ts writes the fills from the default ones, and glass-amount.test.ts
 // fails when the stylesheet and this model disagree.
 
-import { splitTopLevel, tokenValue } from '#/lib/pseudo-glass'
+import { splitTopLevel, tokenValue } from '#/doohickeys/pseudo-glass/snippet'
 
 type Scheme = 'light' | 'dark'
 

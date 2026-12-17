@@ -5,8 +5,8 @@
 // src/lib/glass-amount.test.ts fails until it has been.
 import { readFileSync, writeFileSync } from 'node:fs'
 
+import { splitTopLevel } from '../../src/doohickeys/pseudo-glass/snippet.ts'
 import { glassAmountTokens } from '../../src/lib/glass-amount.ts'
-import { splitTopLevel } from '../../src/lib/pseudo-glass.ts'
 
 const path = new URL('../../src/styles.css', import.meta.url)
 let css = readFileSync(path, 'utf8')

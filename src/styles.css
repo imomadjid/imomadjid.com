@@ -119,7 +119,7 @@
   }
 }
 
-/* The Pseudo Glass hero's caret (src/components/doohickey-composer.tsx), blinking as iOS's does:
+/* The Pseudo Glass hero's caret (src/doohickeys/pseudo-glass/composer.tsx), blinking as iOS's does:
    on for half a second, off for half. */
 @utility animate-caret {
   animation: caret 1s step-end infinite;

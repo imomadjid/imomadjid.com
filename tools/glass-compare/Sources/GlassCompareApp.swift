@@ -1,7 +1,7 @@
 import SwiftUI
 
 // The Pseudo Glass essay's comparison: the iOS 27 Photos viewer's controls in regular Liquid
-// Glass over Imo's photo of a street in Tokyo (tokyo.jpg), laid out exactly as src/lib/glass-compare.ts lays
+// Glass over Imo's photo of a street in Tokyo (tokyo.jpg), laid out exactly as src/doohickeys/pseudo-glass/glass-compare-layout.ts lays
 // out the CSS half. The controls' sizes and symbols are Photos' own, measured in the simulator
 // (402 pt wide iPhone): a 44 pt back button, a 160 pt title capsule and a more button at the top; a 48 pt
 // share button, a capsule of heart, info and adjust, and a trash button at the bottom. The
@@ -96,7 +96,7 @@ struct Fixture: View {
 
 /// Photos' controls: back, the title capsule and more along the top; share, the capsule of
 /// heart, info and adjust, and trash along the bottom. The numbers match photosLayout in
-/// src/lib/glass-compare.ts.
+/// src/doohickeys/pseudo-glass/glass-compare-layout.ts.
 struct Controls: View {
   let glass: Bool
   let stage: Stage

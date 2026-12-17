@@ -5,12 +5,12 @@ import { animate, useMotionValue, useReducedMotion } from 'motion/react'
 import type { AnimationPlaybackControls, ValueAnimationTransition } from 'motion/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { ComposerScene } from '#/components/doohickey-composer'
 import { IconButton } from '#/components/ui/icon-button'
 import { useRowDrag } from '#/components/use-row-drag'
 import { useRowWheel } from '#/components/use-row-wheel'
-import { cardFill } from '#/lib/doohickeys'
-import type { Doohickey } from '#/lib/doohickeys'
+import { cardFill } from '#/doohickeys/list'
+import type { Doohickey } from '#/doohickeys/list'
+import { ComposerScene } from '#/doohickeys/pseudo-glass/composer'
 import { wallColor } from '#/lib/sunlit-scene'
 import { swiftui, toMotion } from '#/lib/transition'
 import { tw } from '#/lib/tw'
@@ -328,7 +328,7 @@ export function DoohickeyCarousel({
             {items.map((item) => (
               <li key={item.id} data-snap className="w-[min(22rem,calc(100vw-6rem))] snap-start">
                 {/* Opens the doohickey full screen at its own address, over the page
-                    (src/components/doohickey-view.tsx), which flies it out of the card and hides
+                    (src/doohickeys/view.tsx), which flies it out of the card and hides
                     the card (data-lifted) until it lands back. Not draggable, so a
                     mouse drag scrolls the row rather than dragging the link. */}
                 <Link

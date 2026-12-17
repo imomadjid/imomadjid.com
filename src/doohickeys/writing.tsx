@@ -1,11 +1,11 @@
 import type { ReactElement, ReactNode } from 'react'
 
 import { CodeBlock } from '#/components/code-block'
-import { GlassCompare } from '#/components/glass-compare'
-import { snippetSize } from '#/lib/pseudo-glass'
-import { highlightedSnippet } from '#/lib/pseudo-glass-highlighted'
+import { GlassCompare } from '#/doohickeys/pseudo-glass/glass-compare'
+import { highlightedSnippet } from '#/doohickeys/pseudo-glass/highlighted'
+import { snippetSize } from '#/doohickeys/pseudo-glass/snippet'
 
-// What each open doohickey says under its card, by id (src/lib/doohickeys.ts), in Imo's words.
+// What each open doohickey says under its card, by id (src/doohickeys/list.ts), in Imo's words.
 // A paragraph is runs of text and inline links, which `WordReveal` brings in word by word, a link
 // whole; a figure (a code block, an illustration) comes in as one piece.
 

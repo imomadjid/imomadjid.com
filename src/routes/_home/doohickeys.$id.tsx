@@ -1,12 +1,12 @@
 import { createFileRoute, notFound } from '@tanstack/react-router'
 
-import { loadDoohickeyView } from '#/components/doohickey-view-loader'
-import { doohickeyById } from '#/lib/doohickeys'
+import { doohickeyById } from '#/doohickeys/list'
+import { loadDoohickeyView } from '#/doohickeys/view-loader'
 import { siteUrl } from '#/lib/site'
 
 // A doohickey open full screen over the homepage. The homepage's layout (src/routes/_home.tsx)
 // draws it, so the page stays mounted under it and the card flies out and back
-// (src/components/doohickey-view.tsx); this route only names it and loads the view's code, which
+// (src/doohickeys/view.tsx); this route only names it and loads the view's code, which
 // a hover or focus on its card preloads.
 export const Route = createFileRoute('/_home/doohickeys/$id')({
   loader: async ({ params }) => {

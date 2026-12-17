@@ -5,13 +5,13 @@ import { animate, useMotionValue, useReducedMotion } from 'motion/react'
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 
-import { ComposerScene } from '#/components/doohickey-composer'
-import { DoohickeyText } from '#/components/doohickey-cover'
 import { IconButton } from '#/components/ui/icon-button'
-import { setDoohickeyCloser } from '#/lib/doohickey-close'
-import { DoohickeyFlight } from '#/lib/doohickey-flight'
-import { doohickeyTuning as tuning } from '#/lib/doohickey-settings'
-import { cardFill, doohickeyById, doohickeys } from '#/lib/doohickeys'
+import { setDoohickeyCloser } from '#/doohickeys/close'
+import { DoohickeyText } from '#/doohickeys/cover'
+import { DoohickeyFlight } from '#/doohickeys/flight'
+import { cardFill, doohickeyById, doohickeys } from '#/doohickeys/list'
+import { ComposerScene } from '#/doohickeys/pseudo-glass/composer'
+import { doohickeyTuning as tuning } from '#/doohickeys/settings'
 import { toMotion } from '#/lib/transition'
 import { cn } from '#/lib/utils'
 
@@ -202,7 +202,7 @@ function DoohickeyControls({
  * The doohickey open at /doohickeys/<id>, full screen over the homepage, which stays mounted and
  * recedes behind it as the Gallery's photos make it (src/lib/page-recede.ts). The URL is the
  * state: opening a card navigates there, and the view opens out of the card
- * (src/lib/doohickey-flight.ts); Back, Escape, the back button or a swipe down from the top edge
+ * (src/doohickeys/flight.ts); Back, Escape, the back button or a swipe down from the top edge
  * goes back to /, and the view flies home into the card. The contents and the arrow keys step to
  * another doohickey in place of this one, replacing the URL, so Back still closes. A visit straight
  * to the address opens it already full screen; its close scrolls the card into view behind it
@@ -332,7 +332,7 @@ export default function DoohickeyView({
   const doohickey = doohickeyById(shownId)
   return (
     // Not a dialog but a page of its own, over the homepage, which goes inert behind it
-    // (src/lib/doohickey-flight.ts): the homepage's contents stay above it and in reach, as they
+    // (src/doohickeys/flight.ts): the homepage's contents stay above it and in reach, as they
     // couldn't beside a modal dialog. In main, at z-40, over the Sunlit light (z-20) and the blind
     // wand (z-30), and under the contents (z-45). With reduced motion it fades in, and out on
     // closing (fadeOut).
@@ -351,7 +351,7 @@ export default function DoohickeyView({
       {/* The open card and its text scroll together, as a page of its own: the card scrolls away
           as the text is read. Landed, it scrolls; in flight it only keeps its scroll (hidden is
           still a scroll container), so a close takes off from where the card has scrolled to. The
-          flight places the card in its frame (src/lib/doohickey-flight.ts). */}
+          flight places the card in its frame (src/doohickeys/flight.ts). */}
       <div
         ref={scroller}
         data-flight="scroller"

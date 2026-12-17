@@ -1,4 +1,4 @@
-// The Pseudo Glass essay's comparison (src/components/glass-compare.tsx): the iOS 27 Photos
+// The Pseudo Glass essay's comparison (src/doohickeys/pseudo-glass/glass-compare.tsx): the iOS 27 Photos
 // viewer's controls laid out exactly as tools/glass-compare's SwiftUI fixture lays them out in
 // the simulator, so the CSS half's glass lands on the capture's to the point. The sizes are
 // Photos' own, measured in the simulator on a 402 pt wide iPhone; the figure pulls its top and

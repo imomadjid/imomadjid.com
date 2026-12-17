@@ -1,5 +1,5 @@
-import type { HighlightedSnippet } from '#/lib/pseudo-glass'
-import json from '#/lib/pseudo-glass-snippet.json'
+import type { HighlightedSnippet } from '#/doohickeys/pseudo-glass/snippet'
+import json from '#/doohickeys/pseudo-glass/snippet.json'
 
 /** The Pseudo Glass snippet, highlighted (tools/pseudo-glass/highlight.ts writes the JSON). */
 export const highlightedSnippet =

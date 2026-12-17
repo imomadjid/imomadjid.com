@@ -2,9 +2,9 @@ import { IconSelector } from '@tabler/icons-react'
 import type { KeyboardEvent, PointerEvent, ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
+import type { CompareStageName } from '#/doohickeys/pseudo-glass/glass-compare-layout'
+import { compareStages, photosLayout } from '#/doohickeys/pseudo-glass/glass-compare-layout'
 import { cssSpring } from '#/lib/flight-springs'
-import type { CompareStageName } from '#/lib/glass-compare'
-import { compareStages, photosLayout } from '#/lib/glass-compare'
 import { swiftui } from '#/lib/transition'
 import { tw } from '#/lib/tw'
 import { cn } from '#/lib/utils'
@@ -17,14 +17,14 @@ import { cn } from '#/lib/utils'
 // its own captures, and the CSS glass follows the theme on its own; a phone shows a stage cut
 // for its width and anything from `sm` up a wider one.
 
-const files = import.meta.glob<string>('../assets/glass-compare/*.webp', {
+const files = import.meta.glob<string>('../../assets/glass-compare/*.webp', {
   query: '?url',
   import: 'default',
   eager: true,
 })
 
 function capture(name: string) {
-  const url = files[`../assets/glass-compare/${name}.webp`]
+  const url = files[`../../assets/glass-compare/${name}.webp`]
   if (url === undefined) throw new Error(`No glass capture ${name}`)
   return url
 }
@@ -33,7 +33,7 @@ function capture(name: string) {
  *  (tools/glass-compare's glass-solid shots). Until it has, the comparison shows the photo only. */
 const solidCaptured = (['phone', 'desktop'] as const).every((stage) =>
   (['light', 'dark'] as const).every(
-    (theme) => files[`../assets/glass-compare/${stage}-${theme}-ios-solid.webp`] !== undefined,
+    (theme) => files[`../../assets/glass-compare/${stage}-${theme}-ios-solid.webp`] !== undefined,
   ),
 )
 
