@@ -74,6 +74,10 @@ const reveal = toMotion(swiftui.smooth)
 export function CodeBlock({ label, snippet }: { label: string; snippet: HighlightedSnippet }) {
   const [copied, setCopied] = useState(false)
   const [open, setOpen] = useState(false)
+  // Whether the block is open at all, opening or closing included: only then does the toggle
+  // stick to the foot of the page. Collapsed, it rests under the fade at the block's own foot, or
+  // it would float over the fading code whenever that foot was below the window.
+  const [unfolded, setUnfolded] = useState(false)
   const reduceMotion = useReducedMotion()
   const codeId = useId()
   const codeRef = useRef<HTMLDivElement>(null)
@@ -97,6 +101,8 @@ export function CodeBlock({ label, snippet }: { label: string; snippet: Highligh
     // (faded at the press, the bare label crossed the code on the way down).
     if (glassRef.current)
       glassRef.current.style.opacity = String(Math.min(Math.max(value / glassOver, 0), 1))
+    // Set only as it changes, at the start of an open and the end of a close.
+    if (value > 0 !== unfolded) setUnfolded(value > 0)
   })
 
   function toggle() {
@@ -199,7 +205,13 @@ export function CodeBlock({ label, snippet }: { label: string; snippet: Highligh
       {/* The toggle sticks to the foot of the page while an open block runs past it, above the
           doohickey's own Back button where that shows (below lg), and floats on static glass
           while open, since code then passes under it. */}
-      <div className="sticky bottom-0 z-10 flex justify-center p-1.5 max-lg:bottom-[calc(max(2rem,env(safe-area-inset-bottom))+4rem)]">
+      <div
+        className={cn(
+          'z-10 flex justify-center p-1.5',
+          unfolded &&
+            'sticky bottom-0 max-lg:bottom-[calc(max(2rem,env(safe-area-inset-bottom))+4rem)]',
+        )}
+      >
         <ButtonPrimitive
           aria-expanded={open}
           aria-controls={codeId}
