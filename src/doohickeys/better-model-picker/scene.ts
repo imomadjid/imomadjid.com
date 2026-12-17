@@ -49,11 +49,11 @@ export const pickerMiddle = { x: picker.left + picker.width / 2, y: picker.top +
 // The open picker's logo and text, twice the closed picker's: a 32 px logo and 28 px Allo, 12 px
 // apart, 216.8 px across (measured in Chromium).
 const popoverContent = { width: 216.8, height: 32 }
-const popoverPadding = 16
+const popoverPadding = 24
 
 /**
  * The open picker, a popover over the composer, centred on the closed pill. It fits its logo and
- * text with 16 px all round, 249 x 64 px, and its 20 px corners keep it a rounded box rather than
+ * text with 24 px all round, 265 x 80 px, and its 20 px corners keep it a rounded box rather than
  * a pill. Our own sizes, to tune by eye; nothing else is in it yet.
  */
 export const popover = {
