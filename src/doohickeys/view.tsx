@@ -300,14 +300,15 @@ export default function DoohickeyView({
   // Escape closes it and the arrow keys step, wherever focus is while it is open (the view or
   // the contents beside it).
   const onKey = useEffectEvent((event: KeyboardEvent) => {
+    // Something in the open card that takes the key itself (the essay's comparison takes the
+    // arrows, an open popover Escape) has it.
+    if (event.defaultPrevented) return
     if (event.key === 'Escape') {
       play('close')
       requestClose()
       return
     }
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-    // Something in the open card that takes the arrows itself (the essay's comparison) has them.
-    if (event.defaultPrevented) return
     // Not with a modifier (Alt+Left is the browser's Back), nor a held key's repeats.
     if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey || event.repeat) return
     event.preventDefault()

@@ -35,7 +35,8 @@ export type Doohickey = {
 /** Where a doohickey's hero is drawn: the homepage's card, a direct visit's cover, or the open view. */
 export type HeroPlace = 'card' | 'cover' | 'view'
 
-// What each says is in src/doohickeys/writing.tsx.
+// What each says is in src/doohickeys/writing.tsx. Newest first: the row, the contents and the
+// arrow keys go in this order, so a new one goes at the top and takes the row's left end.
 const all: readonly Doohickey[] = [
   // The site's static glass, written up; its card holds a phone's message composer in it
   // (ComposerScene), which flies as a shared element.
@@ -52,7 +53,7 @@ const all: readonly Doohickey[] = [
 ]
 
 // Still being made (`draft`): only where the dev tools are on, so a production build drops them,
-// their heroes' code included.
+// their heroes' code included. Newest first too, and ahead of the rest, being newer.
 const drafts: readonly Doohickey[] = [
   // A model picker for an AI composer; for now its card holds the closed picker (the lab's logo,
   // the model and its thinking level) in a composer drawn in outline (ModelPickerScene).
@@ -69,9 +70,9 @@ const drafts: readonly Doohickey[] = [
   },
 ]
 
-/** The doohickeys this build shows: the drafts too where the dev tools are on. */
+/** The doohickeys this build shows, newest first: the drafts too where the dev tools are on. */
 export const doohickeys: readonly Doohickey[] = import.meta.env.DEV_TOOLS
-  ? [...all, ...drafts]
+  ? [...drafts, ...all]
   : all
 
 // Made once: `toLocaleString` with options builds a formatter on every call, on every render.

@@ -47,6 +47,19 @@ export const picker: Box = {
 export const pickerMiddle = { x: picker.left + picker.width / 2, y: picker.top + control / 2 }
 
 /**
+ * The open picker, a popover over the composer: its logo and text twice the closed picker's (a 32
+ * px logo, 28 px text, 12 px apart, 233 px across), 300 x 200 px with 24 px corners, centred on the
+ * closed pill. Our own sizes, to tune by eye; nothing else is in it yet.
+ */
+export const popover = {
+  width: 300,
+  height: 200,
+  radius: 24,
+  middle: pickerMiddle,
+  scale: 2,
+} as const
+
+/**
  * The message being typed, in Allo at 16 px on the composer's first line, 18 px in: 553 px of text,
  * so it ends well before the frame's right edge. The wording is a placeholder, not Imo's.
  */
