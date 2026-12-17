@@ -66,6 +66,8 @@ const motionOf = {
  * into the line once the camera is this close to the whole globe (a log of the scale).
  */
 const overlap = { open: 0.35, close: 1.4 }
+/** How much of the lift is left when the globe in the line starts fading back in under it. */
+const handBack = 0.12
 
 /** A critically damped spring on one number (Apple's response, a damping ratio of 1). */
 type Spring = { value: number; velocity: number; target: number; response: number }
@@ -94,28 +96,40 @@ type Place = {
   left: number
   top: number
   size: number
-  /** From the window's middle back to the globe in the line. */
-  dx: number
-  dy: number
   /** The globe's radius in the line. */
   from: number
 }
 
-/** Where the window lands: under the line, or over it where the screen has no room below. */
-function placeFor(inline: DOMRect): Place {
+/**
+ * Where the window lands: under the line, or over it where the screen has no room below. The
+ * globe's radius is its laid-out size, not its box on screen: a press finds it still easing
+ * down from its hover lift, and measured scaled, the window came home too large and swapped
+ * for the globe in one frame.
+ */
+function placeFor(inline: HTMLElement): Place {
+  const box = inline.getBoundingClientRect()
   const size = Math.min(windowSize, innerWidth - 24)
-  const centreX = inline.left + inline.width / 2
+  const centreX = box.left + box.width / 2
+  const centreY = box.top + box.height / 2
+  const radius = inline.offsetWidth / 2
   const left = clamp(centreX - size / 2, 12, innerWidth - size - 12)
-  const below = inline.bottom + 14
-  const above = inline.top - 14 - size
+  const below = centreY + radius + 14
+  const above = centreY - radius - 14 - size
   const top = below + size > innerHeight - 8 && above > 8 ? above : below
+  return { left: left + scrollX, top: top + scrollY, size, from: radius }
+}
+
+/**
+ * From the window's middle to the globe in the line's, now: read each frame, so the window
+ * comes home to where the globe is, whatever the page has done since it opened. A scale about
+ * the globe's middle doesn't move it.
+ */
+function offsetTo(inline: HTMLElement, place: Place) {
+  const box = inline.getBoundingClientRect()
+  const half = place.size / 2
   return {
-    left: left + scrollX,
-    top: top + scrollY,
-    size,
-    dx: centreX - (left + size / 2),
-    dy: inline.top + inline.height / 2 - (top + size / 2),
-    from: inline.width / 2,
+    dx: box.left + box.width / 2 - (place.left - scrollX + half),
+    dy: box.top + box.height / 2 - (place.top - scrollY + half),
   }
 }
 
@@ -183,6 +197,8 @@ function useDive({
   const paint = () => {
     const box = panel.current
     if (!box) return
+    // Read before anything here is written, so it forces no layout.
+    const to = calm ? null : offsetTo(inline, place)
     const { lift, level, hold } = springs.current
     const grown = clamp(lift.value, 0, 1.2)
     // The window grows by ratio from the globe in the line to its full size.
@@ -200,11 +216,14 @@ function useDive({
       theme: themeNow.current,
     }
     earth.current?.draw(pose)
-    box.style.transform = calm ? '' : `translate(${place.dx * rest}px, ${place.dy * rest}px)`
+    box.style.transform = to ? `translate(${to.dx * rest}px, ${to.dy * rest}px)` : ''
     box.style.setProperty('--shown', (shown / half).toFixed(4))
     box.style.setProperty('--grown', clamp(grown).toFixed(3))
-    // The globe in the line shows until this one covers it, and again once it is back.
-    inline.style.opacity = grown > 0.004 ? '0' : ''
+    // The globe in the line shows until this one covers it, and fades back in under it over the
+    // last of the way home: the window covers it exactly, so only its rim and glow come in, and
+    // nothing changes as the window goes.
+    inline.style.opacity =
+      grown > handBack ? '0' : grown > 0.004 ? (1 - grown / handBack).toFixed(3) : ''
     // Jakarta's ring and label ride its dot while it is in the window.
     const spot = earthSpot(pose, jakartaPlace)
     const inside = spot.facing && Math.hypot(spot.x, spot.y) < shown - 10
@@ -512,7 +531,7 @@ export function GlobeWindow({
   onClosed: () => void
 }) {
   const calm = useCalm()
-  const [place] = useState(() => placeFor(inline.getBoundingClientRect()))
+  const [place] = useState(() => placeFor(inline))
   const panel = useRef<HTMLDivElement>(null)
   const host = useRef<HTMLDivElement>(null)
   const surface = useRef<HTMLButtonElement>(null)
