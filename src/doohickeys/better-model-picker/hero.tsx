@@ -1,4 +1,3 @@
-import { IconChevronDown } from '@tabler/icons-react'
 import type { CSSProperties } from 'react'
 
 import {
@@ -69,7 +68,7 @@ export function ModelPickerScene({ place: shownIn }: { place: HeroPlace }) {
       >
         <Outlines />
         <span
-          className="absolute flex items-center justify-center rounded-full bg-black/5 font-[system-ui] text-neutral-900 dark:bg-white/8 dark:text-neutral-100"
+          className="absolute flex items-center justify-center rounded-full bg-black/5 text-neutral-900 dark:bg-white/8 dark:text-neutral-100"
           style={{ ...place(picker), gap: pt(6), fontSize: pt(14) }}
         >
           <svg
@@ -84,12 +83,6 @@ export function ModelPickerScene({ place: shownIn }: { place: HeroPlace }) {
           <span className="leading-none whitespace-nowrap text-neutral-500 dark:text-neutral-400">
             High
           </span>
-          <IconChevronDown
-            aria-hidden
-            className="shrink-0 text-neutral-500 dark:text-neutral-400"
-            style={{ width: pt(14), height: pt(14) }}
-            stroke={2}
-          />
         </span>
       </div>
     </div>
@@ -145,11 +138,8 @@ function Outlines() {
         x={prompt.left}
         y={prompt.baseline}
         fontSize={prompt.size}
-        textLength={prompt.width}
-        lengthAdjust="spacingAndGlyphs"
         stroke="none"
         className="fill-neutral-400 dark:fill-neutral-500"
-        style={{ fontFamily: 'system-ui' }}
       >
         {prompt.text}
       </text>

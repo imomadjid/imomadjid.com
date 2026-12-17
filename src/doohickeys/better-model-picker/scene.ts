@@ -33,13 +33,13 @@ export const send: Box = {
 
 /**
  * The picker, 8 px left of the send button. Its width is set rather than its content's, so the
- * drawing can stand it in the middle of the box: wide enough for the logo, "Opus 5.5", "High" and
- * the chevron at 14 px in SF Pro, Segoe UI or Roboto.
+ * drawing can stand it in the middle of the box: its content in Allo at 14 px (the 16 px logo,
+ * "Opus 5.5" at 58.6 px and "High" at 30.1 px, 6 px apart, measured in Chromium) and 12 px a side.
  */
 export const picker: Box = {
-  left: send.left - 8 - 156,
+  left: send.left - 8 - 142,
   top: row,
-  width: 156,
+  width: 142,
   height: control,
 }
 
@@ -47,22 +47,20 @@ export const picker: Box = {
 export const pickerMiddle = { x: picker.left + picker.width / 2, y: picker.top + control / 2 }
 
 /**
- * The message being typed, 16 px text on the composer's first line, 18 px in. Held to a width
- * (`textLength`) that leaves room before the frame's right edge whatever font draws it. The wording
- * is a placeholder, not Imo's.
+ * The message being typed, in Allo at 16 px on the composer's first line, 18 px in: 553 px of text,
+ * so it ends well before the frame's right edge. The wording is a placeholder, not Imo's.
  */
 export const prompt = {
   text: 'Help me plan three days in Kyoto, with a good coffee spot for each morning',
   left: 18,
   baseline: 34,
-  width: 548,
   size: 16,
 } as const
 
 /**
  * The box the drawing is sized against, in points: the composer's right side stands in the middle
- * of a box this wide (the picker's middle at its centre, the frame's right edge 129 points on, so
- * about 40 points clear), or this tall, whichever is tighter. A wide box shows more of the composer
+ * of a box this wide (the picker's middle at its centre, the frame's right edge 123 points on, so
+ * about 47 points clear), or this tall, whichever is tighter. A wide box shows more of the composer
  * off to the left, where it fades out.
  */
 export const fitted = { width: 340, height: 360 } as const

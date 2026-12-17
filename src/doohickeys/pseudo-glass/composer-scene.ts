@@ -61,9 +61,10 @@ export type Bubble = Box & { from: 'them' | 'me'; tail: boolean; text: string; t
  * The conversation above the composer, in outline with its text in a faint grey, so nothing in it
  * reads louder than the glass. Placed as iOS 27 places them (measured in the simulator's Messages
  * at 3x): 40 pt tall, 16 pt in from the screen's side, 4 pt apart within one sender's run and
- * 12 pt between senders, the last of a run with a tail. Each is as wide as its text in SF Pro at
- * 17 pt (measured on a Mac) and 13.9 pt either side, as iOS pads it: its "it's just CSS" was 119 pt
- * for 91.2 pt of text.
+ * 12 pt between senders, the last of a run with a tail. Each is as wide as its text in Allo, the
+ * site's font, at 17 pt (measured in Chromium with `getComputedTextLength`; remeasure if the text or
+ * the font changes) and 13.9 pt either side, as iOS pads it: its "it's just CSS" was 119 pt for
+ * 91.2 pt of text.
  */
 const side = 16
 const height = 40
@@ -80,14 +81,14 @@ const bubble = (
   return { from, tail, top, text, textWidth, left, width, height }
 }
 export const bubbles: readonly Bubble[] = [
-  bubble('me', true, up(484), 'morning', 62.85),
-  bubble('them', false, up(432), 'hey', 27.48),
-  bubble('them', true, up(388), 'did you redo your site?', 172.48),
-  bubble('me', false, up(336), 'yeah!', 41.12),
-  bubble('me', true, up(292), 'the buttons are liquid glass now', 240.64),
-  bubble('them', false, up(240), 'wait, how??', 88.06),
-  bubble('them', true, up(196), 'is that real liquid glass', 167.88),
-  bubble('me', true, up(144), 'nope', 38.32),
+  bubble('me', true, up(484), 'morning', 63.98),
+  bubble('them', false, up(432), 'hey', 27.84),
+  bubble('them', true, up(388), 'did you redo your site?', 175.97),
+  bubble('me', false, up(336), 'yeah!', 41.7),
+  bubble('me', true, up(292), 'the buttons are liquid glass now', 245.69),
+  bubble('them', false, up(240), 'wait, how??', 90.47),
+  bubble('them', true, up(196), 'is that real liquid glass', 170.94),
+  bubble('me', true, up(144), 'nope', 39.34),
 ]
 
 /** Where a bubble's text sits: in from its leading side by its padding, its baseline 26 pt down. */
@@ -101,7 +102,6 @@ export const textOrigin = ({ left, top }: Bubble) => ({ x: left + pad, y: top + 
 export const delivered = {
   right: screen.right - 37.3,
   baseline: up(104) + 16.3,
-  width: 51.71,
 } as const
 
 /**
