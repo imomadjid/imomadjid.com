@@ -66,8 +66,6 @@ const motionOf = {
  * into the line once the camera is this close to the whole globe (a log of the scale).
  */
 const overlap = { open: 0.35, close: 1.4 }
-/** How much of the lift is left when the globe in the line starts fading back in under it. */
-const handBack = 0.12
 
 /** A critically damped spring on one number (Apple's response, a damping ratio of 1). */
 type Spring = { value: number; velocity: number; target: number; response: number }
@@ -120,9 +118,10 @@ function placeFor(inline: HTMLElement): Place {
 }
 
 /**
- * From the window's middle to the globe in the line's, now: read each frame, so the window
- * comes home to where the globe is, whatever the page has done since it opened. A scale about
- * the globe's middle doesn't move it.
+ * Where the globe in the line is now, from the window's middle, and how large it shows: read each
+ * frame, so the window grows out of it as it is (still lifted from a hover, as a press finds it)
+ * and lands on it as it is, wherever the line has moved since. A scale about the globe's middle
+ * doesn't move it.
  */
 function offsetTo(inline: HTMLElement, place: Place) {
   const box = inline.getBoundingClientRect()
@@ -130,6 +129,8 @@ function offsetTo(inline: HTMLElement, place: Place) {
   return {
     dx: box.left + box.width / 2 - (place.left - scrollX + half),
     dy: box.top + box.height / 2 - (place.top - scrollY + half),
+    /** Its radius as it shows now: lifted as it opens, at rest as it closes. */
+    from: box.width / 2,
   }
 }
 
@@ -199,10 +200,11 @@ function useDive({
     if (!box) return
     // Read before anything here is written, so it forces no layout.
     const to = calm ? null : offsetTo(inline, place)
+    const from = to?.from ?? place.from
     const { lift, level, hold } = springs.current
     const grown = clamp(lift.value, 0, 1.2)
     // The window grows by ratio from the globe in the line to its full size.
-    const shown = place.from * (half / place.from) ** grown
+    const shown = from * (half / from) ** grown
     const radius = shown * Math.exp(level.value)
     const rest = 1 - grown
     // Over the last of the way in, the middle moves up from Jakarta's dot to the bay's shore.
@@ -219,11 +221,13 @@ function useDive({
     box.style.transform = to ? `translate(${to.dx * rest}px, ${to.dy * rest}px)` : ''
     box.style.setProperty('--shown', (shown / half).toFixed(4))
     box.style.setProperty('--grown', clamp(grown).toFixed(3))
-    // The globe in the line shows until this one covers it, and fades back in under it over the
-    // last of the way home: the window covers it exactly, so only its rim and glow come in, and
-    // nothing changes as the window goes.
-    inline.style.opacity =
-      grown > handBack ? '0' : grown > 0.004 ? (1 - grown / handBack).toFixed(3) : ''
+    // The line's em, which the globe's own edge is sized in: the globe is 1.3em across.
+    box.style.setProperty('--em', `${((2 * from) / 1.3).toFixed(2)}px`)
+    // The globe in the line shows only while the window sits exactly on it, and then wears its
+    // own edge: the window's goes, or the two would stack until it unmounts.
+    const home = grown <= 0.004
+    inline.style.opacity = home ? '' : '0'
+    box.style.setProperty('--line', home ? '0' : (1 - grown).toFixed(3))
     // Jakarta's ring and label ride its dot while it is in the window.
     const spot = earthSpot(pose, jakartaPlace)
     const inside = spot.facing && Math.hypot(spot.x, spot.y) < shown - 10

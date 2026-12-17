@@ -20,10 +20,12 @@ export type Face = {
   weights: [number, number?]
   /** Whether it has an upright style. */
   upright: boolean
-  /** Its slanted style as a `font-style`, if it has one, and what the tab calls it. */
-  slant?: { style: string; called: string }
-  /** Said after the style. */
-  tail?: string
+  /**
+   * Its slanted style as a `font-style`, if it has one, and what the tab calls it; `lean` slants
+   * a face with no slanted cut by that many degrees itself. A browser's own oblique is no use
+   * there: neither Safari nor Chromium synthesizes one for Allo, so `oblique 10deg` stood upright.
+   */
+  slant?: { style: string; called: string; lean?: number }
   /**
    * “how”'s width in em in each cut it has, measured in Chromium at 16 px with the hosted
    * subsets. Fixed, not measured on the page, so the word's place holds before the faces have
@@ -91,14 +93,13 @@ export const faces: Face[] = [
     upright: true,
     widths: { 400: 1.8965 },
   },
-  // The paragraph's own face has no italic: it is slanted, as an oblique.
+  // The paragraph's own face has no italic and no slant axis: it is leaned as an oblique.
   {
     name: 'Allo',
     family: "'Allo'",
     weights: [400, 700],
     upright: true,
-    slant: { style: 'oblique 10deg', called: 'Oblique' },
-    tail: ', the original',
+    slant: { style: 'oblique', called: 'Oblique', lean: 10 },
     widths: { 400: 1.9365, '400i': 1.9365, 700: 2.0215, '700i': 2.0215 },
   },
 ]
@@ -109,15 +110,24 @@ export const slants = (face: Face) => face.upright && face.slant !== undefined
 /** The face's name with its style, as Figma's style picker gives it. */
 export const nameOf = (face: Face, weight: number, slanted: boolean) => {
   const style = [weight >= 700 && 'Bold', slanted && face.slant?.called].filter(Boolean)
-  return `${face.name}${style.length > 0 ? ` ${style.join(' ')}` : ''}${face.tail ?? ''}`
+  return `${face.name}${style.length > 0 ? ` ${style.join(' ')}` : ''}`
 }
 
-export const faceStyle = (face: Face, weight: number, slanted: boolean): CSSProperties => ({
-  fontFamily: face.family,
-  fontStyle: slanted ? face.slant?.style : 'normal',
-  fontWeight: weight,
-  fontSizeAdjust: alloEx,
-})
+export const faceStyle = (face: Face, weight: number, slanted: boolean): CSSProperties => {
+  const lean = slanted ? face.slant?.lean : undefined
+  const style: CSSProperties = {
+    fontFamily: face.family,
+    fontStyle: slanted && !lean ? face.slant?.style : 'normal',
+    fontWeight: weight,
+    fontSizeAdjust: alloEx,
+  }
+  if (lean) {
+    // Leaned about the foot of the letter, as an oblique leans from its baseline.
+    style.transform = `skewX(-${lean}deg)`
+    style.transformOrigin = '50% 80%'
+  }
+  return style
+}
 
 /** “how”'s width in em in this cut: the frame hugs it. */
 export const widthOf = (face: Face, weight: number, slanted: boolean) =>

@@ -206,6 +206,17 @@ const groups: Group[] = [
         note: 'The marks on the pills belong to DocDraft, Meeting.ai and Apple.',
       },
       {
+        name: 'The shrimp',
+        href: 'https://www.thiings.co',
+        by: 'Thiings',
+        note: 'The shrimp beside Krillion Bench in the projects.',
+      },
+      {
+        name: 'Book and Quill',
+        by: 'Mojang Studios',
+        note: 'The book and quill beside Book n Quill in the projects is Minecraft’s own item texture, as the app’s icon. © Mojang AB.',
+      },
+      {
         name: 'The hands',
         note: 'The hands in the avatar’s easter egg: a found image, author unknown.',
       },

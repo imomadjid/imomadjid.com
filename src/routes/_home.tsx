@@ -13,6 +13,7 @@ import { DoohickeyCover } from '#/components/doohickey-cover'
 import { loadDoohickeyView, loadedDoohickeyView } from '#/components/doohickey-view-loader'
 import { Logo } from '#/components/logo'
 import { ProfileAvatar } from '#/components/profile-avatar'
+import { AntijankDuoIcon, LukisMark, NameAWomanMark, SiliconMark } from '#/components/project-icons'
 import { ProjectList } from '#/components/project-list'
 import type { Project } from '#/components/project-list'
 import { Signature } from '#/components/signature'
@@ -122,6 +123,7 @@ const projects = [
       'Headless animation review for coding agents. It reports jank as text, with no screenshots.',
     year: 2026,
     href: 'https://github.com/imomadjid/antijank',
+    icon: { kind: 'mark', Mark: AntijankDuoIcon },
     // The README's cover, light and dark.
     preview: {
       kind: 'image',
@@ -135,6 +137,7 @@ const projects = [
     description: 'A general knowledge benchmark for LLMs on Krillion.io.',
     year: 2026,
     href: 'https://krillion-bench.vercel.app',
+    icon: { kind: 'file', src: projectFile('krillion-bench/icon.webp') },
     // The live results site: score chart, tooltips, all configurations, a model search. It has
     // no dark mode.
     preview: {
@@ -147,6 +150,7 @@ const projects = [
     description: 'A playful notepad with a Minecraft Java Book and Quill interface.',
     year: 2026,
     href: 'https://book-n-quill.mhmmadjid.workers.dev',
+    icon: { kind: 'file', src: projectFile('book-n-quill/icon.png'), pixelated: true },
     // Writes a packing list, turns the page, and signs it. The app has no dark mode.
     preview: {
       kind: 'video',
@@ -158,6 +162,7 @@ const projects = [
     description: 'A local-first painterly image editor, built with Astro and WebGPU.',
     year: 2026,
     href: 'https://lukis.imomadjid.com',
+    icon: { kind: 'mark', Mark: LukisMark },
     // Drags a photo in, paints it, moves Paint and Brush, then presses Restart, which returns to
     // the first frame so the loop is seamless. Captured frame by frame at 60 fps. The photo is
     // "Manarola, Italy" by Linh Nguyen, CC0
@@ -174,6 +179,7 @@ const projects = [
       'Scores finfluencers’ stock calls on Instagram and X against real forward prices, versus SPY.',
     year: 2026,
     href: 'https://influencer-tracker-beta.vercel.app',
+    icon: { kind: 'file', src: projectFile('influencer-tracker/icon.svg') },
     // Leaderboard, the top creator's scorecard, then one of their tickers against SPY.
     preview: {
       kind: 'video',
@@ -186,6 +192,7 @@ const projects = [
     description: 'An iPhone app that uses vision machine learning to help sort trash.',
     year: 2025,
     href: 'https://github.com/imomadjid/Binsight',
+    icon: { kind: 'file', src: projectFile('binsight/icon.webp') },
     // The four app screenshots from the README.
     preview: { kind: 'image', light: projectFile('binsight/screens.webp') },
   },
@@ -195,6 +202,7 @@ const projects = [
       'A 60-second game: name as many women as you can, and each one joins a tally everyone shares.',
     year: 2024,
     href: 'https://name-a-woman.pages.dev',
+    icon: { kind: 'mark', Mark: NameAWomanMark },
     // Five names, each card's portrait forming from dots. Played back 1.4x, since the recorder
     // rendered the dots below 60 fps.
     preview: {
@@ -209,6 +217,7 @@ const projects = [
       "A Figma design system used by more than 11,000 people, made for COMPFEST, Indonesia's largest student-held computer science event.",
     year: 2022,
     href: 'https://www.figma.com/community/file/1082210150893947691/silicon-design-system',
+    icon: { kind: 'mark', Mark: SiliconMark },
     // The Figma Community cover, cropped from 2:1 to 16:9.
     preview: { kind: 'image', light: projectFile('silicon-design-system/cover.webp') },
   },
