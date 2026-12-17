@@ -12,26 +12,21 @@
   font-display: swap;
 }
 
-/* “wow” pops in on SwiftUI's bouncy spring (its easing and length are set inline) once its
-   word has come into focus in the page's entrance: the word's own slot, from the paragraph's
-   --enter-index and the word's --enter-char, plus the 700 ms the word takes. With reduced motion
-   the word fades in with the rest. */
-@utility animate-play-pop {
-  animation: play-pop var(--play-pop-for, 0.5s) backwards;
-  animation-delay: calc(
-    var(--enter-index, 0) * var(--enter-step) + var(--enter-char, 0) * var(--enter-char-step) +
-      700ms
-  );
+/* The “wow” balloon bobs a little on the line, as a balloon on a string does. */
+@utility animate-play-bob {
+  animation: play-bob 5.6s ease-in-out infinite alternate;
 
   @media (prefers-reduced-motion: reduce) {
     animation: none;
   }
 }
 
-@keyframes play-pop {
+@keyframes play-bob {
   from {
-    scale: 0.5;
-    opacity: 0;
+    transform: translateY(0.035em) rotate(-1.6deg);
+  }
+  to {
+    transform: translateY(-0.035em) rotate(1.8deg);
   }
 }
 
@@ -125,6 +120,15 @@
         rgb(40 50 90 / 0.18) 60%,
         rgb(40 50 90 / 0) 85%
       );
+    }
+  }
+
+  /* The foil as a balloon: its filter lights it into volume, so it drops the mirror's horizon. */
+  .play-balloon {
+    --play-metal: linear-gradient(transparent, transparent);
+
+    @variant dark {
+      --play-metal: linear-gradient(transparent, transparent);
     }
   }
 }
