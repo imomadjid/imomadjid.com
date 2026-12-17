@@ -9,8 +9,8 @@ import { IconButton } from '#/components/ui/icon-button'
 import { setDoohickeyCloser } from '#/doohickeys/close'
 import { DoohickeyText } from '#/doohickeys/cover'
 import { DoohickeyFlight } from '#/doohickeys/flight'
+import { DoohickeyHero } from '#/doohickeys/hero'
 import { cardFill, doohickeyById, doohickeys } from '#/doohickeys/list'
-import { ComposerScene } from '#/doohickeys/pseudo-glass/composer'
 import { doohickeyTuning as tuning } from '#/doohickeys/settings'
 import { toMotion } from '#/lib/transition'
 import { cn } from '#/lib/utils'
@@ -151,10 +151,10 @@ function DoohickeyContent({
   }, [id, direction, reduceMotion])
 
   const doohickey = id ? doohickeyById(id) : undefined
-  // Empty until the real doohickeys go in, but for the first one's picture.
+  // The doohickey's hero, if it has one.
   return (
     <div ref={ref} className="absolute inset-0">
-      {doohickey?.sample === 'composer' && <ComposerScene place="view" />}
+      <DoohickeyHero sample={doohickey?.sample} place="view" />
     </div>
   )
 }

@@ -8,9 +8,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { IconButton } from '#/components/ui/icon-button'
 import { useRowDrag } from '#/components/use-row-drag'
 import { useRowWheel } from '#/components/use-row-wheel'
+import { DoohickeyHero } from '#/doohickeys/hero'
 import { cardFill } from '#/doohickeys/list'
 import type { Doohickey } from '#/doohickeys/list'
-import { ComposerScene } from '#/doohickeys/pseudo-glass/composer'
 import { wallColor } from '#/lib/sunlit-scene'
 import { swiftui, toMotion } from '#/lib/transition'
 import { tw } from '#/lib/tw'
@@ -340,13 +340,13 @@ export function DoohickeyCarousel({
                   data-cuelume-open
                   className="group block rounded-2xl outline-none"
                 >
-                  {/* A faint fill on the wall (cardFill), lit as the wall is. Empty for now, but
-                      for the first card's picture. */}
+                  {/* A faint fill on the wall (cardFill), lit as the wall is, holding the
+                      doohickey's hero. */}
                   <div
                     data-card-face
                     className={`relative aspect-square rounded-2xl ${cardFill} group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-focus-ring group-data-lifted:invisible`}
                   >
-                    {item.sample === 'composer' && <ComposerScene place="card" />}
+                    <DoohickeyHero sample={item.sample} place="card" />
                   </div>
                   {/* In from the card's edge by its corner radius, where the curve ends. Its name
                       flies to the open doohickey's title (a shared element), so it hides with the

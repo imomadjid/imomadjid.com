@@ -2,8 +2,8 @@ import { Fragment, createElement, isValidElement, useEffect, useRef } from 'reac
 import type { CSSProperties } from 'react'
 
 import { LineReveal, enterLineStep } from '#/components/line-reveal'
+import { DoohickeyHero } from '#/doohickeys/hero'
 import { type Doohickey, cardFill, doohickeyById, madeLabel } from '#/doohickeys/list'
-import { ComposerScene } from '#/doohickeys/pseudo-glass/composer'
 import { writing } from '#/doohickeys/writing'
 import type { WritingBlock } from '#/doohickeys/writing'
 import { figuresClass } from '#/lib/figures'
@@ -28,7 +28,7 @@ export function DoohickeyCover({ id }: { id: string }) {
         <div
           className={`relative mx-auto h-[50dvh] w-[min(100%_-_3rem,34rem)] shrink-0 rounded-2xl ${cardFill}`}
         >
-          {doohickey?.sample === 'composer' && <ComposerScene place="cover" />}
+          <DoohickeyHero sample={doohickey?.sample} place="cover" />
         </div>
         <DoohickeyText id={id} name={doohickey?.name} made={doohickey?.made} />
       </div>

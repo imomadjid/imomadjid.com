@@ -1,6 +1,7 @@
 import { IconArrowUp, IconPlus } from '@tabler/icons-react'
 import type { CSSProperties } from 'react'
 
+import type { HeroPlace } from '#/doohickeys/list'
 import {
   body,
   bubblePath,
@@ -23,7 +24,7 @@ import { glassSurface } from '#/lib/glass'
  * room under it than at its sides, so the conversation fills its top; the open card keeps it as
  * far from its foot as from its sides.
  */
-type Place = 'card' | 'cover' | 'view'
+type Place = HeroPlace
 const footRoom = { card: '17cqw', cover: '12cqw', view: '12cqw' } as const
 
 // One point of the drawing: the phone across 76% of its box's width, 12% clear either side, or

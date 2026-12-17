@@ -1,0 +1,68 @@
+/**
+ * The Better Model Picker doohickey's hero: a desktop AI chat composer with the model picker beside
+ * its send button (src/doohickeys/better-model-picker/hero.tsx). The composer is no one app's: it
+ * is the common shape of the ones that keep the picker in the composer, read off Mobbin's web
+ * captures of Claude, Perplexity, Langdock, Plane, Notion, Cursor, v0 and Gemini (screenshots 768
+ * px wide of a 1440 px window, so each length is about 1.875 times what the capture shows). Those
+ * measure 610 to 675 px wide and 110 to 116 px tall with one line of text, their buttons 28 to 32
+ * px, about 12 px in from the composer's sides and foot, and all but Gemini put the picker just
+ * left of the send button. Everything is in CSS px of that window, the drawing's points.
+ */
+
+/** The composer's frame. */
+export const frame = { width: 660, height: 112, radius: 20 } as const
+
+/** How far its controls sit in from its sides and foot, and their size. */
+const inset = 12
+const control = 32
+
+type Box = { left: number; top: number; width: number; height: number }
+
+const row = frame.height - inset - control
+
+/** The attach button, at the foot's left. */
+export const attach: Box = { left: inset, top: row, width: control, height: control }
+
+/** The send button, a circle at the foot's right. */
+export const send: Box = {
+  left: frame.width - inset - control,
+  top: row,
+  width: control,
+  height: control,
+}
+
+/**
+ * The picker, 8 px left of the send button. Its width is set rather than its content's, so the
+ * drawing can stand it in the middle of the box: wide enough for the logo, "Opus 5.5", "High" and
+ * the chevron at 14 px in SF Pro, Segoe UI or Roboto.
+ */
+export const picker: Box = {
+  left: send.left - 8 - 156,
+  top: row,
+  width: 156,
+  height: control,
+}
+
+/** The middle of the picker, which the drawing puts in the middle of its box. */
+export const pickerMiddle = { x: picker.left + picker.width / 2, y: picker.top + control / 2 }
+
+/**
+ * The message being typed, 16 px text on the composer's first line, 18 px in. Held to a width
+ * (`textLength`) that leaves room before the frame's right edge whatever font draws it. The wording
+ * is a placeholder, not Imo's.
+ */
+export const prompt = {
+  text: 'Help me plan three days in Kyoto, with a good coffee spot for each morning',
+  left: 18,
+  baseline: 34,
+  width: 548,
+  size: 16,
+} as const
+
+/**
+ * The box the drawing is sized against, in points: the composer's right side stands in the middle
+ * of a box this wide (the picker's middle at its centre, the frame's right edge 129 points on, so
+ * about 40 points clear), or this tall, whichever is tighter. A wide box shows more of the composer
+ * off to the left, where it fades out.
+ */
+export const fitted = { width: 340, height: 360 } as const
