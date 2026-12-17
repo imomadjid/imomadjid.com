@@ -13,13 +13,14 @@ import {
   scene,
   screen,
   send,
+  textOrigin,
 } from '#/lib/composer-scene'
 import { glassSurface } from '#/lib/glass'
 
-// One point of the drawing, as large as the box it sits in allows, with room around it: the
-// card's square and the open card's wide or tall box all fit the phone's width and the drawing's
-// lowest points, and a taller box shows more of the conversation above.
-const pointSize = `min(calc((100cqw - 3rem) / ${scene.width}), calc((100cqh - 3rem) / ${scene.shown}))`
+// One point of the drawing: the phone across 76% of its box's width, 12% clear either side and
+// below, or smaller where a short box couldn't otherwise hold its lowest points. A taller box
+// shows more of the conversation above.
+const pointSize = `min(calc(76cqw / ${scene.width}), calc((100cqh - 12cqw - 1.5rem) / ${scene.shown}))`
 const pt = (value: number) => `calc(${value} * var(--pt))`
 const place = (box: { left: number; top: number; width: number; height: number }) => ({
   left: pt(box.left),
@@ -38,6 +39,8 @@ const sceneStyle: CSSProperties & { '--pt': string } = {
   '--pt': pointSize,
   width: pt(scene.width),
   height: pt(scene.height),
+  // On the drawing, not its box: a box's own container units read the box above it.
+  marginBottom: '12cqw',
 }
 
 // iOS's system blue, light and dark, which its send button wears.
@@ -53,7 +56,7 @@ const sendTint = 'tint-[#0088ff] dark:tint-[#0091ff]'
  */
 export function ComposerScene({ inCard = false }: { inCard?: boolean }) {
   return (
-    <div className="[container-type:size] absolute inset-0 flex items-end justify-center overflow-hidden rounded-[inherit] pb-6">
+    <div className="[container-type:size] absolute inset-0 flex items-end justify-center overflow-hidden rounded-[inherit]">
       <div
         data-doohickey-shared="composer"
         {...(inCard
@@ -118,7 +121,7 @@ function Outlines() {
     <svg
       aria-hidden
       viewBox={`0 0 ${scene.width} ${scene.height}`}
-      className="absolute inset-0 size-full overflow-visible [mask-image:linear-gradient(to_bottom,transparent_10%,black_60%)] text-neutral-400 dark:text-neutral-600"
+      className="absolute inset-0 size-full overflow-visible [mask-image:linear-gradient(to_bottom,transparent_10%,black_60%)] text-neutral-300 dark:text-neutral-700"
       fill="none"
       stroke="currentColor"
       strokeWidth={1}
@@ -127,31 +130,42 @@ function Outlines() {
         <path d={devicePath(body)} vectorEffect="non-scaling-stroke" />
         <path d={devicePath(screen)} vectorEffect="non-scaling-stroke" />
         {bubbles.map((bubble) => (
-          <g key={bubble.top}>
-            <path d={bubblePath(bubble)} vectorEffect="non-scaling-stroke" />
-            {/* Its line of text, as a bar 7 pt thick, 14 pt in from its ends. */}
-            <rect
-              x={bubble.left + 14}
-              y={bubble.top + bubble.height / 2 - 3.5}
-              width={bubble.width - 28}
-              height={7}
-              rx={3.5}
-              fill="currentColor"
-              stroke="none"
-              opacity={0.55}
-            />
-          </g>
+          <path key={bubble.top} d={bubblePath(bubble)} vectorEffect="non-scaling-stroke" />
         ))}
-        <rect
-          x={delivered.left}
-          y={delivered.top + 1}
-          width={delivered.width}
-          height={delivered.height - 2}
-          rx={3}
-          fill="currentColor"
+        {/* The text, in Apple's system font where there is one, as the field's is, each line held to
+            its width in SF Pro so another font still fits its bubble. */}
+        <g
           stroke="none"
-          opacity={0.35}
-        />
+          className="fill-neutral-400 dark:fill-neutral-500"
+          style={{ fontFamily: 'system-ui' }}
+        >
+          {bubbles.map((bubble) => {
+            const { x, y } = textOrigin(bubble)
+            return (
+              <text
+                key={bubble.top}
+                x={x}
+                y={y}
+                fontSize={17}
+                textLength={bubble.textWidth}
+                lengthAdjust="spacingAndGlyphs"
+              >
+                {bubble.text}
+              </text>
+            )
+          })}
+          <text
+            x={delivered.right}
+            y={delivered.baseline}
+            fontSize={11}
+            fontWeight={600}
+            textAnchor="end"
+            textLength={delivered.width}
+            lengthAdjust="spacingAndGlyphs"
+          >
+            Delivered
+          </text>
+        </g>
         <rect
           x={homeIndicator.left}
           y={homeIndicator.top}
