@@ -74,21 +74,22 @@
      and peach loops once across 2.2 times the word, so the word shows under half of it at a time;
      across it lies a mirror's horizon (a bright line above the middle and a soft shade under it),
      and over that a narrow sheen. --play-foil and --play-glint-at are set from script. On the
-     light wall the steel is deep enough to hold as text and is never a plain grey, as a neutral
-     silver there reads as dull ink; on the dark wall the same hues are pale and pearly. */
+     light wall the hues are clear and saturated, mid-light enough to hold as text, with the
+     steel blue as vivid as the rest and only a faint shade under the horizon, as greyed hues
+     and a deep shade read as muddy there; on the dark wall the same hues are pale and pearly. */
   .play-foil {
-    --play-sheen: rgb(255 255 255 / 0.45);
+    --play-sheen: rgb(255 255 255 / 0.55);
     --play-hues:
-      oklch(0.55 0.06 252), oklch(0.6 0.17 352), oklch(0.56 0.09 295), oklch(0.62 0.12 200),
-      oklch(0.55 0.06 252), oklch(0.66 0.13 60), oklch(0.57 0.12 320), oklch(0.6 0.1 175),
-      oklch(0.55 0.06 252);
+      oklch(0.62 0.17 258), oklch(0.66 0.22 350), oklch(0.62 0.19 300), oklch(0.7 0.14 210),
+      oklch(0.62 0.17 258), oklch(0.73 0.16 60), oklch(0.64 0.21 328), oklch(0.7 0.15 168),
+      oklch(0.62 0.17 258);
     --play-metal: linear-gradient(
       180deg,
       rgb(255 255 255 / 0) 30%,
-      rgb(255 255 255 / 0.38) 44%,
+      rgb(255 255 255 / 0.42) 44%,
       rgb(255 255 255 / 0) 52%,
-      rgb(15 25 50 / 0.16) 60%,
-      rgb(15 25 50 / 0) 85%
+      rgb(30 40 90 / 0.06) 60%,
+      rgb(30 40 90 / 0) 85%
     );
     color: transparent;
     /* First without `in oklch`, for a browser that would drop the whole declaration over it. */
