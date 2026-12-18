@@ -204,6 +204,28 @@ feel physical: real springs and elasticity.
     speed it has. That replaced landing with the scroll's speed and aiming ahead of it (below),
     which the catches make unneeded: momentum keeps the catches going until it dies.
   - past an end, where no row comes next, the rubber band is UIScrollView's as before.
+- **Travel** (Imo: "a tiny movement of my scrolling of my trackpad will easily flick to the next
+  row ... more like effort, more distance in order to actually move to the next row"). The word
+  for it is travel: how much input one step takes, a detent's travel on a physical dial, or the
+  inverse of a scroll's sensitivity (gain). The breakaway, how hard the catch holds before it lets
+  go, is the other half. The ratchet had the breakaway but kept the old 1:1 travel, a row of scroll
+  a row (a row and its gap are about 50 px on screen at the page's width), and its catch let go at
+  60% of that, about 30 px: a light flick of a trackpad, with macOS's momentum, ran past that. Now
+  a row takes two rows' height of scroll (`travel`), so the catch lets go at about 60 px (measured
+  in Chromium: 52 px of scroll held, 70 px stepped). The rubber band at the ends and reduced motion's
+  steps count in the same travel; a notched mouse wheel still steps a row a notch.
+- **Tuned in DialKit.** The ratchet's settings are DialKit's "Model picker wheels" panel on the dev
+  tools (dev server and dev.imomadjid.com): travel, where the catch lets go (`breakaway`, a share of
+  the travel, 0.52 to 0.95 so going back always takes more than half), the most the wheel strains
+  off its row (`pull`; 0 makes it wait, then snap), how far it moves at first (`give`), and the
+  spring it follows and lands on (`snap`). These are the ones that change the feel; the end's rubber
+  band, the 60 ms stop and the notch spring stay fixed. The panel's config, `ratchetDials` in
+  `wheel-physics.ts`, is also where production reads its values, so there is one place they're
+  set, and DialKit 3's Save (its Vite plugin, on the dev server only) writes tuned values straight
+  back into it. DialKit went from 2.2.1 to 3.0.1 for that: 3 dropped motion as a peer and added
+  Save; the panels' API this site uses didn't change. The spring is Motion's own, as DialKit's time
+  mode shows it, 0.25 s (Apple's response 0.3) with a bounce of 0.2, the ratchet's spring until
+  now.
 - **Reduced motion:** the wheel jumps a row each time the scroll has moved a row's height. No band,
   no springs, and the drum never bends.
 

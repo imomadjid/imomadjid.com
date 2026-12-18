@@ -1,7 +1,9 @@
+import type { DialConfig } from 'dialkit'
 import { animate } from 'motion/react'
 import type { AnimationPlaybackControls, MotionValue } from 'motion/react'
 
-import { spring, swiftui, toMotion } from '#/lib/transition'
+import { swiftui, toMotion } from '#/lib/transition'
+import type { SpringConfig } from '#/lib/transition'
 
 // How the Better Model Picker's wheels turn under a scroll (src/doohickeys/better-model-picker/
 // hero.tsx). A wheel's position is a motion value in rows, 0 the top row: each row catches it like
@@ -64,19 +66,64 @@ export function unbanded(shown: number, count: number) {
 
 /**
  * Every row holds the wheel like a detent's catch, a ratchet: a scroll pulls the wheel off the row
- * it's caught on as a rubber band gives, stiffer the further it goes (`held`, never past
- * `holdReach` rows), until the scroll has gone `breakaway` rows from it, when the catch lets go and
- * the wheel snaps on to the next row, which catches it in turn, `1 - breakaway` rows of scroll
- * behind, so each row takes a row of scroll and going back takes as much as going on (no flicker
- * at the turn). The wheel springs after where that puts it (`snap`, quick, with a little give), so
- * a slow scroll clicks row by row and a fast one rolls smooth. Our own tuning, by feel.
+ * it's caught on as a rubber band gives, stiffer the further it goes (`held`), until it has gone
+ * far enough, when the catch lets go and the wheel snaps on to the next row, which catches it in
+ * turn as far behind, so each row takes as much scroll, and going back takes as much as going on
+ * (no flicker at the turn). The wheel springs after where that puts it, so a slow scroll clicks
+ * row by row and a fast one rolls smooth. Our own tuning, by feel, and the one place it's set:
+ * DialKit's "Model picker wheels" panel tunes it live on the dev tools (`src/dev/wheel-dials.ts`),
+ * and its Save writes back here. Each number is its value, then the least, the most and the step
+ * the panel allows.
  */
-const breakaway = 0.6
-const holdReach = 0.25
-const snap = toMotion(spring(0.3, 0.2))
+export const ratchetDials = {
+  /**
+   * How much scroll a row takes, in row heights: at 1 the wheel would follow the fingers, and a
+   * light flick of a trackpad, its momentum included, ran on a row too easily.
+   */
+  travel: [2, 1, 5, 0.1],
+  /** How far into that the catch lets go (0.5 to 1; going back takes as much). */
+  breakaway: [0.6, 0.52, 0.95, 0.01],
+  /** The most the wheel shows off its row while caught, in rows (0: it waits, then snaps). */
+  pull: [0.25, 0, 0.5, 0.01],
+  /** How far it shows off at first for the scroll, a share (UIScrollView's band is 0.55). */
+  give: [0.55, 0.05, 1.5, 0.01],
+  /**
+   * The spring it follows and lands on: Motion's own, in DialKit's time mode (Apple's response is
+   * 1.2 times its visual duration), quick, with a little give.
+   */
+  snap: { type: 'spring', visualDuration: 0.25, bounce: 0.2 },
+} satisfies DialConfig
 
-/** How far a wheel held on its row shows off it for `d` rows of scroll. */
-export const held = (d: number) => Math.sign(d) * rubberBand(Math.abs(d), holdReach)
+export type RatchetTuning = {
+  travel: number
+  breakaway: number
+  pull: number
+  give: number
+  snap: SpringConfig
+}
+
+const ratchet: RatchetTuning = {
+  travel: ratchetDials.travel[0],
+  breakaway: ratchetDials.breakaway[0],
+  pull: ratchetDials.pull[0],
+  give: ratchetDials.give[0],
+  snap: ratchetDials.snap,
+}
+
+/** Tunes the ratchet from now on (DialKit's panel, on the dev tools). */
+export function tuneRatchet(tuning: RatchetTuning) {
+  Object.assign(ratchet, tuning)
+}
+
+/**
+ * How far a wheel held on its row shows off it for `d` rows of scroll: UIScrollView's band, with
+ * the ratchet's `give` and at most its `pull`.
+ */
+export function held(d: number) {
+  const { pull, give } = ratchet
+  if (pull <= 0) return 0
+  return Math.sign(d) * (1 - 1 / ((Math.abs(d) * give) / pull + 1)) * pull
+}
 
 const clampRow = (row: number, count: number) => Math.min(Math.max(row, 0), Math.max(0, count - 1))
 
@@ -86,7 +133,7 @@ type WheelLike = Pick<WheelEvent, 'deltaMode' | 'deltaY'> & { wheelDeltaY?: numb
  * Whether a wheel event is a mouse wheel's notch rather than a trackpad's scroll: a delta in lines
  * or pages (Firefox's mouse wheel), or a big one in whole notches of 120 (Chromium's and Safari's
  * on Windows and Linux). A Mac reports a mouse wheel in small, accelerated pixels like a trackpad's,
- * so there it is followed 1 : 1 and lands as a scroll does. Decided by a gesture's first event,
+ * so there it is taken as a scroll and lands as one does. Decided by a gesture's first event,
  * since a trackpad's start small.
  */
 export function isNotch(event: WheelLike) {
@@ -122,7 +169,7 @@ type Options = {
   position: MotionValue<number>
   /** How many rows the wheel has. */
   count: () => number
-  /** How far a row moves on screen, in CSS px, so the wheel follows the fingers 1 : 1. */
+  /** How far a row moves on screen, in CSS px, which the scroll a row takes is counted in. */
   pitch: () => number
   reduceMotion: () => boolean
   /** The wheel is coming to rest on `row`: called as it starts to land. */
@@ -175,7 +222,8 @@ export class WheelTurner {
     this.setTurning(true)
     window.clearTimeout(this.settleTimer)
     this.settleTimer = window.setTimeout(() => this.settle(), settleAfter)
-    const rows = wheelPixels(event, pitch() * 3) / pitch()
+    // In rows of the ratchet's travel: a row takes `travel` rows' height of scroll.
+    const rows = wheelPixels(event, pitch() * 3) / (pitch() * ratchet.travel)
     if (rows === 0) return
 
     if (reduceMotion()) {
@@ -221,7 +269,7 @@ export class WheelTurner {
     this.raw += rows
     const shown = this.ratchet(count())
     this.aim = shown
-    this.following = animate(position, shown, snap)
+    this.following = animate(position, shown, ratchet.snap)
     this.samples.push({ time: now, rows: shown - before })
     if (this.samples.length > 32) this.samples.shift()
 
@@ -239,12 +287,13 @@ export class WheelTurner {
 
   /**
    * Where the scroll so far shows the wheel: caught on a row and pulled off it (`held`), the catch
-   * letting go to the next row once the scroll has gone `breakaway` from it (`breakaway`); past an
+   * letting go to the next row once the scroll has gone `breakaway` from it; past an
    * end, where no row comes next, it rubber-bands as ever.
    */
   private ratchet(count: number) {
     const last = Math.max(0, count - 1)
     let away = this.raw - this.at
+    const { breakaway } = ratchet
     while (away > breakaway && this.at < last) {
       this.at += 1
       away -= 1
@@ -289,7 +338,7 @@ export class WheelTurner {
     this.target = row
     this.stop()
     const past = shown < 0 || shown > count() - 1
-    this.motion = animate(position, row, { ...(past ? bounceBack : snap), velocity })
+    this.motion = animate(position, row, { ...(past ? bounceBack : ratchet.snap), velocity })
     onSettle(row)
     void this.finished()
   }

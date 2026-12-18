@@ -11,6 +11,7 @@ import type { MotionStyle, MotionValue } from 'motion/react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 
+import { WheelDials } from '#/dev/wheel-dials'
 import { ClaudeMark, GeminiMark, OpenAIMark } from '#/doohickeys/better-model-picker/marks'
 import {
   describe,
@@ -374,6 +375,8 @@ function Picker({ interactive, grown }: { interactive: boolean; grown: MotionVal
           {effort}
         </span>
       </m.span>
+      {/* The wheels' ratchet, tuned in DialKit on the dev tools; production keeps its values. */}
+      {import.meta.env.DEV_TOOLS && interactive ? <WheelDials /> : null}
       {interactive ? (
         <span
           aria-hidden

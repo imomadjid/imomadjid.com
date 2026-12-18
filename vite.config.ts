@@ -6,6 +6,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { devtools } from '@tanstack/devtools-vite'
 import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import viteReact from '@vitejs/plugin-react'
+import { dialkit } from 'dialkit/vite'
 import { wgslVitePlugin } from 'vgpu/client'
 import { defineConfig } from 'vite-plus'
 import type { Plugin } from 'vite-plus'
@@ -166,6 +167,9 @@ const config = defineConfig({
     }),
     viteReact(),
     devTools(),
+    // DialKit's Save, which writes a panel's tuned values back to its config in the source: only
+    // in the dev server; production builds hold nothing of it.
+    dialkit(),
   ],
 })
 
