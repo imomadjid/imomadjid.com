@@ -161,9 +161,10 @@ feel physical: real springs and elasticity.
   0.05 s, about how far a no-bounce spring travels on its starting speed, so a wheel still coasting
   never turns back.
 - **The springs** are Apple's, in SwiftUI terms:
-  - notches, and wheels rolling on their own: `.snappy` (0.5 s, damping 0.85). It overshoots by
-    under 1%, which is the give of a detent. A scroll's landing was on it too, until the ratchet's
-    quicker spring took over (above);
+  - notches, and wheels rolling on their own: `.snappy` (0.5 s, damping 0.85) at first. It
+    overshoots by under 1%, which is the give of a detent. A scroll's landing was on it too, until
+    the ratchet's quicker spring took over (above). Now `.smooth`, as no spring-back is left
+    (below);
   - springing back from a stretch: `.smooth` (no bounce), as iOS's scroll views don't overshoot on
     the way back.
 - **The rubber band** is UIScrollView's curve, (1 − 1/(x·0.55/d + 1))·d, with d one row: the harder
@@ -198,11 +199,13 @@ feel physical: real springs and elasticity.
     and the wheel snaps on to the next row, which catches it 0.4 row of scroll behind. So each row
     takes a row of scroll, and going back takes as much as going on: with the catch at half a
     row, a hand resting near it would flicker between two rows. The wheel springs after where that
-    puts it on a quick spring with a little give (0.3 s, bounce 0.2): a slow scroll clicks row by
-    row, each click overshooting a touch and seating, and a fast one blurs into a smooth roll.
+    puts it on a quick spring, at first with a little give (0.3 s, bounce 0.2): a slow scroll
+    clicked row by row, each click overshooting a touch and seating, and a fast one blurred into a
+    smooth roll. The overshoot went with every other spring-back (below).
     When the scroll stops the wheel lands on the row it's caught on, on the same spring, with the
     speed it has. That replaced landing with the scroll's speed and aiming ahead of it (below),
-    which the catches make unneeded: momentum keeps the catches going until it dies.
+    on the thought that the catches made it unneeded, momentum keeping them going until it died.
+    Measured, they didn't (see "The settle, reviewed").
   - past an end, where no row comes next, the rubber band is UIScrollView's as before.
 - **Travel** (Imo: "a tiny movement of my scrolling of my trackpad will easily flick to the next
   row ... more like effort, more distance in order to actually move to the next row"). The word
@@ -218,14 +221,74 @@ feel physical: real springs and elasticity.
   tools (dev server and dev.imomadjid.com): travel, where the catch lets go (`breakaway`, a share of
   the travel, 0.52 to 0.95 so going back always takes more than half), the most the wheel strains
   off its row (`pull`; 0 makes it wait, then snap), how far it moves at first (`give`), and the
-  spring it follows and lands on (`snap`). These are the ones that change the feel; the end's rubber
+  spring it follows and lands on (`snap`), and later the spring a flick's momentum coasts on
+  (`coast`). These are the ones that change the feel; the end's rubber
   band, the 60 ms stop and the notch spring stay fixed. The panel's config, `ratchetDials` in
   `wheel-physics.ts`, is also where production reads its values, so there is one place they're
   set, and DialKit 3's Save (its Vite plugin, on the dev server only) writes tuned values straight
   back into it. DialKit went from 2.2.1 to 3.0.1 for that: 3 dropped motion as a peer and added
   Save; the panels' API this site uses didn't change. The spring is Motion's own, as DialKit's time
-  mode shows it, 0.25 s (Apple's response 0.3) with a bounce of 0.2, the ratchet's spring until
-  now.
+  mode shows it, 0.25 s (Apple's response 0.3), with a bounce of 0.2 until it went (next).
+- **No spring-back** (Imo: "remove that entirely", of the little overshoot and spring back as a
+  wheel comes to rest). Two things could carry a wheel past its row. The springs' bounce: the
+  ratchet's 0.2, and `.snappy`'s under 1% on notches and rolls; at first both went to none
+  (`.smooth`, and the ratchet's at bounce 0), and then came back in part (next). And the speed a
+  landing carries in: a no-bounce spring still sails past if it arrives fast enough. Simulated in
+  Motion's own spring, a flick landing a few hundredths of a row short at 30 rows/s passed its row
+  by half a row on the ratchet's spring, and by most of a row on `.smooth`, before coming back.
+  So every landing, follow and roll carries at most the speed the spring can stop from in the
+  distance left (`seated`): a critically damped spring, x = (x0 + (v0 + ω·x0)·t)·e^(−ω·t), never
+  crosses its row while its speed toward it is at most ω·x0. Speed away from the row it keeps, as
+  that goes out and comes back without crossing, so a notch's bump past an end is as it was. The
+  cap only takes what would carry it past: a wheel following a steady scroll lags it by twice the
+  speed over ω, so it moves at half the speed the cap allows, and a slow landing is far under it. A
+  test runs Motion's spring over 41 starting points and 121 speeds and none passes its row by more
+  than its bounce's share.
+- **The settle, reviewed** (Imo: "still have like a bit of ... elastic ... so that it does feel
+  tactile and like magnetic ... snappy ... But the main issue ... the settling animation, there's
+  something off about it"; and asked for a fresh animation review). A reviewer sampled the wheel
+  every frame in Chromium under synthetic trackpad gestures (drags, nudges, flicks with a dying
+  momentum, reversals, pauses) and found what was off. The magnetic part is the catch, and it
+  stays; what changed is how the wheel gets to rest:
+  - _The momentum tail._ Every delta of a dying momentum kept the catches going, so after a flick
+    the wheel rolled on, hung strained off a row at under half a row a second for about 130 ms, then
+    a late catch let go on a 1.3 px delta and left it 0.11 row short of the next row for 250 ms
+    until the scroll ended and it seated: 1.3 to 1.7 s from the flick to rest, in stages. Now a run
+    of four deltas that each come smaller is taken for the momentum: the rest of it is projected
+    (each delta r times the last, so d·r/(1 − r) to come, r the middle of the last three ratios,
+    at most 0.97), the ratchet picks the row that would have caught it, and the wheel coasts there
+    at once with its speed (a 0.3 s spring, no bounce, `coast`), the pick changing then, not a
+    second later; what's left of the momentum is ignored unless a bigger delta catches it again.
+    Measured after, the same flicks seat (within 0.002 row) in 0.60 to 0.70 s, against 1.3 to
+    1.7 s, with no stalls or reversals, and a flick on the tier wheel picks at 477 ms, not about
+    1.6 s. The
+    "aiming ahead" this restores in a new form was dropped for the ratchet (above).
+  - _The seat._ A critically damped spring takes as long to close 0.07 row as a whole row, so at
+    0.25 s each click and each return from the strain drifted in over 260 to 400 ms, which read as
+    elastic. The snap is now 0.15 s with a bounce of 0.1: 128 ms to seat, 168 ms to click a row, and
+    with `seated` it passes its row by half a pixel at most. That bit of bounce is the tactile part
+    Imo asked to keep.
+  - _The click_ played as the wheel showed the next row, about 95 ms after the catch had let go.
+    Now it plays as the catch lets go (`onStep`), and the row then showing stays quiet.
+  - _A pause_ of more than 60 ms in a slow drag (or a stalled frame) made the next delta a new
+    scroll, caught on the nearest row with the pull the strain showed taken as none: 90 px of
+    slow scroll never stepped a row, and a pause mid-snap caught the wheel back on the row it was
+    leaving and flipped the pick back. Now a wheel caught within a row of where it was landing stays
+    caught on that row: with the pull it had, if the scroll comes back within 250 ms
+    (`pauseKeeps`), as the quicker seat takes most of the strain back within an 83 ms pause and
+    the slow drag still never stepped; after that, with the pull its strain shows (`unheld`, the
+    inverse of `held`). Measured after: the slow drag steps a row, and the pause mid-snap carries
+    on to the next row.
+  - _A late second move._ The wheel counted as at rest only once Motion's spring did, about 200 ms
+    after it visibly stopped, and then the picked line flattened and its neighbours faded, a second
+    move after the first. Now it's at rest once it shows its row, within 0.02 row, as a roll
+    already was.
+  - _Rolls, notches and the swap_ went back to `.snappy`: on `.smooth` a one-row roll took 674 ms
+    to settle against 382 ms, and from rest `.snappy` passes by a third of a pixel. The spring-back
+    Imo saw was the carried speed and the slow seat, not this.
+  - _The ends._ Letting a momentum go past an end braked from 3.6 to 0.8 rows a second in a frame
+    and crawled the last 0.11 row over 430 ms on `land`'s capped speed. A momentum now coasts to the
+    end row like any other, and only a wheel already stretched past it springs back on `land`.
 - **Reduced motion:** the wheel jumps a row each time the scroll has moved a row's height. No band,
   no springs, and the drum never bends.
 
@@ -412,7 +475,7 @@ feel physical: real springs and elasticity.
   hardly moved toward each other. A carried word shows off the band as a revealed row would,
   through the glass and the rim's fade, but its neighbours don't, not even in the band, or the row
   below "Opus" would rise into the middle as it arcs up (the drum's `held`). The swap runs on the
-  wheels' landing spring (`.snappy`), as the wheels around it land. A swap can only be caught by one
+  wheels' landing spring (`land`, `.snappy` then `.smooth`), as the wheels around it land. A swap can only be caught by one
   back, which reverses it from where it is: the same column keeps the top, so the arc carries on
   without a jump, and the row on show stays, as the change-over window is symmetric about the
   middle.
