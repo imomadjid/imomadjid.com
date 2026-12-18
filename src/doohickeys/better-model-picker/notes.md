@@ -127,8 +127,7 @@ disagreed with each other. Google's model docs had moved from ai.google.dev to a
   everything as if the cut were being taken off, and turning toward a shorter one narrows it,
   cutting the name being left a little more as it goes. The scroll's own landing spring then
   settles it. A list that changes under a wheel (a new tier's versions) brings its width in on the
-  picker's 0.35 s spring, and when the lab swaps the name's order, the tier and version columns
-  slide past each other on it.
+  picker's 0.35 s spring.
 - **The wheel under the pointer stays put** (Imo: "lock the origin of the width animation ... so
   i can always scroll without moving my mouse"). Centred on the pill, the popover moved every
   wheel whenever the content's width changed, so after a few rows the pointer was over the
@@ -346,6 +345,35 @@ feel physical: real springs and elasticity.
     swap of the name's columns included, so Gemini's version comes before its tier);
   - a roll counts as landed once the wheel shows its row (within a twentieth of one): the spring
     only counts as at rest seconds later, and until then the rows above and below stayed in.
+- **The name's columns swap places** (Imo: "going from openai to anthropic, the model and number
+  should animate switch places"). OpenAI and Gemini write the version first (6.3 Astra, 4
+  Hydrogen), Claude the tier (Opus 5.5). The columns were meant to slide past each other on the
+  0.35 s spring, but recorded frame by frame the swap was over in one frame. A ResizeObserver on
+  the content drew everything again whenever it resized, and the hidden DOM text resizes with
+  every new pick, so it jumped the swap, and every new list's width spring with it, to where they
+  end. It now draws again only for a new size of point. With the swap actually playing, two words
+  sliding along one line run through each other ("6.3" over "Astra" mid-way, "Opus" and "5.5"
+  crowded at the end). What we tried:
+  - keeping the old words in their columns as those slide, so the words, not just the columns,
+    trade places: right, but the collision stayed;
+  - rolling the column going right against the turn, so the two separate vertically: the swap
+    outran the rolls, and rolling a whole row brought each column's neighbouring rows (Mythos, 5)
+    into the middle, where they collided in turn;
+  - the swap on the landing spring, after the rolls: still crowded, and slower.
+
+  What works is a swap of its own, as people pass in a corridor. The name's columns don't roll:
+  the one going left arcs over the top of the drum and the one going right underneath, half a row
+  each at the crossing, so they pass a row apart, bent and dimmed by the drum as they go
+  (`swapTo`, `arcOf`). The old name goes over to the new one in the middle fifth of the swap, at the
+  top of the arc, where the two are furthest apart, so the old and new of one column overlap only
+  for a frame. The slide across is eased in and out, so near the ends, where the arc is low, they've
+  hardly moved toward each other. A carried word shows off the band as a revealed row would,
+  through the glass and the rim's fade, but its neighbours don't, not even in the band, or the row
+  below "Opus" would rise into the middle as it arcs up (the drum's `held`). The swap runs on the
+  wheels' landing spring (`.snappy`), as the wheels around it land. A swap can only be caught by one
+  back, which reverses it from where it is: the same column keeps the top, so the arc carries on
+  without a jump, and the row on show stays, as the change-over window is symmetric about the
+  middle.
 
 ## Sound
 

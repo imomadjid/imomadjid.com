@@ -137,10 +137,18 @@ export type DrumWheelFrame = {
   width: number
   /** How far its rows above and below the middle show (0 to 1); the middle row always shows. */
   reveal: number
+  /**
+   * A row that shows above and below the middle as if revealed, though the others don't, not even
+   * in the middle: a row carried off the middle, as the name's columns pass each other in a swap.
+   */
+  held?: number
   /** How far it has come from the list it showed before (0 to 1). */
   fade: number
-  /** Where the list it showed before is, while it goes: its turn and its column, kept as it was. */
-  before?: { position: number; x: number; width: number }
+  /**
+   * Where the list it showed before is, while it goes: its turn, its column (its own width, kept
+   * as it was) and its row carried off the middle, if any.
+   */
+  before?: { position: number; x: number; width: number; held?: number }
 }
 
 /** The drum's size: the popover's, in layout px, at `dpr` device pixels each. */
@@ -500,15 +508,19 @@ export class Drum {
       const arc = y + (lines.arc[line] - y) * bend
       const lit = lines.light[line]
       const inBand = this.inBand[line]
-      const flatFade = Math.min(Math.max((half - Math.abs(y)) / (half - band), 0), 1)
-      const light = inBand * (1 + (lit - 1) * bend)
-      const peek = (1 - inBand) * frame.reveal * (flatFade + (lit - flatFade) * bend)
-      const alpha = opacity * (light + peek)
-      if (alpha <= 0.002) continue
       const source = middle + arc
       const row = Math.floor(source / pitch)
       if (row < 0 || row >= wheel.rows.length || source - row * pitch > wheel.rowHeight + 1)
         continue
+      const flatFade = Math.min(Math.max((half - Math.abs(y)) / (half - band), 0), 1)
+      // A wheel carrying a row off the middle shows only that one in the middle too, unless
+      // revealed: the rows beside it would come into the middle as it goes.
+      const held = frame.held === undefined ? undefined : row === frame.held
+      const light = inBand * (held === false ? frame.reveal : 1) * (1 + (lit - 1) * bend)
+      const reveal = held ? 1 : frame.reveal
+      const peek = (1 - inBand) * reveal * (flatFade + (lit - flatFade) * bend)
+      const alpha = opacity * (light + peek)
+      if (alpha <= 0.002) continue
       const squash = 1 + (lines.squash[line] - 1) * bend
       // The atlas's level for this squash, a half or a quarter tall past each doubling, and around
       // each switch both levels mixed, so a stroke doesn't step from sharp to soft as it rolls.

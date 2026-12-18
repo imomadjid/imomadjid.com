@@ -8,7 +8,7 @@ import { markPaths } from '#/doohickeys/better-model-picker/marks'
 import { firstPick, itemsOf, labs, turn } from '#/doohickeys/better-model-picker/models'
 import type { LabId, Pick } from '#/doohickeys/better-model-picker/models'
 import { picker, popover, popoverContent, wheelRow } from '#/doohickeys/better-model-picker/scene'
-import { settleAfter, WheelTurner } from '#/doohickeys/better-model-picker/wheel-physics'
+import { land, settleAfter, WheelTurner } from '#/doohickeys/better-model-picker/wheel-physics'
 import { spring, toMotion } from '#/lib/transition'
 
 // The Better Model Picker's wheels (src/doohickeys/better-model-picker/hero.tsx): what each one
@@ -58,26 +58,28 @@ export function widthAt(widths: readonly number[], position: number) {
 }
 
 /**
- * How the wheels move on their own: a wheel's width going from an old list's to a new one's, and
- * the name's columns swapping, on the picker's own spring (0.35 s, no bounce, as it opens on); as a
- * wheel turns its width follows it, row by row, with no spring of its own; a wheel's rows fading in
- * as it's
- * hovered or turned over 200 ms on an ease-out, as a state swap; and a new list over the old one
- * quicker, over 150 ms, as the new rolls in, so the two cross only briefly. Our own timings.
+ * How the wheels move on their own: a wheel's width going from an old list's to a new one's on the
+ * picker's own spring (0.35 s, no bounce, as it opens on); as a wheel turns its width follows it,
+ * row by row, with no spring of its own; a wheel's rows fading in as it's hovered or turned over
+ * 200 ms on an ease-out, as a state swap; and a new list over the old one quicker, over 150 ms, as
+ * the new rolls in, so the two cross only briefly. The name's columns swap places on the wheels'
+ * own landing spring (`swapTo`). Our own timings.
  */
 const follow = toMotion(spring(0.35))
 const swap = { duration: 0.2, ease: 'easeOut' } as const
 const listSwap = { duration: 0.15, ease: 'easeOut' } as const
+/** How far the name's columns arc up and down the drum as they swap, in rows. Our own, by eye. */
+const swapArc = 0.5
 /** The wheels a pick changes come in left to right, this far apart (s). Our own, by eye. */
 const columnBeat = 0.05
 
-/** A list going out: the row it showed, the row the new list rolls in from, and its column. */
-type Leaving = { from: number; start: number; x: number; width: number }
+/** A list going out: the row it showed, the row the new list rolls in from, and its width. */
+type Leaving = { from: number; start: number; width: number }
 
 /** A tick at most this often, in ms, so a fast spin doesn't rattle. Our own tuning. */
 const tickEvery = 35
 
-type Values = Record<Exclude<keyof DrumWheelFrame, 'before'>, MotionValue<number>>
+type Values = Record<Exclude<keyof DrumWheelFrame, 'before' | 'held'>, MotionValue<number>>
 
 type Options = {
   /** How far open the picker is (0 to 1). */
@@ -180,6 +182,11 @@ export class PickerWheels {
   }
   /** How far the name has gone over to the version first (0 to 1), as OpenAI and Google write. */
   private versionFirst = motionValue(0)
+  /**
+   * The name's columns swapping order: from and to how far the version is first, and the column
+   * that passes over the top.
+   */
+  private swap: { from: number; to: number; top: 'tier' | 'version' } | null = null
   private attached: {
     elements: Elements
     drum: Drum
@@ -209,7 +216,8 @@ export class PickerWheels {
   private bend = motionValue(0)
 
   private bendTo() {
-    const bent = this.open && !this.reduceMotion && (this.turning.size > 0 || this.rolling.size > 0)
+    const busy = this.turning.size > 0 || this.rolling.size > 0 || this.swap !== null
+    const bent = this.open && !this.reduceMotion && busy
     if (this.reduceMotion) this.bend.jump(0)
     else animate(this.bend, bent ? 1 : 0, follow)
   }
@@ -309,8 +317,12 @@ export class PickerWheels {
     const items = itemsOf(pick)
     this.measureLists(pick, moving)
     const versionFirst = labs[pick.lab].versionFirst ? 1 : 0
-    if (moving && !this.reduceMotion) animate(this.versionFirst, versionFirst, follow)
-    else this.versionFirst.jump(versionFirst)
+    const swapping = moving && !this.reduceMotion && this.versionFirst.get() !== versionFirst
+    if (swapping && this.swap?.to !== versionFirst) this.swapTo(versionFirst)
+    else if (!swapping) {
+      this.swap = null
+      this.versionFirst.jump(versionFirst)
+    }
     // The wheels that move come in left to right, a beat apart, in the new lab's column order.
     const leftToRight: readonly WheelKey[] = versionFirst
       ? ['lab', 'version', 'tier', 'effort']
@@ -341,14 +353,23 @@ export class PickerWheels {
       }
       if (key === turned) continue
       const delay = delays.get(key) ?? 0
+      if (this.swap && (key === 'tier' || key === 'version')) {
+        // The name's columns are swapping: the old row goes over to the new across the swap
+        // (`swapTo`), in place.
+        if (changed) this.leaving.set(key, { from, start: index, width: values.width.get() })
+        values.fade.jump(1)
+        values.position.jump(index)
+        continue
+      }
       if (changed) {
         // The new list fades in over the old as it rolls in by a row, the way the turned wheel
-        // went, unless its row reads the same; the old one rolls out with it, in its own column.
+        // went, unless its row reads the same; the old one rolls out with it, in its column at its
+        // own width.
         values.fade.jump(0)
         animate(values.fade, 1, { ...listSwap, delay })
         const was = before ? itemsOf(before)[key][Math.round(from)] : undefined
         const start = was === rows[index] ? index : index - Math.sign(direction || 1)
-        this.leaving.set(key, { from, start, x: values.x.get(), width: values.width.get() })
+        this.leaving.set(key, { from, start, width: values.width.get() })
         if (start === index || this.reduceMotion) values.position.jump(index)
         else this.roll(key, turner, index, start, delay)
       } else if (Math.round(from) !== index) {
@@ -358,6 +379,53 @@ export class PickerWheels {
     }
     this.placed = Boolean(attached?.ready)
     this.relayout()
+  }
+
+  /**
+   * Swaps the name's columns over to `versionFirst` (1 to put the version first): the two pass
+   * each other on the drum, the one going left over the top and the one going right underneath,
+   * half a row apart as they cross (`arcOf`), each going over from its old row to its new one at
+   * the top of its arc, where they're furthest apart. On the wheels' landing spring.
+   *
+   * A swap can only be caught by one back, which reverses it from where it is: the same column
+   * keeps the top, and it is as far from the end it now goes to as it was from where it set out,
+   * so it arcs on, and shows the row it was showing, with no jump.
+   */
+  private swapTo(versionFirst: number) {
+    const caught = this.swap
+    const swap = caught
+      ? { from: caught.to, to: caught.from, top: caught.top }
+      : {
+          from: this.versionFirst.get(),
+          to: versionFirst,
+          top: versionFirst ? ('version' as const) : ('tier' as const),
+        }
+    this.swap = swap
+    const motion = animate(this.versionFirst, versionFirst, land)
+    void motion.finished.then(() => {
+      if (this.swap !== swap) return
+      this.swap = null
+      this.bendTo()
+    })
+    this.bendTo()
+  }
+
+  /**
+   * How far `key`'s column has arced up the drum in a swap, in rows (up for the column passing
+   * over the top, down for the other), and how far it has gone over from its old row to its new
+   * one (0 to 1); null for a column not swapping.
+   */
+  private arcOf(key: WheelKey) {
+    const swap = this.swap
+    if (!swap || (key !== 'tier' && key !== 'version')) return null
+    const through = Math.min(
+      Math.max((this.versionFirst.get() - swap.from) / (swap.to - swap.from), 0),
+      1,
+    )
+    const arc = swapArc * Math.sin(Math.PI * through) * (key === swap.top ? 1 : -1)
+    // Over the middle fifth of the swap, as eased as the columns' slide.
+    const eased = through * through * (3 - 2 * through)
+    return { arc, into: Math.min(Math.max((eased - 0.4) / 0.2, 0), 1) }
   }
 
   /**
@@ -411,7 +479,10 @@ export class PickerWheels {
       version: this.widthOf('version'),
       effort: this.widthOf('effort'),
     }
-    this.layout = layoutOf(widths, this.versionFirst.get(), this.hasRows('effort'))
+    // The name's columns slide over eased in and out, so near the swap's ends, where its arc has
+    // them least apart, they've hardly moved toward each other.
+    const v = this.versionFirst.get()
+    this.layout = layoutOf(widths, v * v * (3 - 2 * v), this.hasRows('effort'))
     const { places, width } = this.layout
     const { pt } = attached
     for (const key of wheelKeys) {
@@ -547,18 +618,21 @@ export class PickerWheels {
       const frames = new Map<string, DrumWheelFrame>()
       for (const key of wheelKeys) {
         const values = this.values[key]
-        const position = values.position.get()
+        const swapping = this.arcOf(key)
+        const position = values.position.get() + (swapping?.arc ?? 0)
         const leaving = this.leaving.get(key)
         frames.set(key, {
           position,
           x: values.x.get(),
           width: values.width.get(),
           reveal: values.reveal.get(),
-          fade: values.fade.get(),
+          held: swapping ? Math.round(values.position.get()) : undefined,
+          fade: swapping && leaving ? swapping.into : values.fade.get(),
           before: leaving && {
             position: leaving.from + position - leaving.start,
-            x: leaving.x,
+            x: values.x.get(),
             width: leaving.width,
+            held: swapping ? Math.round(leaving.from) : undefined,
           },
         })
       }
@@ -606,9 +680,11 @@ export class PickerWheels {
       schedule()
     }
     size()
+    // Only a new size of point draws everything again: the content also resizes as its DOM rows
+    // change to a new pick, and drawing again then would cut the pick's springs short (the name's
+    // columns swapping, a new list's width) by jumping them to where they end.
     const resized = new ResizeObserver(() => {
-      size()
-      redraw()
+      if (size()) redraw()
     })
     resized.observe(elements.content)
     const density = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`)
