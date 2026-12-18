@@ -24,7 +24,7 @@ import {
   wheelRow,
   wheels,
 } from '#/doohickeys/better-model-picker/scene'
-import type { HeroPlace } from '#/doohickeys/list'
+import { cardOnWall, type HeroPlace } from '#/doohickeys/list'
 import { glassSurface } from '#/lib/glass'
 import { spring, toMotion } from '#/lib/transition'
 import { tw } from '#/lib/tw'
@@ -52,22 +52,40 @@ const frameStyle: CSSProperties & { '--pt': string } = {
  */
 export function ModelPickerScene({ place: shownIn }: { place: HeroPlace }) {
   const inCard = shownIn !== 'view'
+  // How far open the picker is (0 to 1), which the wall behind it follows too.
+  const grown = useMotionValue(0)
+  // The card and the cover crop the composer; the view leaves that to the flight's clip-path,
+  // which follows the card as it grows (see ComposerScene).
   return (
-    // The card and the cover crop the composer; the view leaves that to the flight's clip-path,
-    // which follows the card as it grows (see ComposerScene).
-    <div
-      className={`[container-type:size] absolute inset-0 rounded-[inherit] ${inCard ? 'overflow-hidden' : ''}`}
-    >
+    <LazyMotion features={domAnimation}>
       <div
-        data-doohickey-shared="model-picker"
-        aria-hidden={inCard || undefined}
-        className="absolute"
-        style={frameStyle}
+        className={`[container-type:size] absolute inset-0 rounded-[inherit] ${inCard ? 'overflow-hidden' : ''}`}
       >
-        <Outlines described={!inCard} />
-        <Picker interactive={!inCard} />
+        {/* The open card's clip makes it the backdrop root of the popover's frost, which so sees only
+          what's inside the card: the card's 4% fill is the flying frame behind it, so the frost
+          had the outlines on next to nothing, blurred them to next to nothing, and left them
+          sharp through the glass. This is the card's own colour made opaque, so the frost has the
+          wall to blur them into, as the Photos figure's glass has the photo. It comes in as the
+          picker opens, matching the landed card exactly, since mid-flight the card is still
+          translucent over the page. */}
+        {inCard ? null : (
+          <m.div
+            aria-hidden
+            className={`absolute inset-0 rounded-[inherit] ${cardOnWall}`}
+            style={{ opacity: grown }}
+          />
+        )}
+        <div
+          data-doohickey-shared="model-picker"
+          aria-hidden={inCard || undefined}
+          className="absolute"
+          style={frameStyle}
+        >
+          <Outlines described={!inCard} />
+          <Picker interactive={!inCard} grown={grown} />
+        </div>
       </div>
-    </div>
+    </LazyMotion>
   )
 }
 
@@ -169,10 +187,9 @@ function useBox(grown: MotionValue<number>, slid: MotionValue<number>) {
  * a tap outside or Escape closes it; elsewhere it stays closed. It makes no sound.
  * Open, each part (logo, tier, version, effort) is a `Wheel` that shows its neighbours on hover.
  */
-function Picker({ interactive }: { interactive: boolean }) {
+function Picker({ interactive, grown }: { interactive: boolean; grown: MotionValue<number> }) {
   const [open, setOpen] = useState(false)
   const reduceMotion = useReducedMotion() ?? false
-  const grown = useMotionValue(0)
   const slid = useMotionValue(0)
   const box = useBox(grown, slid)
   const contentScale = useTransform(grown, (g) => mix(1 / popover.scale, 1, g))
@@ -255,41 +272,37 @@ function Picker({ interactive }: { interactive: boolean }) {
     'absolute flex items-center justify-center text-neutral-900 dark:text-neutral-100'
   if (!interactive)
     return (
-      <LazyMotion features={domAnimation}>
-        <m.span className={className} style={box}>
-          {content}
-        </m.span>
-      </LazyMotion>
+      <m.span className={className} style={box}>
+        {content}
+      </m.span>
     )
   return (
-    <LazyMotion features={domAnimation}>
-      <m.button
-        ref={ref}
-        type="button"
-        aria-expanded={open}
-        aria-label="Model: Opus 5.5, thinking High"
-        // A mouse or pen opens it by hovering; a touch, which can't hover, or a key toggles it
-        // through the click.
-        onPointerEnter={(event) => {
-          if (event.pointerType !== 'touch') setOpen(true)
-        }}
-        onPointerLeave={(event) => {
-          if (event.pointerType !== 'touch') setOpen(false)
-        }}
-        onPointerDown={(event) => {
-          hovered.current = event.pointerType !== 'touch'
-        }}
-        onClick={(event) => {
-          // A click from a hovering pointer leaves it as the hover set it.
-          if (event.detail > 0 && hovered.current) return
-          setOpen((value) => !value)
-        }}
-        className={`${className} cursor-pointer outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring`}
-        style={box}
-      >
-        {content}
-      </m.button>
-    </LazyMotion>
+    <m.button
+      ref={ref}
+      type="button"
+      aria-expanded={open}
+      aria-label="Model: Opus 5.5, thinking High"
+      // A mouse or pen opens it by hovering; a touch, which can't hover, or a key toggles it
+      // through the click.
+      onPointerEnter={(event) => {
+        if (event.pointerType !== 'touch') setOpen(true)
+      }}
+      onPointerLeave={(event) => {
+        if (event.pointerType !== 'touch') setOpen(false)
+      }}
+      onPointerDown={(event) => {
+        hovered.current = event.pointerType !== 'touch'
+      }}
+      onClick={(event) => {
+        // A click from a hovering pointer leaves it as the hover set it.
+        if (event.detail > 0 && hovered.current) return
+        setOpen((value) => !value)
+      }}
+      className={`${className} cursor-pointer outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring`}
+      style={box}
+    >
+      {content}
+    </m.button>
   )
 }
 

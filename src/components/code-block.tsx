@@ -8,13 +8,12 @@ import type { CSSProperties } from 'react'
 import { CopiedDuoIcon, CopyDuoIcon } from '#/components/code-block-icons'
 import { RollingValue } from '#/components/rolling-value'
 import { IconButton } from '#/components/ui/icon-button'
-import { cardFill } from '#/doohickeys/list'
+import { cardFill, cardOnWall } from '#/doohickeys/list'
 import { type HighlightedSnippet, snippetText } from '#/doohickeys/pseudo-glass/snippet'
 import { figuresClass } from '#/lib/figures'
 import { glassSurface } from '#/lib/glass'
 import { iconShown, iconSwap } from '#/lib/icon-swap'
 import { swiftui, toMotion } from '#/lib/transition'
-import { tw } from '#/lib/tw'
 import { cn } from '#/lib/utils'
 
 type TokenStyle = CSSProperties & { '--code-light': string; '--code-dark': string }
@@ -27,12 +26,6 @@ const collapsedStyle: CSSProperties & { '--fade': number } = {
   height: collapsedHeight,
   '--fade': 0,
 }
-
-/** The card's fill laid over the wall as one opaque colour (`cardFill` is 4% black, or 4% white
- *  in dark, over `--surface-1`), for the sticky header, which code scrolls under. */
-const cardOnWall = tw(
-  'bg-[color-mix(in_srgb,var(--surface-1),black_4%)] dark:bg-[color-mix(in_srgb,var(--surface-1),white_4%)]',
-)
 
 /**
  * Lines wrap rather than scroll sideways. A wrapped line's continuation hangs two characters past
