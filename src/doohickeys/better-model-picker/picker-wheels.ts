@@ -11,6 +11,7 @@ import type { LabId, Pick } from '#/doohickeys/better-model-picker/models'
 import { picker, popover, popoverContent, wheelRow } from '#/doohickeys/better-model-picker/scene'
 import { watchCanvasPixels } from '#/lib/gallery-gpu'
 import { spring, swiftui, toMotion } from '#/lib/transition'
+import { wheelUnit } from '#/lib/wheel-unit'
 
 // The Better Model Picker's wheels (src/doohickeys/better-model-picker/hero.tsx): what each one
 // shows and where, drawn on the drum (`drum.ts`), turned by the browser's own scroll snap (each
@@ -92,8 +93,10 @@ const scrollQuiet = 120
  * wheel never knew it was at its end. The scroll between the first row and the last, over the rows
  * between, is exact there.
  */
-const rowScroll = (scroller: HTMLElement) => {
-  const range = scroller.scrollHeight - scroller.clientHeight
+const rowScroll = (
+  scroller: HTMLElement,
+  range = scroller.scrollHeight - scroller.clientHeight,
+) => {
   const rows = scroller.childElementCount
   return rows > 1 && range > 0 ? range / (rows - 1) : scroller.clientHeight
 }
@@ -106,7 +109,8 @@ const rowScroll = (scroller: HTMLElement) => {
  * hard flick down on my trackpad can you see how its taking so long").
  *
  * A wheel event has no phase, so the wheel reads one from the stream of them (a stream ends after
- * `streamGap` without one, or turned back). While a stream's deltas hold up, fingers are pushing:
+ * `streamGap` without one, or turned back; one that has bounced carries on through a stall of up to
+ * `tailStall`, unless an event comes bigger by `grownBy`). While a stream's deltas hold up, fingers are pushing:
  * what they push past the end adds up and wears off every frame with a time constant of `wearOff`
  * (s), shown through UIScrollView's rubber band, (1 - 1 / (x c / d + 1)) d with c 0.55 and d
  * `stretchReach`, so a steady push holds the wheel out and it never reaches half a row. Once the
@@ -123,19 +127,24 @@ const rowScroll = (scroller: HTMLElement) => {
 const stretchReach = 0.5
 const wearOff = 0.25
 const stretched = (pushed: number) => stretchReach * (1 - 1 / ((pushed * 0.55) / stretchReach + 1))
+/** A stretch as a share of `stretchReach`, kept short of it, for the curves' inverses. */
+const reached = (stretch: number) => Math.min(stretch, 0.99 * stretchReach) / stretchReach
 /** The push the rubber band shows as `stretch`, so a push takes over from a bounce where it is. */
-const pushedFor = (stretch: number) =>
-  (stretchReach / 0.55) * (1 / (1 - Math.min(stretch, 0.99 * stretchReach) / stretchReach) - 1)
+const pushedFor = (stretch: number) => (stretchReach / 0.55) * (1 / (1 - reached(stretch)) - 1)
 /** The most one wheel event pushes, in rows, so a jump in a stream doesn't fling the wheel. */
 const pushMost = 2
 /**
- * A stretch that has come down to this (rows) is over: 0.08 pt, half a pixel on a 2× screen. At
+ * A bounce that has come down to this (rows) is over: 0.08 pt, half a pixel on a 2× screen. At
  * 0.02 the last 0.8 pt went in one frame, a pop at the end of every bounce in Imo's recording; the
  * bounce now runs about 0.18 s longer to get here.
  */
-const pushOver = 0.002
+const bounceRest = 0.002
 /** Wheel events further apart than this, in ms, are separate scrolls (WebKit and Chrome 100). */
 const streamGap = 120
+/** The longest stall, in ms, a stream that has bounced carries on through. */
+const tailStall = 1000
+/** An event this much bigger than the one before has grown: fingers, not momentum. */
+const grownBy = 1.1
 /** A stream is momentum once this many events in a row haven't grown, to under `fadeTo` of its biggest. */
 const fadeRun = 5
 const fadeTo = 0.75
@@ -147,6 +156,12 @@ const bounceRate = 12.5
 const bounceAt = (from: number, speed: number, t: number) =>
   stretchReach *
   Math.tanh(((from + bounceAmplitude * speed * t) * Math.exp(-bounceRate * t)) / stretchReach)
+/**
+ * The `from` a bounce shows as `stretch` at its start, so it starts where the wheel is: from the
+ * stretch itself, the tanh dropped it 1.2 pt the frame a push handed over and then stalled, a hitch
+ * after the peak in Imo's recording.
+ */
+const bounceFrom = (stretch: number) => stretchReach * Math.atanh(reached(stretch))
 /** What Motion's frame loop tells a step: the time since the last frame, in ms. */
 type FrameStep = { delta: number }
 
@@ -902,8 +917,8 @@ export class PickerWheels {
       let quiet = 0
       // Which end the wheel is stretched past (1 the last row, -1 the first) and that end's row;
       // where the stretch is shown from (the end row, or where a scroll back has taken the wheel);
-      // the stretch, as a push (`pushed`, through the rubber band) or a bounce (from `from` at
-      // `speed`, `elapsed` s in); and whether a frame loop is running it.
+      // and the stretch, as a push (`pushed`, through the rubber band) or a bounce (from `from` at
+      // `speed`, `elapsed` s in), which a frame loop runs while there is one.
       let side = 0
       let end = 0
       let base = 0
@@ -913,7 +928,6 @@ export class PickerWheels {
       let from = 0
       let speed = 0
       let elapsed = 0
-      let running = false
       let still = true
       // The wheel stream: which way, when its last event came, its last event's size, how many
       // events in a row have been no bigger than the one before, its biggest, and whether it has
@@ -927,28 +941,23 @@ export class PickerWheels {
       let bounced = false
       const stretch = () =>
         mode === 'push' ? stretched(pushed) : mode === 'bounce' ? bounceAt(from, speed, elapsed) : 0
-      const show = () => values.position.set(base + side * stretch())
-      const stop = () => {
-        if (running) cancelFrame(step)
-        running = false
-      }
+      const show = (now = stretch()) => values.position.set(base + side * now)
+      // Motion schedules a step once however often it's asked, and cancelling one that isn't
+      // scheduled does nothing.
+      const stop = () => cancelFrame(step)
       // The stretch is over. At the end row its turn is over; scrolled back, the wheel just
       // follows the scroll on.
       const settle = () => {
         stop()
         const atEnd = base === end
         mode = null
-        pushed = 0
         side = 0
         values.position.set(base)
         if (!this.turning.has(key) || !(atEnd || still)) return
         this.stopTurning(key, atEnd ? end : Math.round(base))
       }
       const bounce = (rowsPerSecond: number) => {
-        // The bounce eases its stretch through a tanh, so it starts from the stretch that eases to
-        // where the wheel is: from the stretch itself, it dropped 1.2 pt the frame a push handed
-        // over and then stalled, a hitch after the peak in Imo's recording.
-        from = stretchReach * Math.atanh(Math.min(stretch(), 0.99 * stretchReach) / stretchReach)
+        from = bounceFrom(stretch())
         speed = rowsPerSecond
         elapsed = 0
         mode = 'bounce'
@@ -959,17 +968,15 @@ export class PickerWheels {
           pushed *= Math.exp(-seconds / wearOff)
           // No push for a stream's gap: the fingers have stopped, and it springs back.
           if (performance.now() - pushedAt > streamGap) bounce(0)
-        } else if (mode === 'bounce') elapsed += seconds
+        } else elapsed += seconds
         // Only a bounce settles: a push holds while it's coming, however slight (a slow push, a few
         // pixels an event, never built up before it was settled), and bounces once it stops.
-        if (mode === 'bounce' && elapsed > 0.1 && stretch() < pushOver) settle()
-        else show()
+        const now = stretch()
+        if (mode === 'bounce' && elapsed > 0.1 && now < bounceRest) settle()
+        else show(now)
       }
-      const run = () => {
-        show()
-        if (!running) frame.update(step, true)
-        running = true
-      }
+      // The step shows the stretch, in this frame's update, before the drum draws it.
+      const run = () => frame.update(step, true)
       const ended = () => {
         window.clearTimeout(quiet)
         still = true
@@ -993,9 +1000,9 @@ export class PickerWheels {
         const raw = top / rowScroll(scroller)
         // Scrolled back while stretched, the wheel follows the scroll and the stretch goes on
         // over it, so nothing jumps; within a fiftieth of a row of the end it's still at the end.
+        // (A stretch's frame loop shows it.)
         if (mode) {
           base = Math.abs(raw - end) < 0.02 ? end : raw
-          show()
           return
         }
         values.position.set(raw)
@@ -1004,47 +1011,37 @@ export class PickerWheels {
       // the way the scroller can't go, stretches the wheel past the end instead.
       const wheeled = (event: WheelEvent) => {
         const way = Math.sign(event.deltaY)
-        const pitch = rowScroll(scroller)
-        if (way === 0 || !pitch) return
-        const pixels = Math.abs(
-          event.deltaMode === WheelEvent.DOM_DELTA_LINE
-            ? event.deltaY * 16
-            : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
-              ? event.deltaY * scroller.clientHeight
-              : event.deltaY,
-        )
+        if (way === 0 || !scroller.clientHeight) return
+        const pixels = Math.abs(event.deltaY * wheelUnit(event, scroller.clientHeight))
         const gap = event.timeStamp - streamAt
         // A momentum's tail can stall for a moment but never comes back bigger: a stream that has
         // bounced carries on through a pause, unless the scroll pushes harder than its last event.
-        const carriesOn = bounced && gap < 1000 && pixels <= last * 1.1
+        const carriesOn = bounced && gap < tailStall && pixels <= last * grownBy
         const lone = way !== streamWay || (gap > streamGap && !carriesOn)
+        // (A new stream's counts start again below, from no last event.)
         if (lone) {
           streamWay = way
           last = 0
-          shrinking = 0
-          growing = 0
           biggest = 0
           bounced = false
         }
         streamAt = event.timeStamp
         shrinking = last > 0 && pixels <= last ? shrinking + 1 : 0
-        growing = last > 0 && pixels > last * 1.1 ? growing + 1 : 0
+        growing = last > 0 && pixels > last * grownBy ? growing + 1 : 0
         // A new flick can start before the last one's momentum has died (Imo, flicking again and
         // again at an end: "it's extremely inconsistent"), with no pause between them: two events
         // in a row that each grow by a tenth are fingers again, as momentum only fades (Chrome's
         // coalesced events wobble, but rarely up twice running), and the push starts afresh.
         if (bounced && growing >= 2) {
           bounced = false
-          shrinking = 0
           biggest = 0
         }
         last = pixels
         biggest = Math.max(biggest, pixels)
-        if (this.reduceMotion) return
+        if (this.reduceMotion || bounced) return
         const range = scroller.scrollHeight - scroller.clientHeight
         if (way > 0 ? scroller.scrollTop < range - 1 : scroller.scrollTop > 1) return
-        if (bounced) return
-        const rows = pixels / pitch
+        const rows = pixels / rowScroll(scroller, range)
         // Rows a second: a lone event's delta over `loneSpan`, otherwise over the gap since the
         // stream's last event.
         const rate = rows / (lone ? loneSpan : Math.max(gap, 4) / 1000)
@@ -1056,18 +1053,17 @@ export class PickerWheels {
         if (side !== way) {
           side = way
           mode = null
-          pushed = 0
         }
         if (!this.turning.has(key)) this.startTurning(key)
         end = way > 0 ? this.lastRow(key) : 0
         base = end
         // Momentum bounces, and the rest of its stream is ignored. A lone event, a notch, bounces
-        // too, but fingers that go on pushing take over from it.
-        if (fading) {
+        // too, but fingers that go on pushing take over from it. (A lone event is never fading: it
+        // starts its stream's counts.)
+        if (fading || lone) {
           bounce(rate)
-          bounced = true
-        } else if (lone) bounce(rate)
-        else {
+          bounced = fading
+        } else {
           if (mode !== 'push') pushed = pushedFor(stretch())
           mode = 'push'
           pushed += Math.min(rows, pushMost)

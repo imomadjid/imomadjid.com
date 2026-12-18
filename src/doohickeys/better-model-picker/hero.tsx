@@ -494,8 +494,8 @@ type WheelScrollerProps = {
  * It takes no pointer while the picker is closed, so a scroll over the pill scrolls the page.
  */
 function WheelScroller({ rows, pitch, open, ref }: WheelScrollerProps) {
-  const step = 2 * (wheelRow.height + pitch)
-  const height = pt(step)
+  // One snap point: two rows' pitch.
+  const height = pt(2 * (wheelRow.height + pitch))
   return (
     <span
       ref={ref}

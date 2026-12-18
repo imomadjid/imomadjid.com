@@ -1,6 +1,8 @@
 import { useEffect, useEffectEvent } from 'react'
 import type { RefObject } from 'react'
 
+import { wheelUnit } from '#/lib/wheel-unit'
+
 // A wheel gesture has ended once no event has come for this long, in ms. A trackpad's momentum
 // follows the lift with no gap near it, so it counts as the same gesture.
 const wheelSettle = 150
@@ -42,12 +44,7 @@ export function useRowWheel(scrollerRef: RefObject<HTMLElement | null>, options:
       axis ??= Math.abs(event.deltaX) > Math.abs(event.deltaY) ? 'x' : 'y'
       window.clearTimeout(settle)
       settle = window.setTimeout(end, wheelSettle)
-      const unit =
-        event.deltaMode === WheelEvent.DOM_DELTA_LINE
-          ? 16
-          : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
-            ? scroller.clientWidth
-            : 1
+      const unit = wheelUnit(event, scroller.clientWidth)
       if (axis === 'x') {
         event.preventDefault()
         scroller.style.scrollSnapType = 'none'
