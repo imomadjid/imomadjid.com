@@ -742,7 +742,19 @@ export class PickerWheels {
     for (const key of wheelKeys) {
       const values = this.values[key]
       for (const value of Object.values(values)) unsubscribe.push(value.on('change', schedule))
+      // A turning wheel clicks once a row: as the scroll's catch lets go of it (`onStep`), or, where
+      // nothing caught it (a notch, a coast), as it shows the next row. A row clicks once whichever
+      // comes first: after the catch has let go, the wheel showing that row is quiet. Clicking only
+      // as the wheel showed the row put the click some 95 ms after the catch let go, late.
       let row = Math.round(values.position.get())
+      let clicked = row
+      const click = (now: number, forward: boolean) => {
+        if (now === clicked) return
+        clicked = now
+        if (!this.turning.has(key) || performance.now() - lastTick < tickEvery) return
+        lastTick = performance.now()
+        play('select', { emphasis: 'strong', direction: forward ? 'forward' : 'back' })
+      }
       unsubscribe.push(
         values.position.on('change', (position) => {
           const count = itemsOf(this.shown ?? firstPick)[key].length
@@ -750,9 +762,7 @@ export class PickerWheels {
           if (now === row) return
           const forward = now > row
           row = now
-          if (!this.turning.has(key) || performance.now() - lastTick < tickEvery) return
-          lastTick = performance.now()
-          play('select', { emphasis: 'strong', direction: forward ? 'forward' : 'back' })
+          click(now, forward)
         }),
       )
       this.turners.set(
@@ -770,6 +780,7 @@ export class PickerWheels {
           },
           reduceMotion: () => this.reduceMotion,
           onSettle: (row) => this.settle(key, row),
+          onStep: (row, forward) => click(row, forward),
           onTurning: (turning) => {
             if (turning) {
               this.turning.add(key)
