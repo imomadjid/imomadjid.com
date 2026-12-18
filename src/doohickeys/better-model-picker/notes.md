@@ -167,9 +167,10 @@ feel physical: real springs and elasticity.
     (below);
   - springing back from a stretch: `.smooth` (no bounce), as iOS's scroll views don't overshoot on
     the way back.
-- **The rubber band** is UIScrollView's curve, (1 − 1/(x·0.55/d + 1))·d, with d one row: the harder
-  you pull, the less it gives, and it never passes a row. The wheel keeps the raw pull underneath,
-  so reversing unstretches exactly as it stretched.
+- **The rubber band** (since replaced by a bump, see _A bump, not a band_ below) was
+  UIScrollView's curve, (1 − 1/(x·0.55/d + 1))·d, with d one row: the harder you pull, the less it
+  gives, and it never passes a row. The wheel kept the raw pull underneath, so reversing
+  unstretched exactly as it stretched.
 - **Momentum past the end.** Followed faithfully, the momentum running past an end held the wheel
   stretched for half a second. Once the wheel is past the end and the deltas have shrunk four times
   in a row (a finger's own deltas rarely do), it lets go and springs back with the current speed,
@@ -329,6 +330,20 @@ feel physical: real springs and elasticity.
     shows. One shrinking delta wasn't enough: a slow finger drag held past the end, its deltas
     wobbling between 2 and 4 px, sprang back and was caught again, a visible shiver. Three leave
     room for a wobble of two (`wheel-turner.test.ts`), and never did it.
+  - _A bump, not a band_ (Imo, with a second recording: "can you check the motion docs? go for
+    the simplest approach. here in this recording i simply flicked and then like i didnt do
+    anything else and theres some weird stuff"). A flick up past Low shivered at the end four or
+    five times over 3 s: a real momentum's deltas don't shrink evenly, so each slightly bigger
+    one counted as fingers pushing again, caught the wheel and stretched it out, and the next
+    three smaller ones let it go again. Guessing momentum from deltas was the mistake. Motion's
+    inertia has the simple answer: it doesn't stretch past its `min` and `max`, it bumps against
+    them, a spring with the speed it hit at. So a scroll that reaches past an end now stops at the
+    end row and bumps out a little way and back, as a notch already did (4 rows a second, on
+    `.snappy`), and the rest of that scroll that way does nothing; a scroll back catches the
+    wheel. The rubber band went with it, 40 lines. Measured in Chromium with a momentum whose
+    deltas wobble by 20%, every flick into an end goes out 0.13 row and comes back once, seated
+    about 0.35 s after it got there. What's lost is the give under a finger held against the end:
+    it bumps once and stays put, as a scroll that ignores the trackpad's momentum would have to.
 
 ## The drum
 

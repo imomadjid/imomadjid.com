@@ -31,25 +31,18 @@ const wheelFrom = (start: number) => {
   return { position, send }
 }
 
-void test('a momentum dying past an end lets go of the wheel, and the rest of it is ignored', () => {
+void test('a scroll that reaches past an end stops at the end row, and the rest of it does nothing', () => {
   const { position, send } = wheelFrom(3.5)
-  send([20, 30, 40, 40, 35, 30, 25])
-  const stretched = position.get()
-  assert.ok(stretched > 4, `the wheel was not stretched past its last row: ${stretched}`)
-  send([20, 15, 10, 5])
-  assert.ok(position.get() <= stretched, 'the dying tail pulled the wheel further out')
+  send([20, 30, 40])
+  assert.equal(position.get(), 4)
+  // A momentum's tail, its deltas not shrinking evenly, as a trackpad's don't.
+  send([40, 35, 38, 30, 33, 25, 28, 20, 22, 15, 18, 10])
+  assert.equal(position.get(), 4)
 })
 
-void test('fingers dragging past an end, their deltas wobbling, keep hold of the wheel', () => {
-  const { position, send } = wheelFrom(3.8)
-  let last = position.get()
-  for (const delta of [10, 12, 10, 8, 10, 12, 10, 8, 10, 12, 10, 8, 12]) {
-    send([delta])
-    // Each delta moves it on: once the wheel has let go, the deltas that follow are ignored.
-    assert.ok(
-      position.get() > last,
-      `the wheel let go under a finger still dragging it, at ${last}`,
-    )
-    last = position.get()
-  }
+void test('a scroll back catches a wheel that bumped into an end', () => {
+  const { position, send } = wheelFrom(3.5)
+  send([20, 30, 40])
+  send([-20])
+  assert.ok(position.get() < 4, 'the scroll back did nothing')
 })
