@@ -443,6 +443,24 @@ feel physical: real springs and elasticity.
     in one frame and back over a quarter second, where Chrome's snap had kept notches out of the
     slack. And a touch, which sends no wheel events, gets the platform's own overscroll at the
     ends (`overscroll-contain` for a coarse pointer), untried on a phone.
+  - _A bounce, as macOS does_ (Imo: "this is a simple hard flick down on my trackpad can you see
+    how its taking so long", with a screen recording). From Haiku, a hard flick held the wheel
+    out about 0.4 s and crept back over 1.5 s more, 1.95 s in all: every momentum event topped the
+    stretch up, so it lasted as long as the momentum. WebKit and Chrome on macOS ignore the rest of
+    a momentum scroll once it reaches an end and bounce from its speed there (WebKit's
+    ScrollingEffectsController, Chrome's elastic_overscroll_controller_exponential.cc). A wheel
+    event has no phase, so the wheel reads one from the stream: deltas that hold up are fingers,
+    and push through the rubber band as before; three in a row that don't grow, well under the
+    stream's biggest, are momentum, and bounce, the rest of the stream ignored, through a stall
+    too unless it comes back harder. A lone event, a notch, bounces. The bounce is Chrome's curve,
+    (x0 + 0.31 v t) e^(-12.5 t), v in rows a second. Measured in Chromium with synthesized
+    wheels: a notch eased out 4.5 px by 90 ms and was back by 0.33 s; a steady push held 6 to 7 px
+    and sprang back in 0.2 s once it stopped; a flick at Haiku peaked at 15 px and was still by
+    0.87 s; a flick from Opus turned to Haiku, bounced 13 px and was still by 0.83 s.
+  - _The rounded scroller_ (found on Imo's MacBook Pro). The scroller is 95.5 px tall there and
+    `clientHeight` reads 96, so the last row's 382 px of scroll came to 3.98 rows and a push at
+    the end never counted as one. A row's scroll is now the scroll between the first row and the
+    last over the rows between (`rowScroll`), exact at the ends.
 
 ## The drum
 
