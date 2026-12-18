@@ -457,6 +457,14 @@ feel physical: real springs and elasticity.
     wheels: a notch eased out 4.5 px by 90 ms and was back by 0.33 s; a steady push held 6 to 7 px
     and sprang back in 0.2 s once it stopped; a flick at Haiku peaked at 15 px and was still by
     0.87 s; a flick from Opus turned to Haiku, bounced 13 px and was still by 0.83 s.
+  - _Pushing at an edge again_ (Imo: "when I'm at that top or bottom and I try to keep going out
+    of the edge, it doesn't do anything, right? Is that intentional?"). It wasn't. Three events
+    in a row that didn't grow, under 0.85 of the biggest, took a finger's push for momentum: a
+    push wobbles (5, 7, 6, 5), so within 50 ms it bounced 3.5 px and ignored the rest. Momentum
+    fades smoothly event after event, so it now takes five in a row that haven't grown, down to
+    under 0.75 of the biggest (`fadeRun`, `fadeTo`). A wobbly push of 24 events held the wheel
+    out for its whole length and sprang back as it eased off; the notch, a steady push and both
+    flicks measured as before.
   - _The rounded scroller_ (found on Imo's MacBook Pro). The scroller is 95.5 px tall there and
     `clientHeight` reads 96, so the last row's 382 px of scroll came to 3.98 rows and a push at
     the end never counted as one. A row's scroll is now the scroll between the first row and the
