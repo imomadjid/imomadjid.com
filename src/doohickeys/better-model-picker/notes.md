@@ -12,8 +12,8 @@ section they belong to.
   Cursor, v0 and Gemini. They measure 610 to 675 px wide and 110 to 116 px tall with one line of
   text, with 28 to 32 px buttons about 12 px in from the sides and foot. All but Gemini put the
   picker just left of the send button.
-- All the text is set in Allo, the site's font, not system-ui. That meant dropping the old trick of
-  stretching lines to SF Pro's width, and the picker lost its chevron and narrowed to its content.
+- All the text is set in Allo, the site's font, rather than system-ui. At the same time the picker
+  lost its chevron and narrowed to its content.
 - The picker stands in the middle of the card and the composer runs off to the left, fading out.
 - Gemini's mark is its 2025 four-colour spark, from Wikimedia Commons, kept as an image file; the
   OpenAI and Claude marks are paths.
