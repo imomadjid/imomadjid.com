@@ -208,8 +208,9 @@ function useBox(
  * it; elsewhere it stays closed. Opening makes no sound.
  *
  * Open, each part (logo, tier, version, effort) is a wheel on one drum (`picker-wheels.ts`), drawn
- * into a canvas over the glass, which a scroll over it turns: picking a lab, tier or version turns
- * the wheels after it to match (`turn` in `models.ts`), and the pill fits what's picked. The DOM
+ * into a canvas over the glass, clipped to the popover's pill and scaled as the content is, which
+ * a scroll over it turns: picking a lab, tier or version turns the wheels after it to match
+ * (`turn` in `models.ts`), and the pill fits what's picked. The DOM
  * keeps the picked model as text under the canvas, unseen, and draws it itself until the drum can
  * (and in the card, which is only a picture).
  */
@@ -362,15 +363,23 @@ function Picker({ interactive, grown }: { interactive: boolean; grown: MotionVal
         >
           {effort}
         </span>
-        {interactive ? (
-          <canvas
-            ref={canvas}
-            aria-hidden
-            className="pointer-events-none absolute top-1/2 left-1/2 -translate-1/2"
-            style={{ width: pt(wheelRow.canvasWidth), height: pt(popover.height) }}
-          />
-        ) : null}
       </m.span>
+      {interactive ? (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
+        >
+          <m.canvas
+            ref={canvas}
+            className="absolute top-1/2 left-1/2 -translate-1/2"
+            style={{
+              width: pt(wheelRow.canvasWidth),
+              height: pt(popover.height),
+              scale: contentScale,
+            }}
+          />
+        </span>
+      ) : null}
     </>
   )
   const className =

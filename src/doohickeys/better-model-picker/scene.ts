@@ -69,14 +69,14 @@ export const pickerMiddle = {
 
 /**
  * The open picker, a popover over the composer, centred on the closed pill. It fits its content
- * with 24 px all round, 80 px tall, and its 20 px corners keep it a rounded box rather than a pill.
- * Our own sizes, to tune by eye.
+ * with 24 px all round, 80 px tall, and is a pill, as the closed picker is: its corners are half
+ * its height. Our own sizes, to tune by eye.
  */
 export const popover = {
   height: popoverContent.height + popoverPadding * 2,
   /** How wide it is for content `content` wide. */
   width: (content: number) => content + popoverPadding * 2,
-  radius: 20,
+  radius: (popoverContent.height + popoverPadding * 2) / 2,
   scale: 2,
 } as const
 

@@ -34,8 +34,13 @@ section they belong to.
   - now a 0.35 s no-bounce spring, sliding from 30% in on a spring 70% as long.
 - **Laid out open, scaled down closed.** The logo and text are laid out at twice the size and
   scaled down by half in the pill, so they're sharp once open.
-- **A rounded box, not a pill.** The popover fits its content with 24 px all round (16 px at first,
-  then given more room) and 20 px corners.
+- **A pill, open and closed.** The popover fits its content with 24 px all round (16 px at first,
+  then given more room). It was a rounded box with 20 px corners, deliberately not a pill, until
+  Imo asked for the open popover to be a pill too, so now it keeps the closed picker's shape as it
+  grows. The pill's round ends cut into the corners where the rows above and below peek in, so the
+  drum's canvas moved out of the content into its own layer over the glass, clipped to the pill
+  and scaled as the content is; the neighbouring logos are cut along the curve rather than
+  crossing the outline.
 
 ## The glass, and two backdrop roots
 
@@ -105,7 +110,11 @@ disagreed with each other. Google's model docs had moved from ai.google.dev to a
   content), until the font has loaded and the real width is measured.
 - **Each open column is as wide as its picked row.** A longer row turning through is cut at the
   column's edge, fading out over the 0.75 em before it, never an ellipsis. Only the rows that
-  actually overflow get the fade (measured). The alternative was every column as wide as its widest
+  actually overflow get the fade (measured), and the fade is as strong as the overflow: none for a
+  row that just fits, full for one cut by 0.75 em or more. At first it was all or nothing, so once
+  the width followed the turn there was a moment (Imo caught it on the dev site) where the column
+  had all but reached the longer name's width while the fade still hid its whole end at full
+  strength, then vanished at once. The alternative was every column as wide as its widest
   row: nothing cut, but gaps beside short words ("High" in a column sized for "Extra high").
 - **The width follows the turn** (Imo, after trying it): at first a column, the popover and the
   pill only changed width once a wheel had landed, so a longer row rolled in cut and was uncovered
