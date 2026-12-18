@@ -22,7 +22,7 @@ import {
   versionOf,
 } from '#/doohickeys/better-model-picker/models'
 import type { LabId } from '#/doohickeys/better-model-picker/models'
-import { PickerWheels } from '#/doohickeys/better-model-picker/picker-wheels'
+import { endSlack, PickerWheels } from '#/doohickeys/better-model-picker/picker-wheels'
 import type { WheelKey } from '#/doohickeys/better-model-picker/picker-wheels'
 import {
   attach,
@@ -486,13 +486,17 @@ type WheelScrollerProps = {
  * A wheel's own scroller, unseen, over its column: a snap point a row, each two rows' pitch apart,
  * so a row takes two rows' height of scroll (at one, a light trackpad flick ran on a row too
  * easily). It is one snap point tall, so its scroll in snap points is the wheel's position, which
- * `PickerWheels` follows. The browser does the rest: the trackpad's momentum, a mouse wheel's
- * notches, the snap once a scroll ends, its ends, and keeping a scroll on the wheel it started on.
+ * `PickerWheels` follows. Before its first row and after its last it has `endSlack` snap points of
+ * empty scroll with no snap point, so a scroll can run a little past an end and the snap pulls it
+ * back. The browser does the rest: the trackpad's momentum, a mouse wheel's notches, the snap once
+ * a scroll ends, its ends, and keeping a scroll on the wheel it started on.
  * It takes no pointer while the picker is closed, so a scroll over the pill scrolls the page, and
  * keeps a scroll at its ends from scrolling the page (`overscroll-contain`).
  */
 function WheelScroller({ rows, pitch, open, ref }: WheelScrollerProps) {
-  const height = pt(2 * (wheelRow.height + pitch))
+  const step = 2 * (wheelRow.height + pitch)
+  const height = pt(step)
+  const slack = <span className="block" style={{ height: pt(step * endSlack) }} />
   return (
     <span
       ref={ref}
@@ -501,9 +505,11 @@ function WheelScroller({ rows, pitch, open, ref }: WheelScrollerProps) {
       className="absolute top-1/2 left-0 block w-full -translate-y-1/2 snap-y snap-mandatory [scrollbar-width:none] overflow-y-scroll overscroll-contain [&::-webkit-scrollbar]:hidden"
       style={{ height, pointerEvents: open ? 'auto' : 'none' }}
     >
+      {slack}
       {Array.from({ length: rows }, (_, index) => (
         <span key={index} className="block snap-start" style={{ height }} />
       ))}
+      {slack}
     </span>
   )
 }

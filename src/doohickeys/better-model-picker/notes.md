@@ -362,6 +362,20 @@ feel physical: real springs and elasticity.
   `onward` bias, no 0.25 s spring, no bump), and they differ between Chrome and Safari; a
   scroll caught mid-roll jumps to the row the roll was going to, where the scroller already is.
   A finger on a touch screen now turns the wheels too.
+  - _Give at the ends_ (Imo: "can it have like "elasticity" like i can scroll a bit over and like
+    "snap back""). The browser's own bounce at an end, where there is one (Safari on a Mac),
+    happens on the unseen scroller: its scroll never leaves its range, so the drum, following it,
+    showed none. Now each scroller has a snap point's worth of empty scroll before its first row
+    and after its last, with no snap point in it (`endSlack`): a scroll runs on into it and the
+    mandatory snap pulls it back to the end row once it ends. The wheel shows the slack through an
+    ease-out (`shownAt`), moving with the scroll at first and stiffening to a stop half a row out,
+    so it gives like a rubber band. Measured in Chromium with mouse wheel scrolls: a push well
+    past an end holds at half a row while it pushes and is back on the end row about half a
+    second after it stops; a small push past the first row went 0.24 row out and was back in 270
+    ms. A trackpad flick's momentum couldn't be tried there: browsers that aim a flick at a snap
+    point as it starts would land it on the end row rather than run it into the slack, but whether
+    they do here wants a real trackpad. We considered `proximity` snapping and kept `mandatory`: a
+    picker has to rest on a row, and with `proximity` we'd have had to land it ourselves.
 
 ## The drum
 
