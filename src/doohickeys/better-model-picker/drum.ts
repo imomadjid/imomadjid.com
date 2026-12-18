@@ -139,6 +139,8 @@ export type DrumWheelFrame = {
   reveal: number
   /** How far it has come from the list it showed before (0 to 1). */
   fade: number
+  /** Where the list it showed before is, while it goes: its turn and its column, kept as it was. */
+  before?: { position: number; x: number; width: number }
 }
 
 /** The drum's size: the popover's, in layout px, at `dpr` device pixels each. */
@@ -287,7 +289,12 @@ export class Drum {
       if (!slot) continue
       const fade = Math.min(Math.max(frame.fade, 0), 1)
       if (slot.before && fade < 1)
-        this.drawWheel(flatContext, slot.before, { ...frame, position: slot.from }, 1 - fade)
+        this.drawWheel(
+          flatContext,
+          slot.before,
+          { ...frame, ...(frame.before ?? { position: slot.from }) },
+          1 - fade,
+        )
       else slot.before = null
       if (slot.now) this.drawWheel(flatContext, slot.now, frame, slot.before ? fade : 1)
     }

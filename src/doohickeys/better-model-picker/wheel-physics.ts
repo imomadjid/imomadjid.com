@@ -260,9 +260,10 @@ export class WheelTurner {
 
   /**
    * Rolls the wheel to `row` on its own, as when a wheel before it changes what it shows: from
-   * `from` (rows), or from where it is.
+   * `from` (rows), or from where it is, after `delay` (s). Resolves once it has landed, or been
+   * caught by a scroll or another roll.
    */
-  rollTo(row: number, from?: number) {
+  async rollTo(row: number, from?: number, delay = 0) {
     const { position, reduceMotion } = this.options
     this.stop()
     if (reduceMotion()) {
@@ -271,7 +272,10 @@ export class WheelTurner {
     }
     if (from !== undefined) position.jump(from)
     this.target = row
-    this.motion = animate(position, row, land)
+    const motion = animate(position, row, { ...land, delay })
+    this.motion = motion
+    await motion.finished.catch(() => {})
+    if (this.motion === motion) this.motion = null
   }
 
   private setTurning(turning: boolean) {

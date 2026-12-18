@@ -316,6 +316,22 @@ feel physical: real springs and elasticity.
   the old in 0.15 s. At 0.2 s the old and new lists overlapped too long.
 - The wheel also rolls into its new row the way the turned wheel went. If the row reads the same in
   both lists, it doesn't roll.
+- **Cut off.** Imo asked whether switching labs was cut off. Recorded frame by frame, it was: the
+  wheels a pick changes aren't hovered or turning, so only the middle band showed for them, and a
+  row rolling in through the band's edge (soft over only 1.6 pt) was sliced flat until it landed
+  ("4 Hydroge High" missing the foot of its letters). The frames also showed the old list, fading
+  out, riding the columns as Gemini swapped them, so for a moment it read "5.5 Opus". Imo wanted
+  the rows to go through the glass and the fade like any other, and the columns to come in left to
+  right. Now:
+  - a wheel rolling on its own shows on the drum as a turning one does, its rows above and below
+    in (`rolling`), so a row comes in over the drum, through the glass and the rim's fade, and the
+    band bends while it rolls;
+  - the old list rolls out with the new one, a row ahead of it, as one wheel would, in the column
+    it had, fading as before;
+  - the wheels that move go left to right in the new lab's order, 50 ms apart (the lab's own
+    swap of the name's columns included, so Gemini's version comes before its tier);
+  - a roll counts as landed once the wheel shows its row (within a twentieth of one): the spring
+    only counts as at rest seconds later, and until then the rows above and below stayed in.
 
 ## Sound
 
