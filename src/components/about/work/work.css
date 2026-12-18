@@ -190,8 +190,6 @@
   }
 
   .work-ping {
-    transform-box: fill-box;
-    transform-origin: center;
     animation: work-ping 2.8s cubic-bezier(0.2, 0.6, 0.35, 1) infinite;
   }
 

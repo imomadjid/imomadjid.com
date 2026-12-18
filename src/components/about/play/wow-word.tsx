@@ -33,6 +33,12 @@ const RUSH = 420
 const RUSH_FADES = 3.2
 /** The sheen's background position (%) for where it sits across the word (0 left, 1 right). */
 const glintAt = (across: number) => (1.5 - across) * 50
+/**
+ * How often the foil is painted while it only drifts (s): each paint runs the whole filter again,
+ * and at rest the foil moves about 8 px a second, half a pixel a paint at this rate. Hovered,
+ * rushing or glinting, it paints every frame.
+ */
+const DRIFT_PAINT = 1 / 15
 
 /**
  * How much bigger than the paragraph the balloon is set, and the size its filter works at: the
@@ -144,7 +150,7 @@ export function WowWord() {
   const [squeeze] = useState(() => motionValue(0))
   // Where the pointer is across the word (0 to 1) while it hovers.
   const pointer = useRef<number | null>(null)
-  const state = useRef({ foil: 0, tilt: 0, glint: -0.4, rush: 0 })
+  const state = useRef({ foil: 0, tilt: 0, glint: -0.4, rush: 0, unpainted: Infinity })
   const blowing = useRef<AnimationPlaybackControls | null>(null)
   const seepTimer = useRef(0)
 
@@ -194,10 +200,15 @@ export function WowWord() {
       const ease = 1 - Math.exp(-dt * 9)
       const across = pointer.current
       now.tilt += ((across === null ? 0 : (across - 0.5) * 0.6 * FOIL_PERIOD) - now.tilt) * ease
+      const sweep = (seconds % GLINT_EVERY) / GLINT_FOR
       if (across === null) {
-        const t = Math.min(1, (seconds % GLINT_EVERY) / GLINT_FOR)
+        const t = Math.min(1, sweep)
         now.glint = -0.4 + 1.8 * (t * t * (3 - 2 * t))
       } else now.glint += (across - now.glint) * ease
+      const drifting = across === null && now.rush < 1 && Math.abs(now.tilt) < 0.05 && sweep >= 1
+      now.unpainted += dt
+      if (drifting && now.unpainted < DRIFT_PAINT) return
+      now.unpainted = 0
       word.style.setProperty('--play-foil', (now.foil + now.tilt).toFixed(2))
       word.style.setProperty('--play-glint-at', glintAt(now.glint).toFixed(2))
     },
