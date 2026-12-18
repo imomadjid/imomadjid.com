@@ -559,7 +559,7 @@ export class PickerWheels {
           row = now
           if (!this.turning.has(key) || performance.now() - lastTick < tickEvery) return
           lastTick = performance.now()
-          play('select', { emphasis: 'subtle', direction: forward ? 'forward' : 'back' })
+          play('select', { emphasis: 'strong', direction: forward ? 'forward' : 'back' })
         }),
       )
       this.turners.set(
