@@ -8,8 +8,8 @@ import type { SpringConfig } from '#/lib/transition'
 // hero.tsx), as a scroll snaps: a wheel's position is a motion value in rows, 0 the top row. A
 // two-finger scroll, its momentum included, moves it straight along, `travel` rows' height of
 // scroll a row, ticking as each row passes the middle; once the scroll stops it springs to the
-// nearest row; past either end it stretches like a rubber band and springs back; a notched mouse
-// wheel steps a row a notch on a spring; and any of it can be caught mid-turn. (It was a ratchet,
+// nearest row; at either end it bumps a little way out and springs back; a notched mouse wheel
+// steps a row a notch on a spring; and any of it can be caught mid-turn. (It was a ratchet,
 // each row catching the wheel like a detent, for a while: see notes.md.)
 
 /**
@@ -29,11 +29,14 @@ export const settleAfter = 60
  */
 const pauseKeeps = 250
 
-/** How many shrinking deltas in a row, past an end, are taken as the momentum dying away. */
-const dyingAfter = 3
+/**
+ * How fast, in rows a second, a wheel bumps out past an end before it springs back: a notch's or
+ * a scroll's alike. As Motion's inertia bumps against its `min` and `max`.
+ */
+const bumpSpeed = 4
 
 /**
- * A notch's step, a bump past an end, a roll, and springing back from a stretch: SwiftUI's
+ * A notch's step, a bump at an end, and a roll: SwiftUI's
  * `.snappy` (0.5 s, damping 0.85), which from rest overshoots by under 1%, a third of a pixel, the
  * give of a detent. It was `.smooth` (no bounce) for a while when Imo asked for no spring-back, but
  * that took 674 ms to settle a one-row roll against 382 ms: the spring-back he saw was the speed a
@@ -65,37 +68,6 @@ export function seated(spring: SpringConfig, from: number, to: number, velocity:
 function rateOf(spring: SpringConfig) {
   if (spring.visualDuration !== undefined) return (2 * Math.PI) / (spring.visualDuration * 1.2)
   return Math.sqrt((spring.stiffness ?? 100) / (spring.mass ?? 1))
-}
-
-/**
- * UIScrollView's rubber band: pulled `x` past the end, the content moves (1 - 1 / (x c / d + 1)) d,
- * with c = 0.55, so it gives less the further it goes and never reaches `d`. Here `d` is a row:
- * however far the scroll pulls, the end row stays within a row of the middle.
- */
-const bandConstant = 0.55
-export const bandReach = 1
-
-export const rubberBand = (x: number, reach = bandReach) =>
-  (1 - 1 / ((x * bandConstant) / reach + 1)) * reach
-
-/** How far the scroll pulled for the band to stretch `y`, `rubberBand` turned round. */
-export const unband = (y: number, reach = bandReach) =>
-  (reach / bandConstant) * (1 / (1 - Math.min(y, reach * 0.999) / reach) - 1)
-
-/** Where a wheel of `count` rows shows when the scroll has taken it to `raw`. */
-export function banded(raw: number, count: number) {
-  const last = Math.max(0, count - 1)
-  if (raw < 0) return -rubberBand(-raw)
-  if (raw > last) return last + rubberBand(raw - last)
-  return raw
-}
-
-/** Where the scroll has taken a wheel that shows at `shown`, `banded` turned round. */
-export function unbanded(shown: number, count: number) {
-  const last = Math.max(0, count - 1)
-  if (shown < 0) return -unband(-shown)
-  if (shown > last) return last + unband(shown - last)
-  return shown
 }
 
 const clampRow = (row: number, count: number) => Math.min(Math.max(row, 0), Math.max(0, count - 1))
@@ -160,7 +132,7 @@ export class WheelTurner {
   private motion: AnimationPlaybackControls | null = null
   private kind: 'scroll' | 'notch' | null = null
   private lastTime = -Infinity
-  /** Where the scroll has taken the wheel, before the rubber band past an end. */
+  /** Where the scroll has taken the wheel, which it shows unless a landing has moved it since. */
   private raw = 0
   private target = 0
   /** Which way the scroll last went: 1 down the list, -1 up it. */
@@ -168,13 +140,10 @@ export class WheelTurner {
   /** Whether the wheel is landing from a scroll, which a scroll soon after carries on. */
   private landing = false
   /**
-   * Which end a dying momentum stretched the wheel past (1 the last row, -1 the first), so the
-   * rest of it is ignored as it springs back; the size of the last delta, and how many deltas
-   * in a row have shrunk, to see it dying.
+   * Which end the scroll bumped into (1 the last row, -1 the first): the rest of it that way is
+   * ignored, its momentum above all.
    */
   private bounced = 0
-  private lastSize = 0
-  private shrinking = 0
   private stepped = 0
   private settleTimer = 0
   private turning = false
@@ -194,8 +163,6 @@ export class WheelTurner {
       this.kind = isNotch(event) ? 'notch' : 'scroll'
       this.stepped = 0
       this.bounced = 0
-      this.lastSize = 0
-      this.shrinking = 0
     }
     window.clearTimeout(this.settleTimer)
     this.settleTimer = window.setTimeout(() => this.settle(), settleAfter)
@@ -217,21 +184,16 @@ export class WheelTurner {
       this.target = to
       this.stop()
       // A notch past an end bumps into it: it springs out a little way and back.
-      const bump = to === from ? Math.sign(rows) * 4 : undefined
+      const bump = to === from ? Math.sign(rows) * bumpSpeed : undefined
       const velocity = bump ?? position.getVelocity()
       this.motion = animate(position, to, seated(land, position.get(), to, velocity))
       return
     }
 
-    // A momentum that stretched the wheel past an end is ignored while it keeps dying away that
-    // way; a delta the other way, or a bigger one (fingers pushing again), catches the wheel.
-    const size = Math.abs(rows)
+    // Once the scroll has bumped into an end, the rest of it that way does nothing; a scroll the
+    // other way catches the wheel from where it shows.
     if (this.bounced !== 0) {
-      if (Math.sign(rows) === this.bounced && size <= this.lastSize * 1.05) {
-        this.lastSize = size
-        return
-      }
-      // Caught from where it shows, not from the stretch the scroll had taken it to.
+      if (Math.sign(rows) === this.bounced) return
       this.bounced = 0
       this.landing = false
     }
@@ -241,25 +203,24 @@ export class WheelTurner {
     if (this.motion || fresh) {
       const resumed = this.landing && since < pauseKeeps
       this.stop()
-      if (!resumed) this.raw = unbanded(position.get(), count())
+      if (!resumed) this.raw = position.get()
     }
     this.going = Math.sign(rows)
     this.raw += rows
-    // Set, not jumped, so the motion value keeps the scroll's speed for the landing.
-    const shown = banded(this.raw, count())
-    position.set(shown)
-    // Past an end, deltas that keep shrinking are the momentum dying away: it springs back now,
-    // as a scroll view's content does once its momentum reaches the end. Followed to the end of
-    // the momentum, it held the wheel stretched for up to two seconds. Three in a row, as one or
-    // two can shrink while fingers still drag it there (one alone made the wheel shiver).
-    const last = Math.max(0, count() - 1)
-    const past = shown < 0 ? -1 : shown > last ? 1 : 0
-    this.shrinking = size < this.lastSize ? this.shrinking + 1 : 0
-    this.lastSize = size
-    if (past !== 0 && past === Math.sign(rows) && this.shrinking >= dyingAfter) {
-      this.bounced = past
-      this.land(past > 0 ? last : 0)
+    // A scroll that reaches past an end bumps into it, as a notch does and as Motion's inertia
+    // does against its `min` and `max`: the wheel stops at the end row, springs out a little way
+    // and back. Rubber-banded instead, it held over the empty end until the trackpad's momentum
+    // ran out, for up to 2.4 s; telling the dying momentum apart from a finger, to spring back
+    // sooner, made it shiver, as a momentum's deltas don't shrink evenly.
+    const end = this.going > 0 ? Math.max(0, count() - 1) : 0
+    if ((this.raw - end) * this.going > 0) {
+      if ((position.get() - end) * this.going < 0) position.set(end)
+      this.bounced = this.going
+      this.land(end, this.going * bumpSpeed)
+      return
     }
+    // Set, not jumped, so the motion value keeps the scroll's speed for the landing.
+    position.set(this.raw)
   }
 
   /** With reduced motion, a scroll steps a row each time it has moved a row's height. */
@@ -289,19 +250,22 @@ export class WheelTurner {
       void this.finished()
       return
     }
-    // It sprang back from an end as the momentum died; that has now run out.
+    // It bumped into an end and is springing back.
     if (this.bounced !== 0) return
     this.land(clampRow(Math.round(shown + this.going * (0.5 - onward)), count()))
   }
 
-  /** Lands the wheel on `row` with the scroll's speed; past an end, it springs back. */
-  private land(row: number) {
+  /**
+   * Lands the wheel on `row` with the scroll's speed, or bumps it out of `row` at `bump` rows a
+   * second and back; past an end, it springs back.
+   */
+  private land(row: number, bump?: number) {
     const { position, count, onSettle } = this.options
     const shown = position.get()
-    const velocity = position.getVelocity()
+    const velocity = bump ?? position.getVelocity()
     this.target = row
     this.stop()
-    const past = shown < 0 || shown > count() - 1
+    const past = bump !== undefined || shown < 0 || shown > count() - 1
     this.motion = animate(position, row, seated(past ? land : snap, shown, row, velocity))
     this.landing = true
     onSettle(row)
