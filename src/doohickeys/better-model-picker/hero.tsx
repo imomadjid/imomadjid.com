@@ -7,7 +7,7 @@ import {
   useReducedMotion,
   useTransform,
 } from 'motion/react'
-import type { MotionValue } from 'motion/react'
+import type { MotionStyle, MotionValue } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 
@@ -25,9 +25,9 @@ import {
   wheels,
 } from '#/doohickeys/better-model-picker/scene'
 import type { HeroPlace } from '#/doohickeys/list'
-import { normalizeSurfaceLevel, SURFACE_BG, SURFACE_SHADOW } from '#/lib/surface-classes'
-import { useSurface } from '#/lib/surface-context'
+import { glassSurface } from '#/lib/glass'
 import { spring, toMotion } from '#/lib/transition'
+import { tw } from '#/lib/tw'
 
 // One point of the drawing (src/doohickeys/better-model-picker/scene.ts): the composer's right side
 // across the middle of its box, or smaller where a short box couldn't hold the composer's height.
@@ -163,7 +163,7 @@ function useBox(grown: MotionValue<number>, slid: MotionValue<number>) {
 
 /**
  * The model picker. Closed, a pill of the lab's logo, the model and its thinking level; open, a
- * popover over the composer with the same three at twice the size, each a shared element of the one
+ * popover in static glass over the composer with the same three at twice the size, each a shared element of the one
  * box (laid out at the open size and scaled down by half closed, so they're sharp once open). In the
  * open card a mouse over it opens it and leaving closes it; a tap (no hover) or a key toggles it, and
  * a tap outside or Escape closes it; elsewhere it stays closed. It makes no sound.
@@ -177,7 +177,8 @@ function Picker({ interactive }: { interactive: boolean }) {
   const box = useBox(grown, slid)
   const contentScale = useTransform(grown, (g) => mix(1 / popover.scale, 1, g))
   const pillFill = useTransform(grown, (g) => 1 - g)
-  const surface = normalizeSurfaceLevel(useSurface() + 2)
+  // SAFETY: motion sets a CSS variable given a motion value; its types only list CSS properties.
+  const glassStyle = { '--open': grown } as MotionStyle
   const ref = useRef<HTMLButtonElement>(null)
   const hovered = useRef(false)
 
@@ -227,11 +228,7 @@ function Picker({ interactive }: { interactive: boolean }) {
         className="absolute inset-0 rounded-[inherit] bg-black/5 dark:bg-white/8"
         style={{ opacity: pillFill }}
       />
-      <m.span
-        aria-hidden
-        className={`absolute inset-0 rounded-[inherit] ${SURFACE_BG[surface]} ${SURFACE_SHADOW[surface]}`}
-        style={{ opacity: grown }}
-      />
+      <m.span aria-hidden className={popoverGlass} style={glassStyle} />
       <m.span
         className="relative flex shrink-0 items-center"
         style={{ gap: pt(12), fontSize: pt(28), scale: contentScale }}
@@ -295,6 +292,15 @@ function Picker({ interactive }: { interactive: boolean }) {
     </LazyMotion>
   )
 }
+
+// The open popover's glass, the site's static glass (src/lib/glass.ts), as the Pseudo Glass hero's
+// controls are. It comes in as the picker grows by fading its own layers (the dark knee at its
+// share, and the frost with its fill and rims), not the element: an element below full opacity is
+// a backdrop root, so the frost inside it would see nothing behind and come out clear until the
+// fade ended, then pop.
+const popoverGlass = tw(
+  `absolute inset-0 rounded-[inherit] ${glassSurface.loading} before:opacity-[calc(var(--glass-knee-share,0)*var(--open))]! after:opacity-(--open)`,
+)
 
 const logoSize = { width: pt(wheelRow.height), height: pt(wheelRow.height) }
 const logos = {
