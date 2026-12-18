@@ -411,6 +411,24 @@ feel physical: real springs and elasticity.
     and a scroll back right after turned the wheel from the end row. A held push couldn't be
     tried there: Chrome moves a mouse wheel's notches from snap point to snap point, so they
     don't go into the slack; a trackpad's scroll does.
+  - _Testing it_ (Imo: "can you test this?", of "if I'm on Haiku and there's nothing under it,
+    but I still try to scroll down"). Chrome's own synthesized scroll gestures
+    (`Input.synthesizeScrollGesture`, smooth pixel scrolls like a trackpad's) did push into the
+    slack, and showed three faults. A slow push, 150 px at 200 px/s, stretched the wheel half a
+    pixel and gave up: its events came sparsely, and an ease-out started again at each one wore
+    it away before the next. So the push now wears off every frame with a time constant (0.25 s,
+    0.1 s once no push has come for 200 ms), and holds about as far as it pushes in that time.
+    Then, as the gesture ended, Chrome moved the scroller back in among the rows by itself, 0.04
+    to 0.3 of a snap point, and the wheel, taking it for a scroll back, dropped the stretch in a
+    frame or slid up to 0.3 row back past Haiku; and the snap bringing a scroller back from deep
+    in the slack, caught the same way, pulled the wheel a row back. Now each push puts the
+    scroller back on the end row at once, so it's never deep in the slack, and while the wheel
+    shows an end row an inward move with no wheel event or touch that way in the last 120 ms is
+    the browser's, and the scroller goes back on the end row; a real scroll back follows at once,
+    the stretch wearing off over it. Measured after: a slow push held the wheel 0.17 row past
+    Haiku while it pushed and eased back in about half a second; a fast one stretched it 0.35
+    row; scrolling back up right after a push went straight on to Opus; no dips below the end
+    row. Synthesized touch gestures didn't reach the wheels' scrollers at all, untried further.
 
 ## The drum
 
