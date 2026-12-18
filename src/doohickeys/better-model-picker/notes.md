@@ -477,6 +477,16 @@ feel physical: real springs and elasticity.
     only fades, so two events in a row that each grow by a tenth now count as a new flick: it
     pushes and bounces on its own fade. Three flicks with 60 ms between them bounced once
     before and three times now; so did three chained with no pause.
+  - _Three small things in the same recording_, found frame by frame:
+    - _A pop at the end of every bounce._ A stretch under 0.02 row counted as over, and the last
+      0.8 pt went in one frame. It now settles under 0.002 (`pushOver`): a 0.08 pt step, about
+      0.18 s later.
+    - _A hitch after the peak._ The bounce eases its stretch through a tanh, so starting it from
+      the stretch itself dropped 1.1 pt the frame a push handed over. It now starts from the
+      stretch that eases to where the wheel is.
+    - _"5.5" dimming for a moment_ as the tier wheel landed on Haiku: Opus's versions gave way to
+      Haiku's, and two of the same row crossing each other drew it lighter for about 230 ms. A
+      list whose row reads the same now just stands in.
   - _The rounded scroller_ (found on Imo's MacBook Pro). The scroller is 95.5 px tall there and
     `clientHeight` reads 96, so the last row's 382 px of scroll came to 3.98 rows and a push at
     the end never counted as one. A row's scroll is now the scroll between the first row and the
