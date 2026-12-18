@@ -400,8 +400,8 @@ export class Drum {
       }
     }
     // The drum dims toward the rim, and the bevel shows it from further in, where it is brighter,
-    // so each line of the bevel is faded back to the light the drum has where it shows: the rows
-    // still fade to nothing at the edge, refracted. A line's fade serves across the ends too, where
+    // so each line of the bevel is faded back to the light the drum has where it shows, and eased
+    // out across the bevel besides: the rows dissolve into the edge, refracted. A line's fade serves across the ends too, where
     // the light varies with the height as it does along the straight edges.
     target.globalCompositeOperation = 'destination-out'
     target.globalAlpha = strength
@@ -422,7 +422,9 @@ export class Drum {
 
   /**
    * How much to fade each line of the bevel (a column a pixel wide, as alpha), at its full pull:
-   * by how much less light the drum has at the line than where the line shows it from.
+   * by how much less light the drum has at the line than where the line shows it from, times an
+   * ease from none at the bevel's inner side to all of it at the edge. The light alone left most of
+   * the flipped copy as strong as the rows inside: it sits where the drum is still half lit.
    */
   private fadeFor(scale: number, reach: number) {
     const { metrics, lines } = this
