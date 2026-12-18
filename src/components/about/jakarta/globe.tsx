@@ -34,6 +34,11 @@ const subscribeMinute = (change: () => void) => {
 
 /** How far the globe in the line sways either side of Jakarta, in degrees, and how often. */
 const sway = { reach: 16, every: 14 }
+/**
+ * How far its rim moves, in device pixels, before the sway draws it again: at most 1.6 px a second,
+ * which every frame drew in steps of a few hundredths of a pixel.
+ */
+const SWAY_STEP = 0.25
 /** Jakarta's dot's radius in the line, in CSS pixels. */
 const pin = 1.1
 
@@ -90,6 +95,8 @@ function useLineEarth(
   const earth = useRef<Earth | null>(null)
   const turned = useRef(0)
   const swayed = useRef(0)
+  // The turn and radius it was last drawn at.
+  const painted = useRef({ turn: 0, radius: 0 })
   const renderer = useRenderer(useIdleAfter(useInFocus(button)))
   const near = useNear(button, '480px')
   const [drawn, setDrawn] = useState(false)
@@ -100,6 +107,7 @@ function useLineEarth(
     const element = host.current
     if (!element) return
     const radius = element.clientWidth / 2
+    painted.current = { turn: turned.current, radius }
     earth.current?.draw({
       lon: jakartaPlace.lon + turned.current,
       lat: jakartaPlace.lat,
@@ -153,7 +161,9 @@ function useLineEarth(
     (dt) => {
       swayed.current += dt
       turned.current = Math.sin((swayed.current / sway.every) * Math.PI * 2) * sway.reach
-      paint()
+      const { turn, radius } = painted.current
+      const moved = ((Math.abs(turned.current - turn) * Math.PI) / 180) * radius
+      if (moved * window.devicePixelRatio >= SWAY_STEP) paint()
     },
     drawn && !still,
   )

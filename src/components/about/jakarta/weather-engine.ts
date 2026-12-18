@@ -148,6 +148,9 @@ export const scatter = (index: number, salt: number) => {
 }
 
 /** Where a piece has drifted to `t` seconds in, em: on two slow sines, offset by its index. */
+/** How a depth sways (see `drift`). */
+export const driftOf = (depth: Depth): Sway => sway[depth]
+
 export function drift(depth: Depth, index: number, t: number) {
   const s = sway[depth]
   const phase = scatter(index, 7) * Math.PI * 2

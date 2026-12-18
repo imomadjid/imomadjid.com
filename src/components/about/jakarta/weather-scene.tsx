@@ -5,7 +5,7 @@ import type { Sky } from '#/lib/about/jakarta-weather'
 import { cn } from '#/lib/utils'
 
 import { Bolt, CLOUD_HEIGHT, Cloud, Sun } from './weather-art'
-import { createRain, drift, scatter, sceneOf, strike } from './weather-engine'
+import { createRain, drift as driftAt, driftOf, scatter, sceneOf, strike } from './weather-engine'
 import type { CloudPiece, Piece, Source } from './weather-engine'
 
 // Jakarta's weather, happening around the word: a small sky of our own 3D art (after Fluent's
@@ -51,6 +51,80 @@ const boltStyle = (cloud: CloudPiece): CSSProperties => ({
   height: `${cloud.y + 0.18}em`,
 })
 
+type Drifting = {
+  scene: ReturnType<typeof sceneOf>
+  haze: number
+  /** How far into its drift the sky is, s. */
+  begun: number
+  pieces: (HTMLSpanElement | null)[]
+  hazes: (HTMLSpanElement | null)[]
+  bolt: HTMLSpanElement | null
+  corona: HTMLSpanElement | null
+}
+
+/** Starts the sky's drift on the compositor; returns the animations, to cancel. */
+function drift({ scene, haze, begun, pieces, hazes, bolt, corona }: Drifting) {
+  // The drift, the haze and the corona move on the compositor: each sine a Web Animation
+  // between its two ends on a sine's ease, there and back, set to where the sine is at `begun`.
+  // Written each frame from here, they moved a hundredth of a pixel a frame and restyled the
+  // paragraph. The rain still works out where each cloud is, from the same sines.
+  const animations: Animation[] = []
+  const sine = (
+    node: Element | null,
+    at: (side: number) => Keyframe,
+    period: number,
+    phase: number,
+  ) => {
+    if (!node) return
+    // At s along the way there, the ease puts it at sin(2π s / period - π/2), so this delay
+    // starts it at sin(2π begun / period + phase).
+    const into = (begun + ((phase + Math.PI / 2) / (Math.PI * 2)) * period) % period
+    animations.push(
+      node.animate([at(-1), at(1)], {
+        duration: (period / 2) * 1000,
+        delay: -into * 1000,
+        easing: 'cubic-bezier(0.37, 0, 0.63, 1)',
+        direction: 'alternate',
+        iterations: Infinity,
+      }),
+    )
+  }
+  scene.pieces.forEach((piece, index) => {
+    const s = driftOf(piece.depth)
+    const phase = scatter(index, 7) * Math.PI * 2
+    const nodes = [pieces[index]]
+    if (piece.kind === 'cloud' && piece.lit) nodes.push(bolt)
+    for (const node of nodes) {
+      sine(node, (side) => ({ translate: `${side * s.across}em 0` }), s.acrossPeriod, phase)
+      sine(
+        node,
+        (side) => ({ transform: `translateY(${-side * s.bob}em)` }),
+        s.bobPeriod,
+        phase * 1.7,
+      )
+    }
+  })
+  hazeBands.forEach((band, index) => {
+    const node = hazes[index]
+    const phase = scatter(index, 5) * Math.PI * 2
+    sine(node, (side) => ({ translate: `${side * 0.32}em 0` }), band.period, phase)
+    sine(
+      node,
+      (side) => ({ opacity: band.alpha * haze * (0.82 + 0.18 * side) }),
+      band.period * 0.4,
+      phase,
+    )
+  })
+  // The corona turns once in 48 s, behind a disc that holds still.
+  const turning = corona?.animate([{ rotate: '0deg' }, { rotate: '360deg' }], {
+    duration: 48_000,
+    delay: -(begun % 48) * 1000,
+    iterations: Infinity,
+  })
+  if (turning) animations.push(turning)
+  return animations
+}
+
 /**
  * The sky for `sky` around the word, moving while `running`; still (the storm's bolt showing)
  * under reduced motion. Its two layers lie behind the word and in front of it.
@@ -77,7 +151,7 @@ export function WeatherScene({
   const canvas = useRef<HTMLCanvasElement>(null)
   const pieces = useRef<(HTMLSpanElement | null)[]>([])
   const hazes = useRef<(HTMLSpanElement | null)[]>([])
-  const corona = useRef<SVGGElement>(null)
+  const corona = useRef<HTMLSpanElement>(null)
   const glow = useRef<SVGCircleElement>(null)
   const bolt = useRef<HTMLSpanElement>(null)
   const skyGlow = useRef<HTMLSpanElement>(null)
@@ -101,7 +175,8 @@ export function WeatherScene({
     const measure = () => {
       em = Number.parseFloat(getComputedStyle(root).fontSize) || 16
       width = root.clientWidth
-      dpr = Math.min(3, window.devicePixelRatio || 1)
+      // Rain a few pixels thick looks no different past twice the CSS pixel.
+      dpr = Math.min(2, window.devicePixelRatio || 1)
       if (paper) {
         paper.width = Math.round((width + SIDE * 2 * em) * dpr)
         paper.height = Math.round((BELOW + ABOVE) * em * dpr)
@@ -113,7 +188,7 @@ export function WeatherScene({
     const sources = (t: number): Source[] =>
       scene.pieces.flatMap((piece, index) => {
         if (piece.kind !== 'cloud' || !piece.rain) return []
-        const moved = calm ? { x: 0, y: 0 } : drift(piece.depth, index, t)
+        const moved = calm ? { x: 0, y: 0 } : driftAt(piece.depth, index, t)
         const middle = (SIDE * em + piece.x * width + moved.x * em) * dpr
         const half = piece.w * 0.32 * em * dpr
         return [
@@ -132,7 +207,7 @@ export function WeatherScene({
       scene.pieces.forEach((piece, index) => {
         const node = pieces.current[index]
         if (!node) return
-        const moved = drift(piece.depth, index, t)
+        const moved = driftAt(piece.depth, index, t)
         node.style.translate = `${moved.x.toFixed(4)}em ${(-moved.y).toFixed(4)}em`
         if (piece.kind === 'cloud' && piece.lit && bolt.current) {
           bolt.current.style.translate = node.style.translate
@@ -193,29 +268,44 @@ export function WeatherScene({
     observer.observe(root)
     // Each sky starts part way into its drift, so a reload doesn't line every cloud up the same.
     const start = performance.now() - 14_000
-    let last = performance.now()
-    let struck = -Infinity
-    // The first strike comes soon, so a storm says what it is; then every 6 to 13 s.
-    let next = performance.now() + 1800
-    let frame = requestAnimationFrame(function tick(now) {
-      const dt = Math.min(0.05, (now - last) / 1000)
-      last = now
-      const t = (now - start) / 1000
-      place(t)
-      let flash = 0
-      if (scene.storm) {
-        if (now >= next) {
-          struck = now
-          next = now + 6000 + Math.random() * 7000
-        }
-        flash = strike(now - struck)
-        light(flash)
-      }
-      paint(dt, t, flash)
-      frame = requestAnimationFrame(tick)
+    const begun = (performance.now() - start) / 1000
+    const animations = drift({
+      scene,
+      haze,
+      begun,
+      pieces: pieces.current,
+      hazes: hazes.current,
+      bolt: bolt.current,
+      corona: corona.current,
     })
+
+    // Only rain and lightning need frames.
+    let frame = 0
+    if (scene.rain || scene.storm) {
+      let last = performance.now()
+      let struck = -Infinity
+      // The first strike comes soon, so a storm says what it is; then every 6 to 13 s.
+      let next = performance.now() + 1800
+      frame = requestAnimationFrame(function tick(now) {
+        const dt = Math.min(0.05, (now - last) / 1000)
+        last = now
+        const t = (now - start) / 1000
+        let flash = 0
+        if (scene.storm) {
+          if (now >= next) {
+            struck = now
+            next = now + 6000 + Math.random() * 7000
+          }
+          flash = strike(now - struck)
+          light(flash)
+        }
+        paint(dt, t, flash)
+        frame = requestAnimationFrame(tick)
+      })
+    }
     return () => {
       cancelAnimationFrame(frame)
+      for (const animation of animations) animation.cancel()
       observer.disconnect()
       light(0)
     }

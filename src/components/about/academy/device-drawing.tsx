@@ -71,8 +71,10 @@ export function DeviceDrawing({
     for (const [name, attributes] of paintDevice(values)) {
       const element = nodes.current.get(name)
       if (!element) continue
+      // Only what changed: a morph moves a few parts, and every attribute set restyles its node.
       for (const [attribute, value] of Object.entries(attributes))
-        if (value !== undefined) element.setAttribute(attribute, value)
+        if (value !== undefined && element.getAttribute(attribute) !== value)
+          element.setAttribute(attribute, value)
     }
   }
   useSprung(deviceTargets[index] ?? [], deviceSprings, deviceTolerances, draw, still)
