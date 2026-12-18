@@ -3,6 +3,7 @@ import type { AnimationPlaybackControls, MotionValue, ValueAnimationTransition }
 
 import { doohickeyTuning as tuning } from '#/doohickeys/settings'
 import type { Rect } from '#/lib/gallery-flight-geometry'
+import { coverPage } from '#/lib/page-cover'
 import { fullScaleRect, recedePage } from '#/lib/page-recede'
 import { toMotion } from '#/lib/transition'
 
@@ -403,6 +404,7 @@ export class DoohickeyFlight {
         if (target === 1) {
           this.textFollows = false
           this.paint()
+          coverPage(true)
           inertPage(true)
           this.events.landed()
         } else this.relight()
@@ -449,6 +451,7 @@ export class DoohickeyFlight {
       // A reduced-motion close fading out, turned round.
       this.root?.style.removeProperty('opacity')
       this.progress.jump(1)
+      coverPage(true)
       inertPage(true)
       // Painted here: a view that mounts open is opened in a layout effect, before the effect that
       // paints on every change has subscribed, so the jump alone left it as its first paint drew it,
@@ -496,6 +499,7 @@ export class DoohickeyFlight {
     // has gone (inertPage).
     holdPage(false)
     cancelInert()
+    coverPage(false)
     const id = this.onScreen
     const card = this.card?.isConnected ? this.card : id ? cardOf(id) : null
     this.card = card
@@ -572,6 +576,7 @@ export class DoohickeyFlight {
     this.everOpened = false
     holdPage(false)
     cancelInert()
+    coverPage(false)
     document.querySelector('[data-sunlit-anchor]')?.removeAttribute('inert')
     document.documentElement.removeAttribute('data-doohickey-layer')
     this.onScreen = null
