@@ -179,17 +179,22 @@ const slideBy = pickerMiddle.y - popover.height / 2 - (pillBottom - popover.heig
 /**
  * The picker's box at `grown` of the way open (0 to 1) and `slid` of the slide, for open content
  * `content` points wide, in points. The pill's right edge stays put, so a longer name grows it
- * leftward, and the popover is centred on the pill.
+ * leftward, and the popover is centred on the pill, `shift` points across from it, as the wheel
+ * being turned keeps its place (`picker-wheels.ts`).
  */
 function useBox(
   grown: MotionValue<number>,
   slid: MotionValue<number>,
   content: MotionValue<number>,
+  shift: MotionValue<number>,
 ) {
   const width = useTransform([grown, content], ([g, c]: number[]) =>
     mix(picker.width(c), popover.width(c), g),
   )
-  const middle = useTransform(content, (c) => picker.right - picker.width(c) / 2)
+  const middle = useTransform(
+    [content, shift],
+    ([c, s]: number[]) => picker.right - picker.width(c) / 2 + s,
+  )
   const height = useTransform(grown, (g) => mix(picker.height, popover.height, g))
   return {
     width: useTransform(width, pt),
@@ -220,7 +225,8 @@ function Picker({ interactive, grown }: { interactive: boolean; grown: MotionVal
   const reduceMotion = useReducedMotion() ?? false
   const slid = useMotionValue(0)
   const contentWidth = useMotionValue<number>(popoverContent.width)
-  const box = useBox(grown, slid, contentWidth)
+  const shift = useMotionValue(0)
+  const box = useBox(grown, slid, contentWidth, shift)
   const contentScale = useTransform(grown, (g) => mix(1 / popover.scale, 1, g))
   const pillFill = useTransform(grown, (g) => 1 - g)
   // SAFETY: motion sets a CSS variable given a motion value; its types only list CSS properties.
@@ -233,7 +239,7 @@ function Picker({ interactive, grown }: { interactive: boolean; grown: MotionVal
   const versionRow = useRef<HTMLSpanElement>(null)
   const effortRow = useRef<HTMLSpanElement>(null)
   const hovered = useRef(false)
-  const [wheels] = useState(() => new PickerWheels({ grown, contentWidth, onPick: setPick }))
+  const [wheels] = useState(() => new PickerWheels({ grown, contentWidth, shift, onPick: setPick }))
 
   useEffect(() => {
     wheels.setState(open, reduceMotion)
@@ -280,19 +286,23 @@ function Picker({ interactive, grown }: { interactive: boolean; grown: MotionVal
     if (!interactive) return
     const to = open ? 1 : 0
     // With reduced motion it jumps (DESIGN.md: nothing slides or scales).
+    // The popover slides back over the pill as it shrinks, from wherever turning a wheel left it,
+    // and opens centred on it, though it opens again before it's home.
     if (reduceMotion) {
       grown.jump(to)
       slid.jump(to)
+      shift.jump(0)
       return
     }
     const moves = [
       animate(grown, to, grow),
       animate(slid, to, open ? { ...slide, delay: slideDelay } : slide),
+      animate(shift, 0, grow),
     ]
     return () => {
       for (const move of moves) move.stop()
     }
-  }, [open, interactive, reduceMotion, grown, slid])
+  }, [open, interactive, reduceMotion, grown, slid, shift])
 
   // Open, a tap outside closes it, and so does Escape, before the open doohickey sees the key
   // (its listener skips a key already handled).

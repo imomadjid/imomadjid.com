@@ -16,7 +16,7 @@ import { swiftui, toMotion } from '#/lib/transition'
  * move or the momentum runs, so 60 ms (several frames) is a pause, and an event after it only
  * catches the landing wheel and carries on. Our own tuning.
  */
-const settleAfter = 60
+export const settleAfter = 60
 
 /** The speed handed to the landing is the scroll's over this long, in ms, pauses included. */
 const velocityWindow = 100

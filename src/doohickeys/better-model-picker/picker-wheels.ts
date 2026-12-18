@@ -7,8 +7,8 @@ import type { DrumWheel, DrumWheelFrame } from '#/doohickeys/better-model-picker
 import { markPaths } from '#/doohickeys/better-model-picker/marks'
 import { firstPick, itemsOf, labs, turn } from '#/doohickeys/better-model-picker/models'
 import type { LabId, Pick } from '#/doohickeys/better-model-picker/models'
-import { popover, popoverContent, wheelRow } from '#/doohickeys/better-model-picker/scene'
-import { WheelTurner } from '#/doohickeys/better-model-picker/wheel-physics'
+import { picker, popover, popoverContent, wheelRow } from '#/doohickeys/better-model-picker/scene'
+import { settleAfter, WheelTurner } from '#/doohickeys/better-model-picker/wheel-physics'
 import { spring, toMotion } from '#/lib/transition'
 
 // The Better Model Picker's wheels (src/doohickeys/better-model-picker/hero.tsx): what each one
@@ -84,6 +84,12 @@ type Options = {
   grown: MotionValue<number>
   /** The open content's width, in points. */
   contentWidth: MotionValue<number>
+  /**
+   * How far the open popover has slid across from where the pill centres it, in points, so the
+   * wheel being turned stays where it is as the content's width changes around it (`relayout`).
+   * The picker slides it home as it closes.
+   */
+  shift: MotionValue<number>
   /** A scroll has picked `pick`: the picker shows it (`show`). */
   onPick: (pick: Pick) => void
 }
@@ -151,6 +157,17 @@ export class PickerWheels {
   private rolls = new Map<WheelKey, number>()
   private leaving = new Map<WheelKey, Leaving>()
   private placed = false
+  /** Where the content was last laid out (`relayout`), in points. */
+  private layout: ReturnType<typeof layoutOf> | null = null
+  /**
+   * The wheel the popover keeps in place: the share of the way across it the pointer was (0 to 1)
+   * and where across the picker that point stays, in points.
+   */
+  private anchor: { key: WheelKey; share: number; at: number } | null = null
+  /** Where the pointer was across the window at the last scroll, in CSS px. */
+  private pointerX = 0
+  /** The wheel the scroll under way turns, and when its last event came (ms). */
+  private scrolling: { key: WheelKey; at: number } | null = null
   /**
    * Each text wheel's rows' widths, in points (`rows`), and, from the list before it, the width it
    * showed and whether it had any rows: `morph` (0 to 1) goes from that width to this list's.
@@ -394,7 +411,8 @@ export class PickerWheels {
       version: this.widthOf('version'),
       effort: this.widthOf('effort'),
     }
-    const { places, width } = layoutOf(widths, this.versionFirst.get(), this.hasRows('effort'))
+    this.layout = layoutOf(widths, this.versionFirst.get(), this.hasRows('effort'))
+    const { places, width } = this.layout
     const { pt } = attached
     for (const key of wheelKeys) {
       // From the content's middle, in layout px, where the drum's middle is.
@@ -402,11 +420,42 @@ export class PickerWheels {
       this.values[key].width.jump(places[key].width * pt)
     }
     this.options.contentWidth.jump(width)
+    const anchor = this.anchor
+    if (anchor) this.options.shift.jump(anchor.at - this.pointOf(anchor.key, anchor.share))
+  }
+
+  /**
+   * Where the point `share` of the way across `key` (0 to 1) is across the picker, in points, with
+   * the popover where the pill centres it (no `shift`): the content starts half its width left of
+   * the pill's middle.
+   */
+  private pointOf(key: WheelKey, share: number) {
+    if (!this.layout) return 0
+    const { places, width } = this.layout
+    const place = places[key]
+    return picker.right - picker.width(width) / 2 - width / 2 + place.x + place.width * share
+  }
+
+  /**
+   * Keeps the point of `key` under the pointer where it is from now on, while the picker stays
+   * open: as the wheel turns, and as the wheels after it turn to match, the content grows and
+   * shrinks around that point, so the pointer stays over the same wheel without following it. A
+   * wheel the pointer is in the middle of grows both ways alike; one it's a quarter of the way
+   * across grows a quarter to the left and three quarters to the right. Each scroll keeps the
+   * point it starts on, from where the popover is then, so nothing jumps.
+   */
+  private keep(key: WheelKey) {
+    if (!this.open) return
+    const rect = this.attached?.elements.wheels[key]?.getBoundingClientRect()
+    const across = rect && rect.width > 0 ? (this.pointerX - rect.left) / rect.width : 0.5
+    const share = Math.min(Math.max(across, 0), 1)
+    this.anchor = { key, share, at: this.pointOf(key, share) + this.options.shift.get() }
   }
 
   /** The picker opened or closed (rows above and below only show open), or the motion setting. */
   setState(open: boolean, reduceMotion: boolean) {
     this.open = open
+    if (!open) this.anchor = null
     this.reduceMotion = reduceMotion
     for (const key of wheelKeys) this.reveal(key)
     this.bendTo()
@@ -648,6 +697,7 @@ export class PickerWheels {
           onTurning: (turning) => {
             if (turning) {
               this.turning.add(key)
+              this.keep(key)
               // A scroll caught it mid-roll: the roll is over.
               this.rolls.set(key, (this.rolls.get(key) ?? 0) + 1)
               this.rolling.delete(key)
@@ -663,8 +713,14 @@ export class PickerWheels {
     const onWheel = (event: WheelEvent) => {
       if (event.ctrlKey || !this.open) return
       event.preventDefault()
-      const key = this.wheelAt(event.clientX, true)
-      if (key) this.turners.get(key)?.wheel(event)
+      // A scroll stays on the wheel it started on, though the pointer ends up over another as the
+      // wheel narrows under it.
+      const going = this.scrolling && event.timeStamp - this.scrolling.at < settleAfter
+      const key = going ? this.scrolling?.key : this.wheelAt(event.clientX, true)
+      if (!key) return
+      this.scrolling = { key, at: event.timeStamp }
+      this.pointerX = event.clientX
+      this.turners.get(key)?.wheel(event)
     }
     const onMove = (event: PointerEvent) => {
       const key = this.open ? this.wheelAt(event.clientX, false) : null
