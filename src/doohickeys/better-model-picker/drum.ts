@@ -7,6 +7,9 @@
 // toward the rim. So letters squash toward the top and bottom, as on a real drum. At rest the band
 // in the middle, where the picked rows show, lies flat (`bend` 0): each of its lines shows the same
 // line of the atlas, so the picked rows show undistorted while the rows above and below stay bent.
+// The popover's rim is a lens, as liquid glass's is: in a band along its top and bottom edges each
+// line shows the drum from a little nearer the middle, so a row bulges as it reaches the rim, and
+// its red and blue split from it, one each way, growing toward the edge.
 
 /** How far the camera stands in front of the drum, in radii. Our own, by eye. */
 const cameraDistance = 4
@@ -48,8 +51,13 @@ export function angleAt(y: number) {
  * smaller it shows (`scale`), how many of the surface's own lines it covers (`squash`), and how
  * lit it is (`light`), from 1 facing the camera to 0 at the silhouette, which is at the popover's
  * top and bottom edges.
+ *
+ * Through the rim's lens, a band `rim` deep along each edge: how far into it the line is (`edge`,
+ * 0 at its inner side to 1 at the edge), the height it shows from, pulled toward the middle by up
+ * to `pull` at the edge (`lensY`, flat), and the same on the drum (`lensArc`, `lensSquash`), and how
+ * many of the flat lines it covers there (`lensStretch`, under 1 where it magnifies).
  */
-export function scanlines(count: number, half: number) {
+export function scanlines(count: number, half: number, rim = 0, pull = 0) {
   const radius = half / drumReach
   const lines = {
     y: new Float64Array(count),
@@ -57,18 +65,36 @@ export function scanlines(count: number, half: number) {
     scale: new Float64Array(count),
     squash: new Float64Array(count),
     light: new Float64Array(count),
+    edge: new Float64Array(count),
+    lensY: new Float64Array(count),
+    lensArc: new Float64Array(count),
+    lensSquash: new Float64Array(count),
+    lensStretch: new Float64Array(count),
   }
   const darkAt = Math.cos(horizon)
+  const step = 1e-4
+  const squashAt = (angle: number) => {
+    const slope = (drumY(angle + step) - drumY(angle - step)) / (2 * step)
+    return Math.min(1 / Math.max(slope, 1e-3), 8)
+  }
   for (let line = 0; line < count; line++) {
     const y = ((line + 0.5) / count) * 2 * half - half
     const angle = angleAt(y / radius)
-    const step = 1e-4
-    const slope = (drumY(angle + step) - drumY(angle - step)) / (2 * step)
     lines.y[line] = y
     lines.arc[line] = angle * radius
     lines.scale[line] = drumScale(angle)
-    lines.squash[line] = Math.min(1 / Math.max(slope, 1e-3), 8)
+    lines.squash[line] = squashAt(angle)
     lines.light[line] = Math.max(0, (Math.cos(angle) - darkAt) / (1 - darkAt)) ** lightFalloff
+    // The lens pulls by the square of how far into the rim the line is, so it starts gently.
+    const edge = rim > 0 ? Math.min(Math.max((Math.abs(y) - half + rim) / rim, 0), 1) : 0
+    const lensY = y - Math.sign(y) * pull * edge ** 2
+    const stretch = rim > 0 ? 1 - (2 * pull * edge) / rim : 1
+    const lensAngle = angleAt(lensY / radius)
+    lines.edge[line] = edge
+    lines.lensY[line] = lensY
+    lines.lensArc[line] = lensAngle * radius
+    lines.lensStretch[line] = stretch
+    lines.lensSquash[line] = Math.min(squashAt(lensAngle) * stretch, 8)
   }
   return lines
 }
@@ -107,10 +133,42 @@ export type DrumMetrics = {
   band: number
   /** How long the fade is that cuts a row wider than its wheel. */
   fade: number
+  /** The rim's lens: how deep its band is, how far it pulls at the edge, how far it splits red
+   * and blue at the edge, and how strongly the split colours show there (0 to 1). */
+  rim: number
+  pull: number
+  fringe: number
+  fringeStrength: number
 }
 
-/** A wheel's rows drawn flat at three heights, full, a half and a quarter, for squashed lines. */
-type Atlas = { wheel: DrumWheel; levels: HTMLCanvasElement[]; width: number; pitch: number }
+/**
+ * A wheel's rows drawn flat at three heights, full, a half and a quarter, for squashed lines, and
+ * each again all in red and all in blue, for the rim's split colours.
+ */
+type Atlas = {
+  wheel: DrumWheel
+  levels: HTMLCanvasElement[]
+  red: HTMLCanvasElement[]
+  blue: HTMLCanvasElement[]
+  width: number
+  pitch: number
+}
+
+/** The split colours: a warm red and a cool blue, our own by eye. */
+const fringeRed = 'rgb(255, 48, 48)'
+const fringeBlue = 'rgb(48, 120, 255)'
+
+/** `image`'s ink all in `colour`, its coverage kept. */
+function tinted(image: HTMLCanvasElement, colour: string) {
+  const made = canvas(image.width, image.height)
+  const context = made.getContext('2d')
+  if (!context) return made
+  context.drawImage(image, 0, 0)
+  context.globalCompositeOperation = 'source-in'
+  context.fillStyle = colour
+  context.fillRect(0, 0, made.width, made.height)
+  return made
+}
 
 const canvas = (width: number, height: number) => {
   const made = document.createElement('canvas')
@@ -140,7 +198,9 @@ function drawAtlas(wheel: DrumWheel, dpr: number): Atlas {
     }
     levels.push(below)
   }
-  return { wheel, levels, width, pitch }
+  const red = levels.map((level) => tinted(level, fringeRed))
+  const blue = levels.map((level) => tinted(level, fringeBlue))
+  return { wheel, levels, red, blue, width, pitch }
 }
 
 /** Draws the wheels onto the drum, into `target`, a canvas the popover's size. */
@@ -156,6 +216,8 @@ export class Drum {
   private bent = new Float64Array(0)
   /** How far each line is inside the middle band (1 inside, 0 outside, soft at its edges). */
   private inBand = new Float64Array(0)
+  /** How far open the picker is this frame (0 to 1): the rim's lens comes in with it. */
+  private grown = 0
   private atlases = new Map<string, { now: Atlas | null; before: Atlas | null; from: number }>()
 
   constructor(target: HTMLCanvasElement) {
@@ -166,9 +228,19 @@ export class Drum {
   setMetrics(metrics: DrumMetrics) {
     const same =
       this.metrics &&
-      (['width', 'height', 'dpr', 'band', 'fade'] as const).every(
-        (key) => this.metrics?.[key] === metrics[key],
-      )
+      (
+        [
+          'width',
+          'height',
+          'dpr',
+          'band',
+          'fade',
+          'rim',
+          'pull',
+          'fringe',
+          'fringeStrength',
+        ] as const
+      ).every((key) => this.metrics?.[key] === metrics[key])
     if (same) return
     this.metrics = metrics
     const width = Math.ceil(metrics.width * metrics.dpr)
@@ -177,7 +249,7 @@ export class Drum {
     this.target.height = height
     this.flat = canvas(width, height)
     this.scratch = canvas(width, height)
-    this.lines = scanlines(height, metrics.height / 2)
+    this.lines = scanlines(height, metrics.height / 2, metrics.rim, metrics.pull)
     this.inked = new Uint8Array(height)
     this.bent = new Float64Array(height)
     this.inBand = new Float64Array(height)
@@ -218,6 +290,7 @@ export class Drum {
     if (!metrics || !lines || !flat || !scratch || !target || !flatContext) return
     flatContext.clearRect(0, 0, flat.width, flat.height)
     this.inked.fill(0)
+    this.grown = grown
     for (let line = 0; line < this.bent.length; line++)
       this.bent[line] = grown * (1 + (bend - 1) * this.inBand[line])
     for (const [key, frame] of frames) {
@@ -254,9 +327,10 @@ export class Drum {
   /**
    * Draws one wheel's rows bent down the drum, flat across, into `into`: line by line, from the row
    * of its atlas that the drum's surface shows there, at that line's light, then cut at the
-   * wheel's right edge, rows wider than it fading out over `fade` before it, the more the further
-   * they overflow: none for a row that just fits, all the way for one cut by `fade` or more, so a
-   * wheel widening to fit its row takes the fade off as it goes rather than at the end. Flat (the
+   * wheel's right edge, rows wider than it fading out to nothing at the edge, over as long as they
+   * overflow up to `fade`: a row that just fits fades over nothing, one cut by `fade` or more over
+   * all of it, so a wheel widening to fit its row shortens the fade as it goes rather than taking
+   * it off at the end, and a cut row never ends in a hard edge. Flat (the
    * picker not yet grown), the rows above and below the band fade evenly to nothing at its top and
    * bottom.
    */
@@ -278,12 +352,16 @@ export class Drum {
     const half = metrics.height / 2
     context.clearRect(0, 0, scratch.width, scratch.height)
     // Runs of lines showing a row wider than the wheel, to fade at its edge: each run's row, and
-    // how strongly it fades.
-    const wide: { from: number; to: number; row: number; strength: number }[] = []
+    // how long its fade is.
+    const wide: { from: number; to: number; row: number; length: number }[] = []
     for (let line = 0; line < lines.y.length; line++) {
       const y = lines.y[line]
       const bend = this.bent[line]
-      const arc = y + (lines.arc[line] - y) * bend
+      // Through the rim's lens, which comes in as the picker opens: flat, then on the drum.
+      const grown = this.grown
+      const lensY = y + (lines.lensY[line] - y) * grown
+      const drumArc = lines.arc[line] + (lines.lensArc[line] - lines.arc[line]) * grown
+      const arc = lensY + (drumArc - lensY) * bend
       const lit = lines.light[line]
       const inBand = this.inBand[line]
       const flatFade = Math.min(Math.max((half - Math.abs(y)) / (half - band), 0), 1)
@@ -295,15 +373,56 @@ export class Drum {
       const row = Math.floor(source / pitch)
       if (row < 0 || row >= wheel.rows.length || source - row * pitch > wheel.rowHeight + 1)
         continue
-      const squash = 1 + (lines.squash[line] - 1) * bend
+      const flatSquash = 1 + (lines.lensStretch[line] - 1) * grown
+      const drumSquash = lines.squash[line] + (lines.lensSquash[line] - lines.squash[line]) * grown
+      const squash = flatSquash + (drumSquash - flatSquash) * bend
       const level = squash > 3 ? 2 : squash > 1.5 ? 1 : 0
-      const image = levels[level]
       const shrink = 2 ** level
       const sourceHeight = Math.max(squash / shrink, 1 / shrink)
       const sourceY = (source * dpr) / shrink - sourceHeight / 2
-      context.globalAlpha = alpha
+      const sourceWidth = width * dpr
       this.inked[line] = 1
-      context.drawImage(image, 0, sourceY, width * dpr, sourceHeight, 0, line, width * dpr, 1)
+      // The split colours first, under the row: blue bends more than red, so it shows from nearer
+      // the middle, red from further out.
+      const edge = lines.edge[line] * grown
+      if (edge > 0) {
+        const split = ((metrics.fringe * edge ** 2 * dpr) / shrink) * Math.sign(y)
+        context.globalAlpha = alpha * metrics.fringeStrength * edge
+        context.drawImage(
+          atlas.blue[level],
+          0,
+          sourceY - split,
+          sourceWidth,
+          sourceHeight,
+          0,
+          line,
+          sourceWidth,
+          1,
+        )
+        context.drawImage(
+          atlas.red[level],
+          0,
+          sourceY + split,
+          sourceWidth,
+          sourceHeight,
+          0,
+          line,
+          sourceWidth,
+          1,
+        )
+      }
+      context.globalAlpha = alpha
+      context.drawImage(
+        levels[level],
+        0,
+        sourceY,
+        sourceWidth,
+        sourceHeight,
+        0,
+        line,
+        sourceWidth,
+        1,
+      )
       const overflow = wheel.widths[row] - width
       if (overflow > 0.01) {
         const last = wide.at(-1)
@@ -313,23 +432,21 @@ export class Drum {
             from: line,
             to: line + 1,
             row,
-            strength: Math.min(overflow / metrics.fade, 1),
+            length: Math.min(overflow, metrics.fade),
           })
       }
     }
     context.globalAlpha = 1
     if (wide.length > 0) {
       const end = width * dpr
-      const gradient = context.createLinearGradient(end - metrics.fade * dpr, 0, end, 0)
-      gradient.addColorStop(0, 'rgba(0, 0, 0, 0)')
-      gradient.addColorStop(1, 'rgba(0, 0, 0, 1)')
       context.globalCompositeOperation = 'destination-out'
-      context.fillStyle = gradient
-      for (const { from, to, strength } of wide) {
-        context.globalAlpha = strength
+      for (const { from, to, length } of wide) {
+        const gradient = context.createLinearGradient(end - length * dpr, 0, end, 0)
+        gradient.addColorStop(0, 'rgba(0, 0, 0, 0)')
+        gradient.addColorStop(1, 'rgba(0, 0, 0, 1)')
+        context.fillStyle = gradient
         context.fillRect(0, from, end, to - from)
       }
-      context.globalAlpha = 1
       context.globalCompositeOperation = 'source-over'
     }
     into.drawImage(
