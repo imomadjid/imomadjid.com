@@ -128,8 +128,12 @@ const pushedFor = (stretch: number) =>
   (stretchReach / 0.55) * (1 / (1 - Math.min(stretch, 0.99 * stretchReach) / stretchReach) - 1)
 /** The most one wheel event pushes, in rows, so a jump in a stream doesn't fling the wheel. */
 const pushMost = 2
-/** A stretch that has come down to this (rows), a third of a pixel, is over. */
-const pushOver = 0.02
+/**
+ * A stretch that has come down to this (rows) is over: 0.08 pt, half a pixel on a 2× screen. At
+ * 0.02 the last 0.8 pt went in one frame, a pop at the end of every bounce in Imo's recording; the
+ * bounce now runs about 0.18 s longer to get here.
+ */
+const pushOver = 0.002
 /** Wheel events further apart than this, in ms, are separate scrolls (WebKit and Chrome 100). */
 const streamGap = 120
 /** A stream is momentum once this many events in a row haven't grown, to under `fadeTo` of its biggest. */
@@ -452,14 +456,21 @@ export class PickerWheels {
       }
       if (changed) {
         // The new list fades in over the old as it rolls in by a row, the way the turned wheel
-        // went, unless its row reads the same; the old one rolls out with it, in its column at its
-        // own width.
+        // went; the old one rolls out with it, in its column at its own width. Where its row reads
+        // the same it just stands in: two of the same row crossing dimmed it for 150 ms ("5.5" as
+        // Opus's versions gave way to Haiku's), and only this wheel's row shows while another turns.
+        const was = before ? itemsOf(before)[key][Math.round(from)] : undefined
+        if (was === rows[index]) {
+          this.leaving.delete(key)
+          values.fade.jump(1)
+          values.position.jump(index)
+          continue
+        }
         values.fade.jump(0)
         animate(values.fade, 1, { ...listSwap, delay })
-        const was = before ? itemsOf(before)[key][Math.round(from)] : undefined
-        const start = was === rows[index] ? index : index - Math.sign(direction || 1)
+        const start = index - Math.sign(direction || 1)
         this.leaving.set(key, { from, start, width: values.width.get() })
-        if (start === index || this.reduceMotion) values.position.jump(index)
+        if (this.reduceMotion) values.position.jump(index)
         else this.roll(key, index, start, delay)
       } else if (Math.round(from) !== index) {
         if (this.reduceMotion) values.position.jump(index)
@@ -934,7 +945,10 @@ export class PickerWheels {
         this.stopTurning(key, atEnd ? end : Math.round(base))
       }
       const bounce = (rowsPerSecond: number) => {
-        from = stretch()
+        // The bounce eases its stretch through a tanh, so it starts from the stretch that eases to
+        // where the wheel is: from the stretch itself, it dropped 1.2 pt the frame a push handed
+        // over and then stalled, a hitch after the peak in Imo's recording.
+        from = stretchReach * Math.atanh(Math.min(stretch(), 0.99 * stretchReach) / stretchReach)
         speed = rowsPerSecond
         elapsed = 0
         mode = 'bounce'
