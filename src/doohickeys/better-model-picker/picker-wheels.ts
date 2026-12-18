@@ -132,6 +132,9 @@ const pushMost = 2
 const pushOver = 0.02
 /** Wheel events further apart than this, in ms, are separate scrolls (WebKit and Chrome 100). */
 const streamGap = 120
+/** A stream is momentum once this many events in a row haven't grown, to under `fadeTo` of its biggest. */
+const fadeRun = 5
+const fadeTo = 0.75
 /** A lone event's delta counts as spread over this (s), for its speed. */
 const loneSpan = 0.1
 const bounceAmplitude = 0.31
@@ -901,11 +904,13 @@ export class PickerWheels {
       let elapsed = 0
       let running = false
       let still = true
-      // The wheel stream: which way, when its last event came, its last three sizes, its biggest,
-      // and whether it has bounced, after which the rest of it is ignored.
+      // The wheel stream: which way, when its last event came, its last event's size, how many
+      // events in a row have been no bigger than the one before, its biggest, and whether it has
+      // bounced, after which the rest of it is ignored.
       let streamWay = 0
       let streamAt = -Infinity
-      let sizes: number[] = []
+      let last = 0
+      let shrinking = 0
       let biggest = 0
       let bounced = false
       const stretch = () =>
@@ -994,16 +999,18 @@ export class PickerWheels {
         const gap = event.timeStamp - streamAt
         // A momentum's tail can stall for a moment but never comes back bigger: a stream that has
         // bounced carries on through a pause, unless the scroll pushes harder than its last event.
-        const carriesOn = bounced && gap < 1000 && pixels <= (sizes.at(-1) ?? 0) * 1.1
+        const carriesOn = bounced && gap < 1000 && pixels <= last * 1.1
         const lone = way !== streamWay || (gap > streamGap && !carriesOn)
         if (lone) {
           streamWay = way
-          sizes = []
+          last = 0
+          shrinking = 0
           biggest = 0
           bounced = false
         }
         streamAt = event.timeStamp
-        sizes = [...sizes.slice(-2), pixels]
+        shrinking = last > 0 && pixels <= last ? shrinking + 1 : 0
+        last = pixels
         biggest = Math.max(biggest, pixels)
         if (this.reduceMotion) return
         const range = scroller.scrollHeight - scroller.clientHeight
@@ -1013,13 +1020,11 @@ export class PickerWheels {
         // Rows a second: a lone event's delta over `loneSpan`, otherwise over the gap since the
         // stream's last event.
         const rate = rows / (lone ? loneSpan : Math.max(gap, 4) / 1000)
-        // Fading: three events, each no bigger than the one before, well under the stream's
-        // biggest.
-        const fading =
-          sizes.length === 3 &&
-          sizes[2] <= sizes[1] &&
-          sizes[1] <= sizes[0] &&
-          pixels < 0.85 * biggest
+        // Fading: `fadeRun` events in a row, each no bigger than the one before, down to under
+        // `fadeTo` of the stream's biggest. Momentum fades like that, smoothly, event after event;
+        // fingers wobble (three in a row under 0.85 of the biggest took a push for momentum
+        // within 50 ms and dropped it).
+        const fading = shrinking >= fadeRun && pixels < fadeTo * biggest
         if (side !== way) {
           side = way
           mode = null
