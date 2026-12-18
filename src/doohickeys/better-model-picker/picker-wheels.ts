@@ -83,6 +83,32 @@ const land = toMotion(swiftui.snappy)
  */
 const scrollQuiet = 120
 
+/**
+ * The give past either end (Imo: "can it have like "elasticity" like i can scroll a bit over and
+ * like "snap back""): each scroller has this much empty scroll, in snap points, before its first
+ * row and after its last, with no snap point in it, so a scroll can run on into it and the
+ * browser's mandatory snap pulls the wheel back to the end row once it ends. The browser's own
+ * bounce at an end happens on the unseen scroller, which the drum doesn't see.
+ */
+export const endSlack = 1
+/** How far past an end the wheel shows at most, in rows. Our own, by eye. */
+const endReach = 0.5
+
+/**
+ * Where a wheel of `count` rows shows when its scroller has scrolled `scroll` snap points: its
+ * row, or past an end, less the further it goes into the slack (an ease-out, moving with the
+ * scroll at first and coming to a stop at `endReach` as the slack runs out), so it gives like a
+ * rubber band.
+ */
+export function shownAt(scroll: number, count: number) {
+  const raw = scroll - endSlack
+  const last = Math.max(0, count - 1)
+  const give = (past: number) => endReach * (1 - (1 - Math.min(past / endSlack, 1)) ** 2)
+  if (raw < 0) return -give(-raw)
+  if (raw > last) return last + give(raw - last)
+  return raw
+}
+
 /** A list going out: the row it showed, the row the new list rolls in from, and its width. */
 type Leaving = { from: number; start: number; width: number }
 
@@ -401,7 +427,7 @@ export class PickerWheels {
   private syncScroller(key: WheelKey) {
     const scroller = this.attached?.elements.scrollers[key]
     if (!scroller?.clientHeight || !this.shown || this.turning.has(key)) return
-    const top = Math.max(0, this.shown[key]) * scroller.clientHeight
+    const top = (Math.max(0, this.shown[key]) + endSlack) * scroller.clientHeight
     // Kept even when it's there already: a list that shrank had the browser clamp its scroll.
     this.synced.set(key, top)
     if (Math.abs(scroller.scrollTop - top) >= 1) scroller.scrollTop = top
@@ -819,7 +845,7 @@ export class PickerWheels {
         window.clearTimeout(quiet)
         if (!this.turning.has(key)) return
         const count = itemsOf(this.shown ?? firstPick)[key].length
-        const row = Math.round(scroller.scrollTop / scroller.clientHeight)
+        const row = Math.round(scroller.scrollTop / scroller.clientHeight - endSlack)
         this.stopTurning(key, Math.min(Math.max(row, 0), Math.max(0, count - 1)))
       }
       const scrolled = () => {
@@ -830,7 +856,8 @@ export class PickerWheels {
         this.synced.delete(key)
         if (!scroller.clientHeight) return
         if (!this.turning.has(key)) this.startTurning(key)
-        values.position.set(top / scroller.clientHeight)
+        const count = itemsOf(this.shown ?? firstPick)[key].length
+        values.position.set(shownAt(top / scroller.clientHeight, count))
         if (!Reflect.has(window, 'onscrollend')) {
           window.clearTimeout(quiet)
           quiet = window.setTimeout(ended, scrollQuiet)
