@@ -129,6 +129,20 @@ disagreed with each other. Google's model docs had moved from ai.google.dev to a
   settles it. A list that changes under a wheel (a new tier's versions) brings its width in on the
   picker's 0.35 s spring, and when the lab swaps the name's order, the tier and version columns
   slide past each other on it.
+- **The wheel under the pointer stays put** (Imo: "lock the origin of the width animation ... so
+  i can always scroll without moving my mouse"). Centred on the pill, the popover moved every
+  wheel whenever the content's width changed, so after a few rows the pointer was over the
+  neighbouring wheel and had to chase the one it was turning. Now a scroll keeps the point of its
+  wheel under the pointer where it is, and the content grows and shrinks around that point. First
+  it kept the wheel's left edge, where its rows start; Imo asked for the point under the pointer
+  instead: with the pointer in a wheel's middle it grows both ways alike, and a quarter of the way
+  across, the new row's quarter mark lands under the pointer. The popover slides across by
+  however much that takes (`shift`), through the wheels after it turning to match and a lab's
+  columns swapping too. Each scroll keeps the point it starts on, from where the popover is then,
+  so moving to another wheel never jumps. The popover stays where it slid while open and slides
+  home onto the pill as it closes, on the closing spring. A scroll also stays on the wheel it
+  started on until it lands (60 ms with no event), though the pointer ends up over another as its
+  wheel narrows.
 
 ## Turning the wheels
 
