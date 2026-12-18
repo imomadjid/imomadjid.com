@@ -185,8 +185,9 @@ feel physical: real springs and elasticity.
     and bottom edges, so nothing passes the popover;
   - the light falls off as a power of 1.5, because with a plain falloff the rows near the rim
     looked too bright.
-  - the logos sit 8 pt apart and the words 2 pt, since a logo fills its row where a word's letters
-    leave room above and below.
+  - the logos sit 14 pt apart and the words 8 pt, since a logo fills its row where a word's
+    letters leave room above and below. They started at 8 and 2; Imo asked for more gap between
+    the items within each wheel.
 - **Shimmer.** Squashed lines sample several lines of the source at once, which shimmers as the
   wheel rolls. So each wheel is also drawn at half and a quarter height, and each line picks the
   copy that matches how squashed it is, like mipmaps.
