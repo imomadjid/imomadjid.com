@@ -107,6 +107,15 @@ disagreed with each other. Google's model docs had moved from ai.google.dev to a
   column's edge, fading out over the 0.75 em before it, never an ellipsis. Only the rows that
   actually overflow get the fade (measured). The alternative was every column as wide as its widest
   row: nothing cut, but gaps beside short words ("High" in a column sized for "Extra high").
+- **The width follows the turn** (Imo, after trying it): at first a column, the popover and the
+  pill only changed width once a wheel had landed, so a longer row rolled in cut and was uncovered
+  afterwards. Now a wheel's width goes from one row's width to the next's as it turns between
+  them, row by row with the scroll, no spring of its own: turning toward a longer name widens
+  everything as if the cut were being taken off, and turning toward a shorter one narrows it,
+  cutting the name being left a little more as it goes. The scroll's own landing spring then
+  settles it. A list that changes under a wheel (a new tier's versions) brings its width in on the
+  picker's 0.35 s spring, and when the lab swaps the name's order, the tier and version columns
+  slide past each other on it.
 
 ## Turning the wheels
 

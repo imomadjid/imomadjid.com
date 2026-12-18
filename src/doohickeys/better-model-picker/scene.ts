@@ -105,10 +105,11 @@ export const fitted = { width: 340, height: 360 } as const
  * whose silhouette is at the popover's top and bottom edges, so nothing passes the popover. The
  * picked row always shows in the band `band` either side of the middle, which lies flat at rest
  * and bends onto the drum only while a wheel turns; the rows above and below come in while the
- * wheel is hovered or turning, dimming to nothing toward the rim. A row wider than its wheel (the
- * picked row's width) is cut at the wheel's edge, fading out over the `fade` em before it rather
- * than ending in an ellipsis. The drum's canvas is `canvasWidth` across, wider
- * than any popover, and the popover's height.
+ * wheel is hovered or turning, dimming to nothing toward the rim. A wheel is as wide as its row at
+ * its position, going from one row's width to the next's as it turns; a row wider than its wheel
+ * is cut at the wheel's edge, fading out over the `fade` em before it rather than ending in an
+ * ellipsis. The drum's canvas is `canvasWidth` across, wider than any popover, and the popover's
+ * height.
  */
 export const wheelRow = {
   height: 32,

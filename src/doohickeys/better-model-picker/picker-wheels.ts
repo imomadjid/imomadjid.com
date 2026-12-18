@@ -13,7 +13,8 @@ import { spring, toMotion } from '#/lib/transition'
 
 // The Better Model Picker's wheels (src/doohickeys/better-model-picker/hero.tsx): what each one
 // shows and where, drawn on the drum (`drum.ts`), turned by a scroll (`wheel-physics.ts`), ticking
-// as each row passes the middle, and each picked row's width setting the popover's.
+// as each row passes the middle, and each row's width, as the wheel turns through it, setting the
+// popover's.
 
 export type WheelKey = 'lab' | 'tier' | 'version' | 'effort'
 const wheelKeys: readonly WheelKey[] = ['lab', 'tier', 'version', 'effort']
@@ -26,34 +27,41 @@ type Place = { x: number; width: number }
  * Where each wheel sits across the open content, from its left edge, and how wide the content is,
  * in points, as the DOM lays it out: the logo, 12 apart the model's name (its tier and version in
  * the order the lab writes them, a quarter em apart), and 12 apart its effort, if it has one.
- * `measure` gives a row's width.
+ * `widths` are the name's and the effort's widths now, `versionFirst` how far the name has gone
+ * over to the version first (0 to 1, between two labs), and `effortGap` how much of the gap before
+ * the effort shows (0 to 1, as a model with no effort comes or goes).
  */
-function layoutOf(pick: Pick, measure: (key: TextKey, text: string) => number) {
-  const items = itemsOf(pick)
+function layoutOf(widths: Record<TextKey, number>, versionFirst: number, effortGap: number) {
   const { gap, nameGap, fontSize } = popoverContent
-  const widths = {
-    tier: measure('tier', items.tier[pick.tier]),
-    version: measure('version', items.version[pick.version]),
-  }
-  const [first, second] = labs[pick.lab].versionFirst
-    ? (['version', 'tier'] as const)
-    : (['tier', 'version'] as const)
   const lab: Place = { x: 0, width: wheelRow.height }
-  const name = [{ x: lab.width + gap, width: widths[first] }]
-  name.push({ x: name[0].x + name[0].width + nameGap * fontSize, width: widths[second] })
-  const nameEnd = name[1].x + name[1].width
-  const effortText = items.effort[pick.effort]
-  const effortWidth = effortText === undefined ? 0 : measure('effort', effortText)
-  const effort: Place =
-    effortText === undefined ? { x: nameEnd, width: 0 } : { x: nameEnd + gap, width: effortWidth }
-  const [tier, version] = first === 'tier' ? name : [name[1], name[0]]
+  const nameStart = lab.width + gap
+  const between = nameGap * fontSize
+  const tierFirst = { tier: nameStart, version: nameStart + widths.tier + between }
+  const versionAhead = { version: nameStart, tier: nameStart + widths.version + between }
+  const mix = (a: number, b: number) => a + (b - a) * versionFirst
+  const tier: Place = { x: mix(tierFirst.tier, versionAhead.tier), width: widths.tier }
+  const version: Place = { x: mix(tierFirst.version, versionAhead.version), width: widths.version }
+  const nameEnd = nameStart + widths.tier + between + widths.version
+  const effort: Place = { x: nameEnd + gap * effortGap, width: widths.effort }
   const places = { lab, tier, version, effort } satisfies Record<WheelKey, Place>
   return { places, width: effort.x + effort.width }
 }
 
+/** The width of a wheel's row at `position` (rows), between two rows as it turns between them. */
+export function widthAt(widths: readonly number[], position: number) {
+  if (widths.length === 0) return 0
+  const last = widths.length - 1
+  const at = Math.min(Math.max(position, 0), last)
+  const row = Math.floor(at)
+  const next = widths[Math.min(row + 1, last)]
+  return widths[row] + (next - widths[row]) * (at - row)
+}
+
 /**
- * How the wheels move on their own: the popover's width and each wheel's place following the pick,
- * on the picker's own spring (0.35 s, no bounce, as it opens on); a wheel's rows fading in as it's
+ * How the wheels move on their own: a wheel's width going from an old list's to a new one's, and
+ * the name's columns swapping, on the picker's own spring (0.35 s, no bounce, as it opens on); as a
+ * wheel turns its width follows it, row by row, with no spring of its own; a wheel's rows fading in
+ * as it's
  * hovered or turned over 200 ms on an ease-out, as a state swap; and a new list over the old one
  * quicker, over 150 ms, as the new rolls in, so the two cross only briefly. Our own timings.
  */
@@ -111,6 +119,10 @@ async function geminiSvg() {
   return response.text()
 }
 
+/** A text wheel's rows' widths, before any are measured. */
+type ListWidths = { rows: readonly number[]; before: number; had: boolean }
+const listOf = (): ListWidths => ({ rows: [], before: 0, had: false })
+
 /** The picker's wheels: their motion values, and once attached, the drum that draws them. */
 export class PickerWheels {
   readonly values: Record<WheelKey, Values>
@@ -129,6 +141,18 @@ export class PickerWheels {
   private hovered: WheelKey | null = null
   private turning = new Set<WheelKey>()
   private placed = false
+  /**
+   * Each text wheel's rows' widths, in points (`rows`), and, from the list before it, the width it
+   * showed and whether it had any rows: `morph` (0 to 1) goes from that width to this list's.
+   */
+  private lists = { tier: listOf(), version: listOf(), effort: listOf() }
+  private morph = {
+    tier: motionValue(1),
+    version: motionValue(1),
+    effort: motionValue(1),
+  }
+  /** How far the name has gone over to the version first (0 to 1), as OpenAI and Google write. */
+  private versionFirst = motionValue(0)
   private attached: {
     elements: Elements
     drum: Drum
@@ -256,6 +280,10 @@ export class PickerWheels {
     const attached = this.attached
     const moving = Boolean(attached?.ready && before && this.placed)
     const items = itemsOf(pick)
+    this.measureLists(pick, moving)
+    const versionFirst = labs[pick.lab].versionFirst ? 1 : 0
+    if (moving && !this.reduceMotion) animate(this.versionFirst, versionFirst, follow)
+    else this.versionFirst.jump(versionFirst)
     for (const key of wheelKeys) {
       const values = this.values[key]
       const rows = items[key]
@@ -281,26 +309,69 @@ export class PickerWheels {
         else turner.rollTo(index, index - Math.sign(direction || 1))
       } else if (Math.round(values.position.get()) !== index) turner.rollTo(index)
     }
-    this.place(pick, moving)
+    this.placed = Boolean(attached?.ready)
+    this.relayout()
   }
 
-  /** Sets each wheel's place and the content's width for `pick`, on a spring if `moving`. */
-  private place(pick: Pick, moving: boolean) {
-    const attached = this.attached
-    if (!attached?.ready) return
-    const { places, width } = layoutOf(pick, this.measurer())
-    const { pt } = attached
-    const go = (value: MotionValue<number>, to: number) => {
-      if (!moving || this.reduceMotion) value.jump(to)
-      else animate(value, to, follow)
+  /**
+   * Measures each text wheel's rows for `pick`. A list that changed while `moving` keeps the old
+   * one's widths, at the row it stayed at, for its width to go from on the spring.
+   */
+  private measureLists(pick: Pick, moving: boolean) {
+    if (!this.attached?.ready) return
+    const measure = this.measurer()
+    const items = itemsOf(pick)
+    for (const key of ['tier', 'version', 'effort'] as const) {
+      const list = this.lists[key]
+      const rows = items[key].map((row) => measure(key, row))
+      const same = rows.length === list.rows.length && rows.every((w, i) => w === list.rows[i])
+      if (same) continue
+      if (moving && !this.reduceMotion) {
+        list.before = this.widthOf(key)
+        list.had = this.hasRows(key) > 0.5
+        this.morph[key].jump(0)
+        animate(this.morph[key], 1, follow)
+      } else this.morph[key].jump(1)
+      list.rows = rows
     }
+  }
+
+  /** How wide a text wheel shows now, in points: its row's at its position, from the old list's. */
+  private widthOf(key: TextKey) {
+    const list = this.lists[key]
+    const now = widthAt(list.rows, this.values[key].position.get())
+    return list.before + (now - list.before) * this.morph[key].get()
+  }
+
+  /** Whether a text wheel has rows (0 to 1, as it goes from the old list's to the new one's). */
+  private hasRows(key: TextKey) {
+    const list = this.lists[key]
+    const had = list.had ? 1 : 0
+    return had + ((list.rows.length > 0 ? 1 : 0) - had) * this.morph[key].get()
+  }
+
+  /**
+   * Places the wheels and sizes the content for where they are now: each text wheel as wide as
+   * its row at its position, so a turn toward a longer row widens it (and the popover and the
+   * pill) as it goes, uncovering the row's cut end, and one toward a shorter row narrows it,
+   * cutting the row it leaves.
+   */
+  private relayout() {
+    const attached = this.attached
+    if (!attached?.ready || !this.placed) return
+    const widths = {
+      tier: this.widthOf('tier'),
+      version: this.widthOf('version'),
+      effort: this.widthOf('effort'),
+    }
+    const { places, width } = layoutOf(widths, this.versionFirst.get(), this.hasRows('effort'))
+    const { pt } = attached
     for (const key of wheelKeys) {
       // From the content's middle, in layout px, where the drum's middle is.
-      go(this.values[key].x, (places[key].x - width / 2) * pt)
-      go(this.values[key].width, places[key].width * pt)
+      this.values[key].x.jump((places[key].x - width / 2) * pt)
+      this.values[key].width.jump(places[key].width * pt)
     }
-    go(this.options.contentWidth, width)
-    this.placed = true
+    this.options.contentWidth.jump(width)
   }
 
   /** The picker opened or closed (rows above and below only show open), or the motion setting. */
@@ -407,7 +478,10 @@ export class PickerWheels {
         drum.setWheel(key, wheel, this.values[key].position.get(), true)
         this.shownRows.set(key, itemsOf(pick)[key].join('\n'))
       }
-      this.place(pick, false)
+      this.placed = true
+      this.measureLists(pick, false)
+      this.versionFirst.jump(labs[pick.lab].versionFirst ? 1 : 0)
+      this.relayout()
       schedule()
     }
     size()
@@ -456,7 +530,16 @@ export class PickerWheels {
     })
 
     // Every move redraws, and a row passing the middle under a scroll ticks.
-    const unsubscribe = [grown.on('change', schedule), this.bend.on('change', schedule)]
+    const relayout = () => this.relayout()
+    const unsubscribe = [
+      grown.on('change', schedule),
+      this.bend.on('change', schedule),
+      this.versionFirst.on('change', relayout),
+    ]
+    for (const key of ['tier', 'version', 'effort'] as const) {
+      unsubscribe.push(this.values[key].position.on('change', relayout))
+      unsubscribe.push(this.morph[key].on('change', relayout))
+    }
     let lastTick = 0
     for (const key of wheelKeys) {
       const values = this.values[key]
