@@ -6,7 +6,10 @@
 // restyling and repainting under the view. Only endless loops hold: an entrance still running under
 // a doohickey opened on load plays on, or the page would wait blank for it as the view closes. They
 // hold through the Web Animations API rather than a stylesheet rule on the column, which would
-// restyle all of its 2,000 elements (flight.ts's inertPage). flight.ts sets it.
+// restyle all of its 2,000 elements (flight.ts's inertPage), and a CSS loop that starts while
+// covered (a direct visit covers the page before the About section has started its own) is held
+// as it starts. The About section's JS loops and timers follow it through `useOnScreen` and
+// `useFrames` (src/components/about/shared/on-screen.ts). flight.ts sets it.
 
 let covered = false
 const listeners = new Set<() => void>()
@@ -25,23 +28,34 @@ export function coverPage(next: boolean) {
 }
 
 let held: Animation[] = []
+let column: Element | null = null
 
-function holdLoops(hold: boolean) {
-  if (!hold) {
+const endless = (animation: Animation) =>
+  animation.playState === 'running' && animation.effect?.getComputedTiming().iterations === Infinity
+
+function hold(animations: Animation[]) {
+  for (const animation of animations.filter(endless)) {
+    animation.pause()
+    held.push(animation)
+  }
+}
+
+const onStart = (event: Event) => {
+  if (event.target instanceof Element) hold(event.target.getAnimations())
+}
+
+function holdLoops(on: boolean) {
+  if (!on) {
+    column?.removeEventListener('animationstart', onStart, true)
+    column = null
     for (const animation of held) if (animation.playState === 'paused') animation.play()
     held = []
     return
   }
-  const column = document.querySelector('[data-sunlit-anchor]')
+  column = document.querySelector('[data-sunlit-anchor]')
   if (!column) return
-  held = column
-    .getAnimations({ subtree: true })
-    .filter(
-      (animation) =>
-        animation.playState === 'running' &&
-        animation.effect?.getComputedTiming().iterations === Infinity,
-    )
-  for (const animation of held) animation.pause()
+  hold(column.getAnimations({ subtree: true }))
+  column.addEventListener('animationstart', onStart, true)
 }
 
 /** Calls `listener` whenever the page is covered or uncovered; returns the unsubscribe. */

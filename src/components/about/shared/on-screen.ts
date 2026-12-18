@@ -1,20 +1,31 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import type { RefObject } from 'react'
 
-// Ambient motion runs only where someone can see it: on screen, in a showing tab. Treatments
-// that move by themselves gate on `useOnScreen` (CSS animations, timers) or drive their frames
-// with `useFrames`, which stops its loop off screen and in a hidden tab without being asked.
+import { onPageCover, pageCovered } from '#/lib/page-cover'
+
+// Ambient motion runs only where someone can see it: on screen, in a showing tab, with no
+// doohickey open over the page (`src/lib/page-cover.ts`). Treatments that move by themselves gate
+// on `useOnScreen` (CSS animations, timers) or drive their frames with `useFrames`, which stops
+// its loop off screen, in a hidden tab and under a doohickey without being asked.
 // Neither checks reduced motion: hold the still state with `useCalm` as well.
 
 const visibleTab = () => document.visibilityState === 'visible'
 
 /**
- * Whether `ref`'s element is within `margin` of the viewport in a showing tab. False on the
- * server and until the first observation.
+ * Whether `ref`'s element is within `margin` of the viewport in a showing tab, uncovered. False
+ * on the server and until the first observation.
  */
 export function useOnScreen(ref: RefObject<Element | null>, margin = '48px') {
   const [inView, setInView] = useState(false)
   const [tabShown, setTabShown] = useState(true)
+  const covered = useSyncExternalStore(onPageCover, pageCovered, () => false)
   useEffect(() => {
     const element = ref.current
     if (!element) return
@@ -31,12 +42,12 @@ export function useOnScreen(ref: RefObject<Element | null>, margin = '48px') {
       document.removeEventListener('visibilitychange', onVisibility)
     }
   }, [ref, margin])
-  return inView && tabShown
+  return inView && tabShown && !covered
 }
 
 /**
  * Calls `frame` every animation frame while `ref`'s element is near the viewport in a showing
- * tab and `enabled` holds, with the seconds since the last frame (at most 1/30, so a stall
+ * tab, uncovered, and `enabled` holds, with the seconds since the last frame (at most 1/30, so a stall
  * doesn't jump) and the seconds it has run in all. `frame` returns false once nothing moves,
  * which puts the loop to sleep until the returned `wake` is called (from a pointer handler, say).
  */
@@ -68,7 +79,7 @@ export function useFrames(
       else raf = requestAnimationFrame(tick)
     }
     const sync = () => {
-      const run = near && visibleTab() && !asleep
+      const run = near && visibleTab() && !pageCovered() && !asleep
       if (run && !raf) {
         last = performance.now()
         raf = requestAnimationFrame(tick)
@@ -86,6 +97,7 @@ export function useFrames(
     )
     observer.observe(element)
     document.addEventListener('visibilitychange', sync)
+    const uncover = onPageCover(sync)
     wakeLoop.current = () => {
       asleep = false
       sync()
@@ -93,6 +105,7 @@ export function useFrames(
     return () => {
       observer.disconnect()
       document.removeEventListener('visibilitychange', sync)
+      uncover()
       cancelAnimationFrame(raf)
       wakeLoop.current = () => {}
     }
