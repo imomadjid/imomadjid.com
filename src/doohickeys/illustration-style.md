@@ -16,7 +16,8 @@ These rules came out of the Pseudo Glass hero. They aren't about glass: whatever
 - **Pick a real interface people know,** where the subject actually appears (Messages' composer for glass). Look at real screenshots or the real app, not design mockups.
 - **Measure it.** Take its geometry from the real thing, in its own units (points for iOS): from a simulator capture where possible, otherwise from a sharp screenshot. Keep the numbers in one file (`pseudo-glass/composer-scene.ts`) with where each came from.
 - **Keep its proportions.** Crop the scene, don't rearrange it: no header pulled down next to the composer to fill space.
-- **Use real content.** Real text in the real font size, not grey pills; real symbols (SF Symbols for iOS). Hold each line of text to its width in the real font (`textLength`), so a fallback font still fits.
+- **Use real content.** Real text at the real font size, not grey pills, and real symbols.
+- **Set all text in Allo,** the site's font, as the page around it is: inherit it, never set a `font-family` (no `system-ui`, no SF Pro) and never squeeze or stretch it to another font's width (`textLength`). Where a shape is as wide as its text, as a bubble is, measure the text in Allo and size the shape to it.
 - **Copy the details people notice,** such as a bubble's tail, traced from the real outline.
 
 ## Framing in the card
@@ -41,7 +42,7 @@ The bottom of an iPhone 18 Pro in Messages typing "it's just CSS" (`pseudo-glass
 Its geometry, in points, measured in the iOS 27.2 simulator's Messages at 3x (a UI test sent two messages in an existing conversation):
 
 - The composer: a 40 pt add button and field, 12 pt apart, a 38 x 26 pt send button 7 pt in, 28 pt in from the screen's sides and bottom with the keyboard down.
-- The bubbles: 40 pt tall, 16 pt in, 4 pt apart in a run and 12 between senders, as wide as their text in SF Pro at 17 pt plus 13.9 pt a side.
+- The bubbles: 40 pt tall, 16 pt in, 4 pt apart in a run and 12 between senders, as wide as their text in Allo at 17 pt plus 13.9 pt a side.
 - Their tail, traced into `tailOutline`: it droops under the corner, its tip 8.4 pt in and 6.7 pt down.
 - "Delivered": 11 pt semibold, its baseline 16.3 pt under the bubble, ending 37.3 pt in, left of the tail.
 
