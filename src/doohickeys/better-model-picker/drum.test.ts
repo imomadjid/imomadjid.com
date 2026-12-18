@@ -40,3 +40,15 @@ void test('the drum’s lines run down its surface, squashed and dimmed toward t
   // The drum is symmetrical about its middle.
   close(lines.arc[0], -lines.arc[79])
 })
+
+void test('the rim’s lens leaves the middle alone and pulls toward it at the edges', () => {
+  const lines = scanlines(80, 40, 14, 4)
+  // The middle is outside the rim's band: no lens there.
+  assert.equal(lines.edge[40], 0)
+  close(lines.lensY[40], lines.y[40])
+  // At the edges the line shows from nearer the middle, magnified.
+  assert.ok(lines.edge[0] > 0.9)
+  assert.ok(lines.lensY[0] > lines.y[0])
+  assert.ok(lines.lensY[79] < lines.y[79])
+  assert.ok(lines.lensStretch[0] < 1)
+})

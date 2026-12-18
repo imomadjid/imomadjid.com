@@ -109,7 +109,10 @@ export const fitted = { width: 340, height: 360 } as const
  * its position, going from one row's width to the next's as it turns; a row wider than its wheel
  * is cut at the wheel's edge, fading out over the `fade` em before it rather than ending in an
  * ellipsis. The drum's canvas is `canvasWidth` across, wider than any popover, and the popover's
- * height.
+ * height. The popover's rim is a lens, as liquid glass's is: in a band `rim` deep along its top and
+ * bottom edges a row is drawn from up to `pull` nearer the middle, so it bulges as it reaches the
+ * edge, and its red and blue split from it by up to `fringe`, at up to `fringeStrength`. Our own
+ * values, by eye.
  */
 export const wheelRow = {
   height: 32,
@@ -118,4 +121,8 @@ export const wheelRow = {
   band: 16,
   fade: 0.75,
   canvasWidth: 480,
+  rim: 14,
+  pull: 4,
+  fringe: 1.5,
+  fringeStrength: 0.6,
 } as const

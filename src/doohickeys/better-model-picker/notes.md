@@ -114,7 +114,11 @@ disagreed with each other. Google's model docs had moved from ai.google.dev to a
   row that just fits, full for one cut by 0.75 em or more. At first it was all or nothing, so once
   the width followed the turn there was a moment (Imo caught it on the dev site) where the column
   had all but reached the longer name's width while the fade still hid its whole end at full
-  strength, then vanished at once. The alternative was every column as wide as its widest
+  strength, then vanished at once. Weakening the fade with the overflow was the first fix, and it
+  was wrong: a row cut by less than 0.75 em (Sonnet peeking over Haiku) no longer faded to nothing
+  at the cut, so its last letter ended in a hard edge (Imo caught that too). Now the fade always
+  reaches nothing exactly at the cut and is as long as the overflow, up to 0.75 em, so it shortens
+  away as the column catches up and never leaves a hard edge. The alternative was every column as wide as its widest
   row: nothing cut, but gaps beside short words ("High" in a column sized for "Extra high").
 - **The width follows the turn** (Imo, after trying it): at first a column, the popover and the
   pill only changed width once a wheel had landed, so a longer row rolled in cut and was uncovered
@@ -222,6 +226,19 @@ feel physical: real springs and elasticity.
   and flattens once the wheel has landed. Hovering counts as rest, since the popover opens on hover
   and the pointer is nearly always over it. The band is one for the whole drum, so turning one
   wheel bends the middle of every wheel a little: it is one drum.
+
+- **The rim as a lens.** Imo asked about liquid glass's edge refraction and chromatic aberration;
+  the first reading was the popover's glass bending what's behind it (which would need the site's
+  WebGPU live glass and an image of the composer to refract). What was meant was the wheel's own
+  rows, as they roll toward the popover's edge, as if passing under the rim of a piece of liquid
+  glass. That is the drum's to draw: in a band 14 pt deep along the top and bottom edges, each line
+  shows the drum from up to 4 pt nearer the middle (the square of how far into the band it is), so
+  a row bulges as it reaches the edge, the same fold-in from the middle the site's live glass
+  bends by. And each line there is also drawn in red and in blue under the row, blue taken from
+  nearer the middle and red from further out (blue bends more), split by up to 1.5 pt, so the row's
+  edges fringe as they would through glass. A canvas has one alpha for all three colours, so a
+  true per-channel split can't be composited over the glass; drawing tinted copies under the row
+  reads the same. It costs about two more draws per line in the band, about 620 a frame in all.
 
 ## When a list changes
 

@@ -465,6 +465,10 @@ export class PickerWheels {
         dpr: window.devicePixelRatio || 1,
         band: wheelRow.band * pt,
         fade: wheelRow.fade * popoverContent.fontSize * pt,
+        rim: wheelRow.rim * pt,
+        pull: wheelRow.pull * pt,
+        fringe: wheelRow.fringe * pt,
+        fringeStrength: wheelRow.fringeStrength,
       })
       return changed
     }
