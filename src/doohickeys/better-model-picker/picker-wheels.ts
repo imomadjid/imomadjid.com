@@ -1,0 +1,528 @@
+import { play } from 'cuelume'
+import { animate, motionValue } from 'motion/react'
+import type { MotionValue } from 'motion/react'
+
+import { Drum } from '#/doohickeys/better-model-picker/drum'
+import type { DrumWheel, DrumWheelFrame } from '#/doohickeys/better-model-picker/drum'
+import { markPaths } from '#/doohickeys/better-model-picker/marks'
+import { firstPick, itemsOf, labs, turn } from '#/doohickeys/better-model-picker/models'
+import type { LabId, Pick } from '#/doohickeys/better-model-picker/models'
+import { popover, popoverContent, wheelRow } from '#/doohickeys/better-model-picker/scene'
+import { WheelTurner } from '#/doohickeys/better-model-picker/wheel-physics'
+import { spring, toMotion } from '#/lib/transition'
+
+// The Better Model Picker's wheels (src/doohickeys/better-model-picker/hero.tsx): what each one
+// shows and where, drawn on the drum (`drum.ts`), turned by a scroll (`wheel-physics.ts`), ticking
+// as each row passes the middle, and each picked row's width setting the popover's.
+
+export type WheelKey = 'lab' | 'tier' | 'version' | 'effort'
+const wheelKeys: readonly WheelKey[] = ['lab', 'tier', 'version', 'effort']
+type TextKey = Exclude<WheelKey, 'lab'>
+
+/** Where a wheel sits across the open content and how wide it is, in points. */
+type Place = { x: number; width: number }
+
+/**
+ * Where each wheel sits across the open content, from its left edge, and how wide the content is,
+ * in points, as the DOM lays it out: the logo, 12 apart the model's name (its tier and version in
+ * the order the lab writes them, a quarter em apart), and 12 apart its effort, if it has one.
+ * `measure` gives a row's width.
+ */
+function layoutOf(pick: Pick, measure: (key: TextKey, text: string) => number) {
+  const items = itemsOf(pick)
+  const { gap, nameGap, fontSize } = popoverContent
+  const widths = {
+    tier: measure('tier', items.tier[pick.tier]),
+    version: measure('version', items.version[pick.version]),
+  }
+  const [first, second] = labs[pick.lab].versionFirst
+    ? (['version', 'tier'] as const)
+    : (['tier', 'version'] as const)
+  const lab: Place = { x: 0, width: wheelRow.height }
+  const name = [{ x: lab.width + gap, width: widths[first] }]
+  name.push({ x: name[0].x + name[0].width + nameGap * fontSize, width: widths[second] })
+  const nameEnd = name[1].x + name[1].width
+  const effortText = items.effort[pick.effort]
+  const effortWidth = effortText === undefined ? 0 : measure('effort', effortText)
+  const effort: Place =
+    effortText === undefined ? { x: nameEnd, width: 0 } : { x: nameEnd + gap, width: effortWidth }
+  const [tier, version] = first === 'tier' ? name : [name[1], name[0]]
+  const places = { lab, tier, version, effort } satisfies Record<WheelKey, Place>
+  return { places, width: effort.x + effort.width }
+}
+
+/**
+ * How the wheels move on their own: the popover's width and each wheel's place following the pick,
+ * on the picker's own spring (0.35 s, no bounce, as it opens on); a wheel's rows fading in as it's
+ * hovered or turned over 200 ms on an ease-out, as a state swap; and a new list over the old one
+ * quicker, over 150 ms, as the new rolls in, so the two cross only briefly. Our own timings.
+ */
+const follow = toMotion(spring(0.35))
+const swap = { duration: 0.2, ease: 'easeOut' } as const
+const listSwap = { duration: 0.15, ease: 'easeOut' } as const
+
+/** A tick at most this often, in ms, so a fast spin doesn't rattle. Our own tuning. */
+const tickEvery = 35
+
+type Values = Record<keyof DrumWheelFrame, MotionValue<number>>
+
+type Options = {
+  /** How far open the picker is (0 to 1). */
+  grown: MotionValue<number>
+  /** The open content's width, in points. */
+  contentWidth: MotionValue<number>
+  /** A scroll has picked `pick`: the picker shows it (`show`). */
+  onPick: (pick: Pick) => void
+}
+
+type Elements = {
+  /** The picker, which takes the scroll. */
+  button: HTMLElement
+  /** The content, laid out at the open size, whose font size is 28 points. */
+  content: HTMLElement
+  canvas: HTMLCanvasElement
+  /** Each wheel's picked row in the DOM: its font and colour, and where it is for the pointer. */
+  wheels: Record<WheelKey, HTMLElement | null>
+  /** OpenAI's mark, whose fill follows the theme. */
+  openaiMark: Element | null
+}
+
+/** A lab's mark as an image the drum can draw, the size its row is. */
+async function markImage(lab: LabId, openaiFill: string) {
+  const svg =
+    lab === 'gemini'
+      ? (await geminiSvg()).replace('<svg ', '<svg width="64" height="64" ')
+      : `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="64" height="64"><path fill="${lab === 'openai' ? openaiFill : '#d97757'}" d="${markPaths[lab]}"/></svg>`
+  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
+  const image = new Image()
+  image.src = url
+  try {
+    await image.decode()
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+  return image
+}
+
+/** Gemini's mark, which is a file of its own; a failed fetch leaves the DOM drawing the picker. */
+async function geminiSvg() {
+  const response = await fetch('/images/labs/gemini.svg')
+  if (!response.ok) throw new Error(`Gemini's mark failed to load: ${response.status}`)
+  return response.text()
+}
+
+/** The picker's wheels: their motion values, and once attached, the drum that draws them. */
+export class PickerWheels {
+  readonly values: Record<WheelKey, Values>
+  private options: Options
+  /** The pick shown, the pick a scroll turns from (the shown one, or one picked since). */
+  private shown: Pick | null = null
+  private pick: Pick | null = null
+  /** Where each lab was left, to come back to. */
+  private left = new Map<number, Pick>()
+  /** The wheel a scroll last turned to pick, and which way it went. */
+  private turned: { key: WheelKey; direction: number } | null = null
+  private open = false
+  private reduceMotion = false
+  private shownRows = new Map<WheelKey, string>()
+  private turners = new Map<WheelKey, WheelTurner>()
+  private hovered: WheelKey | null = null
+  private turning = new Set<WheelKey>()
+  private placed = false
+  private attached: {
+    elements: Elements
+    drum: Drum
+    pt: number
+    ready: boolean
+    logos: Partial<Record<LabId, HTMLImageElement>>
+    inks: string
+  } | null = null
+
+  constructor(options: Options) {
+    this.options = options
+    const values = () => ({
+      position: motionValue(0),
+      x: motionValue(0),
+      width: motionValue(0),
+      reveal: motionValue(0),
+      fade: motionValue(1),
+    })
+    this.values = { lab: values(), tier: values(), version: values(), effort: values() }
+  }
+
+  /** The width a row of `key` takes, in points, measured in its own font. */
+  private measurer() {
+    const context = document.createElement('canvas').getContext('2d')
+    return (key: TextKey, text: string) => {
+      const attached = this.attached
+      const font = attached && this.fontOf(key)
+      if (!context || !attached || !font) return 0
+      context.font = font
+      return context.measureText(text).width / attached.pt
+    }
+  }
+
+  /** A wheel's font, from its DOM row, at the size it shows open. */
+  private fontOf(key: TextKey) {
+    const attached = this.attached
+    const element = attached?.elements.wheels[key]
+    if (!attached || !element) return null
+    const style = getComputedStyle(element)
+    return `${style.fontWeight} ${popoverContent.fontSize * attached.pt}px ${style.fontFamily}`
+  }
+
+  /** The colours the wheels draw in, which change with the theme. */
+  private inksOf(elements: Elements) {
+    const colour = (element: Element | null, property: 'color' | 'fill') =>
+      element ? getComputedStyle(element)[property] : ''
+    return [
+      colour(elements.wheels.tier, 'color'),
+      colour(elements.wheels.effort, 'color'),
+      colour(elements.openaiMark, 'fill'),
+    ].join(' ')
+  }
+
+  /** A wheel's rows for the drum, for `pick`. */
+  private wheelOf(key: WheelKey, pick: Pick): DrumWheel | null {
+    const attached = this.attached
+    if (!attached) return null
+    const { pt, logos } = attached
+    const rowHeight = wheelRow.height * pt
+    if (key === 'lab') {
+      const rows = labs.map((lab) => lab.id)
+      return {
+        rows,
+        rowHeight,
+        gap: wheelRow.logoGap * pt,
+        widths: rows.map(() => rowHeight),
+        paint: (context, index, top) => {
+          const logo = logos[rows[index]]
+          if (logo) context.drawImage(logo, 0, top, rowHeight, rowHeight)
+        },
+      }
+    }
+    const rows = itemsOf(pick)[key]
+    const element = attached.elements.wheels[key]
+    const font = this.fontOf(key)
+    if (!element || !font) return null
+    const colour = getComputedStyle(element).color
+    const measure = document.createElement('canvas').getContext('2d')
+    if (!measure) return null
+    measure.font = font
+    const metrics = measure.measureText('Hg')
+    // The DOM sets each row on a line as tall as the font (`leading-none`), centred in the row: the
+    // baseline sits half the ascent less the descent below the middle.
+    const baseline =
+      rowHeight / 2 + (metrics.fontBoundingBoxAscent - metrics.fontBoundingBoxDescent) / 2
+    return {
+      rows,
+      rowHeight,
+      gap: wheelRow.gap * pt,
+      widths: rows.map((row) => measure.measureText(row).width),
+      paint: (context, index, top) => {
+        context.font = font
+        context.fillStyle = colour
+        context.fillText(rows[index], 0, top + baseline)
+      },
+    }
+  }
+
+  /**
+   * Shows `pick`: each wheel's list and row, and each wheel's place. A wheel a scroll turned is
+   * landing already; a wheel whose list changed fades the new one in over the old and rolls in to
+   * its row the way the turned wheel went, unless its row reads the same.
+   */
+  show(pick: Pick) {
+    const before = this.shown
+    this.shown = pick
+    this.pick = pick
+    this.left.set(pick.lab, pick)
+    const turned = this.turned?.key
+    const direction = this.turned?.direction ?? 1
+    this.turned = null
+    const attached = this.attached
+    const moving = Boolean(attached?.ready && before && this.placed)
+    const items = itemsOf(pick)
+    for (const key of wheelKeys) {
+      const values = this.values[key]
+      const rows = items[key]
+      const index = Math.max(0, pick[key])
+      const changed = this.shownRows.get(key) !== rows.join('\n')
+      const wheel = attached?.ready ? this.wheelOf(key, pick) : null
+      if (wheel && attached && changed) {
+        attached.drum.setWheel(key, wheel, values.position.get())
+        this.shownRows.set(key, rows.join('\n'))
+      }
+      const turner = this.turners.get(key)
+      if (!moving || !turner) {
+        values.position.jump(index)
+        values.fade.jump(1)
+        continue
+      }
+      if (key === turned) continue
+      if (changed) {
+        values.fade.jump(0)
+        animate(values.fade, 1, listSwap)
+        const was = before ? itemsOf(before)[key][Math.round(values.position.get())] : undefined
+        if (was === rows[index]) values.position.jump(index)
+        else turner.rollTo(index, index - Math.sign(direction || 1))
+      } else if (Math.round(values.position.get()) !== index) turner.rollTo(index)
+    }
+    this.place(pick, moving)
+  }
+
+  /** Sets each wheel's place and the content's width for `pick`, on a spring if `moving`. */
+  private place(pick: Pick, moving: boolean) {
+    const attached = this.attached
+    if (!attached?.ready) return
+    const { places, width } = layoutOf(pick, this.measurer())
+    const { pt } = attached
+    const go = (value: MotionValue<number>, to: number) => {
+      if (!moving || this.reduceMotion) value.jump(to)
+      else animate(value, to, follow)
+    }
+    for (const key of wheelKeys) {
+      // From the content's middle, in layout px, where the drum's middle is.
+      go(this.values[key].x, (places[key].x - width / 2) * pt)
+      go(this.values[key].width, places[key].width * pt)
+    }
+    go(this.options.contentWidth, width)
+    this.placed = true
+  }
+
+  /** The picker opened or closed (rows above and below only show open), or the motion setting. */
+  setState(open: boolean, reduceMotion: boolean) {
+    this.open = open
+    this.reduceMotion = reduceMotion
+    for (const key of wheelKeys) this.reveal(key)
+  }
+
+  /**
+   * A scroll is landing `key` on `row`: the wheels after it turn to match (`turn`), and a lab left
+   * comes back to where it was.
+   */
+  private settle(key: WheelKey, row: number) {
+    const before = this.pick
+    if (!before) return
+    const next = turn(before, key, row, this.left)
+    const same = wheelKeys.every((each) => next[each] === before[each])
+    if (same) return
+    this.turned = { key, direction: row - before[key] }
+    this.pick = next
+    this.options.onPick(next)
+  }
+
+  private reveal(key: WheelKey) {
+    const shown = this.open && (this.hovered === key || this.turning.has(key))
+    animate(this.values[key].reveal, shown ? 1 : 0, swap)
+  }
+
+  /** The wheel under the pointer at `x` (client px), or the nearest one with `nearest`. */
+  private wheelAt(x: number, nearest: boolean) {
+    const wheels = this.attached?.elements.wheels
+    if (!wheels) return null
+    let found: WheelKey | null = null
+    let distance = Infinity
+    for (const key of wheelKeys) {
+      const rect = wheels[key]?.getBoundingClientRect()
+      if (!rect || rect.width === 0) continue
+      const away = x < rect.left ? rect.left - x : x > rect.right ? x - rect.right : 0
+      if (away < distance) {
+        distance = away
+        found = key
+      }
+    }
+    return nearest || distance === 0 ? found : null
+  }
+
+  /**
+   * Draws the wheels with the drum, into `elements.canvas`, and turns them under a scroll over
+   * `elements.button`. Returns what takes it all down again.
+   */
+  attach(elements: Elements) {
+    const { grown } = this.options
+    const drum = new Drum(elements.canvas)
+    const logos: Partial<Record<LabId, HTMLImageElement>> = {}
+    const attached = { elements, drum, pt: 0, ready: false, logos, inks: '' }
+    this.attached = attached
+    this.shownRows.clear()
+    this.placed = false
+    let frame = 0
+    const draw = () => {
+      frame = 0
+      if (!attached.ready) return
+      const frames = new Map<string, DrumWheelFrame>()
+      for (const key of wheelKeys) {
+        const values = this.values[key]
+        frames.set(key, {
+          position: values.position.get(),
+          x: values.x.get(),
+          width: values.width.get(),
+          reveal: values.reveal.get(),
+          fade: values.fade.get(),
+        })
+      }
+      drum.draw(frames, grown.get())
+    }
+    const schedule = () => {
+      frame ||= requestAnimationFrame(draw)
+    }
+
+    // The drum's size follows the point size and the screen's density.
+    const size = () => {
+      const pt = parseFloat(getComputedStyle(elements.content).fontSize) / popoverContent.fontSize
+      if (!(pt > 0)) return false
+      const changed = pt !== attached.pt
+      attached.pt = pt
+      drum.setMetrics({
+        width: wheelRow.canvasWidth * pt,
+        height: popover.height * pt,
+        dpr: window.devicePixelRatio || 1,
+        band: wheelRow.band * pt,
+        fade: wheelRow.fade * popoverContent.fontSize * pt,
+      })
+      return changed
+    }
+    const redraw = () => {
+      if (!attached.ready || !this.shown) return
+      this.shownRows.clear()
+      const pick = this.shown
+      for (const key of wheelKeys) {
+        const wheel = this.wheelOf(key, pick)
+        if (!wheel) continue
+        drum.setWheel(key, wheel, this.values[key].position.get(), true)
+        this.shownRows.set(key, itemsOf(pick)[key].join('\n'))
+      }
+      this.place(pick, false)
+      schedule()
+    }
+    size()
+    const resized = new ResizeObserver(() => {
+      size()
+      redraw()
+    })
+    resized.observe(elements.content)
+    const density = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`)
+    density.addEventListener('change', redraw)
+
+    // Draw once the font and the marks have loaded, then hide the DOM's rows.
+    let live = true
+    const load = async () => {
+      attached.inks = this.inksOf(elements)
+      const fill = elements.openaiMark ? getComputedStyle(elements.openaiMark).fill : '#000'
+      const fonts = (['tier', 'effort'] as const).map((key) => this.fontOf(key))
+      await Promise.all(
+        fonts.map((font) => (font ? document.fonts.load(font) : Promise.resolve([]))),
+      )
+      const marks = await Promise.all(labs.map((lab) => markImage(lab.id, fill)))
+      if (!live) return
+      for (const [index, lab] of labs.entries()) attached.logos[lab.id] = marks[index]
+      attached.ready = true
+      redraw()
+      elements.content.toggleAttribute('data-drawn', true)
+    }
+    void load().catch(() => {})
+
+    // The theme turned: draw again in its colours.
+    let inkCheck = 0
+    const checkInks = () => {
+      inkCheck = 0
+      const inks = this.inksOf(elements)
+      if (inks === attached.inks || !attached.ready) return
+      attached.inks = inks
+      void load().catch(() => {})
+    }
+    const themed = new MutationObserver(() => {
+      if (!inkCheck) inkCheck = window.setTimeout(checkInks, 50)
+    })
+    themed.observe(document.documentElement, {
+      attributes: true,
+      subtree: true,
+      attributeFilter: ['class', 'data-scene-tone'],
+    })
+
+    // Every move redraws, and a row passing the middle under a scroll ticks.
+    const unsubscribe = [grown.on('change', schedule)]
+    let lastTick = 0
+    for (const key of wheelKeys) {
+      const values = this.values[key]
+      for (const value of Object.values(values)) unsubscribe.push(value.on('change', schedule))
+      let row = Math.round(values.position.get())
+      unsubscribe.push(
+        values.position.on('change', (position) => {
+          const count = itemsOf(this.shown ?? firstPick)[key].length
+          const now = Math.min(Math.max(Math.round(position), 0), Math.max(0, count - 1))
+          if (now === row) return
+          const forward = now > row
+          row = now
+          if (!this.turning.has(key) || performance.now() - lastTick < tickEvery) return
+          lastTick = performance.now()
+          play('select', { emphasis: 'subtle', direction: forward ? 'forward' : 'back' })
+        }),
+      )
+      this.turners.set(
+        key,
+        new WheelTurner({
+          position: values.position,
+          count: () => (this.shown ? itemsOf(this.shown)[key].length : 0),
+          pitch: () => {
+            const gap = key === 'lab' ? wheelRow.logoGap : wheelRow.gap
+            const rect = elements.content.getBoundingClientRect()
+            const scale = elements.content.offsetHeight
+              ? rect.height / elements.content.offsetHeight
+              : 1
+            return (wheelRow.height + gap) * attached.pt * scale
+          },
+          reduceMotion: () => this.reduceMotion,
+          onSettle: (row) => this.settle(key, row),
+          onTurning: (turning) => {
+            if (turning) this.turning.add(key)
+            else this.turning.delete(key)
+            this.reveal(key)
+          },
+        }),
+      )
+    }
+
+    // A scroll over the open picker turns the wheel under it (or the nearest), never the page.
+    const onWheel = (event: WheelEvent) => {
+      if (event.ctrlKey || !this.open) return
+      event.preventDefault()
+      const key = this.wheelAt(event.clientX, true)
+      if (key) this.turners.get(key)?.wheel(event)
+    }
+    const onMove = (event: PointerEvent) => {
+      const key = this.open ? this.wheelAt(event.clientX, false) : null
+      if (key === this.hovered) return
+      const was = this.hovered
+      this.hovered = key
+      if (was) this.reveal(was)
+      if (key) this.reveal(key)
+    }
+    const onLeave = () => {
+      const was = this.hovered
+      this.hovered = null
+      if (was) this.reveal(was)
+    }
+    elements.button.addEventListener('wheel', onWheel, { passive: false })
+    elements.button.addEventListener('pointermove', onMove)
+    elements.button.addEventListener('pointerleave', onLeave)
+
+    return () => {
+      live = false
+      cancelAnimationFrame(frame)
+      window.clearTimeout(inkCheck)
+      resized.disconnect()
+      themed.disconnect()
+      density.removeEventListener('change', redraw)
+      for (const stop of unsubscribe) stop()
+      for (const turner of this.turners.values()) turner.dispose()
+      this.turners.clear()
+      elements.button.removeEventListener('wheel', onWheel)
+      elements.button.removeEventListener('pointermove', onMove)
+      elements.button.removeEventListener('pointerleave', onLeave)
+      elements.content.removeAttribute('data-drawn')
+      this.attached = null
+    }
+  }
+}

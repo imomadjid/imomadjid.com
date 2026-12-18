@@ -32,35 +32,51 @@ export const send: Box = {
 }
 
 /**
- * The picker, 8 px left of the send button. Its width is set rather than its content's, so the
- * drawing can stand it in the middle of the box: its content in Allo at 14 px (the 16 px logo,
- * "Opus 5.5" at 58.6 px and "High" at 30.1 px, 6 px apart, measured in Chromium) and 12 px a side.
+ * The open picker's content, twice the closed picker's: a 32 px logo and 28 px Allo, 12 px apart,
+ * the tier and version 0.25 em apart. Its width follows the picked model, measured in the browser
+ * once the font has loaded; this is what Chromium measures for the model it starts on (Claude Opus
+ * 5.5 at Medium), for the first paint.
  */
-export const picker: Box = {
-  left: send.left - 8 - 142,
-  top: row,
-  width: 142,
-  height: control,
-}
-
-/** The middle of the picker, which the drawing puts in the middle of its box. */
-export const pickerMiddle = { x: picker.left + picker.width / 2, y: picker.top + control / 2 }
-
-// The open picker's logo and text, twice the closed picker's: a 32 px logo and 28 px Allo, 12 px
-// apart, 217.6 px across (measured in Chromium).
-const popoverContent = { width: 217.6, height: 32 }
+export const popoverContent = {
+  width: 258.6,
+  height: 32,
+  gap: 12,
+  nameGap: 0.25,
+  fontSize: 28,
+} as const
 const popoverPadding = 24
 
 /**
- * The open picker, a popover over the composer, centred on the closed pill. It fits its logo and
- * text with 24 px all round, 265 x 80 px, and its 20 px corners keep it a rounded box rather than
- * a pill. Our own sizes, to tune by eye; nothing else is in it yet.
+ * The closed picker: a pill whose right edge stands 8 px left of the send button, its content at
+ * half the open size and 12 px a side, so a longer name grows it leftward.
+ */
+export const picker = {
+  right: send.left - 8,
+  top: row,
+  height: control,
+  /** How wide it is for content `content` wide at the open size. */
+  width: (content: number) => content / 2 + 12 * 2,
+} as const
+
+/**
+ * The middle of the picker as it starts, which the drawing puts in the middle of its box. The
+ * drawing stays put whatever is picked, so the composer doesn't slide as the pill's width changes.
+ */
+export const pickerMiddle = {
+  x: picker.right - picker.width(popoverContent.width) / 2,
+  y: picker.top + control / 2,
+}
+
+/**
+ * The open picker, a popover over the composer, centred on the closed pill. It fits its content
+ * with 24 px all round, 80 px tall, and its 20 px corners keep it a rounded box rather than a pill.
+ * Our own sizes, to tune by eye.
  */
 export const popover = {
-  width: Math.round(popoverContent.width + popoverPadding * 2),
   height: popoverContent.height + popoverPadding * 2,
+  /** How wide it is for content `content` wide. */
+  width: (content: number) => content + popoverPadding * 2,
   radius: 20,
-  middle: pickerMiddle,
   scale: 2,
 } as const
 
@@ -84,32 +100,20 @@ export const prompt = {
 export const fitted = { width: 340, height: 360 } as const
 
 /**
- * What each part of the open picker turns through, top to bottom, and which one it shows. The labs
- * (OpenAI, then Anthropic, then Google); Claude's tiers, the most capable at the top: Mythos and
- * Fable, the Mythos class above Opus (Mythos itself is for invited partners), then Opus, Sonnet and
- * Haiku; Opus's versions, newest first, none above 5.5; and the thinking efforts, most at the top
- * (the API's max, xhigh, high, medium and low, as Claude's apps name them). From Anthropic's models
- * overview and effort docs, December 2026.
- */
-export const wheels = {
-  lab: { items: ['openai', 'claude', 'gemini'], shown: 1 },
-  tier: { items: ['Mythos', 'Fable', 'Opus', 'Sonnet', 'Haiku'], shown: 2 },
-  version: { items: ['5.5', '5', '4.8', '4.7', '4.6', '4.5', '4.1', '4'], shown: 0 },
-  effort: { items: ['Max', 'Extra high', 'High', 'Medium', 'Low'], shown: 2 },
-} as const
-
-/**
  * A wheel's rows, in points: each as tall as the logo, 2 apart, or 8 for the logos, which fill
- * their rows where a word's letters leave room above and below. The rows above and below fade
- * evenly from the shown row's own edges (`solid`, from its middle) to nothing at the popover's top
- * and bottom edges exactly (`clear`), so nothing passes the popover and nothing fades sooner. A row
- * wider than its wheel (the shown row's width) is cut at the wheel's edge, fading out over the
- * 0.75 em before it rather than ending in an ellipsis.
+ * their rows where a word's letters leave room above and below. They sit on the drum (`drum.ts`),
+ * whose silhouette is at the popover's top and bottom edges, so nothing passes the popover. The
+ * picked row always shows in the band `band` either side of the middle; the rows above and below
+ * come in while the wheel is hovered or turning, dimming to nothing toward the rim. A row wider than
+ * its wheel (the picked row's width) is cut at the wheel's edge, fading out over the `fade` em
+ * before it rather than ending in an ellipsis. The drum's canvas is `canvasWidth` across, wider
+ * than any popover, and the popover's height.
  */
 export const wheelRow = {
   height: 32,
   gap: 2,
   logoGap: 8,
-  solid: 16,
-  clear: popover.height / 2,
+  band: 16,
+  fade: 0.75,
+  canvasWidth: 480,
 } as const

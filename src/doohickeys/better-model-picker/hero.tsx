@@ -8,10 +8,20 @@ import {
   useTransform,
 } from 'motion/react'
 import type { MotionStyle, MotionValue } from 'motion/react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 
 import { ClaudeMark, GeminiMark, OpenAIMark } from '#/doohickeys/better-model-picker/marks'
+import {
+  describe,
+  effortOf,
+  firstPick,
+  labs,
+  tierOf,
+  versionOf,
+} from '#/doohickeys/better-model-picker/models'
+import type { LabId } from '#/doohickeys/better-model-picker/models'
+import { PickerWheels } from '#/doohickeys/better-model-picker/picker-wheels'
 import {
   attach,
   fitted,
@@ -19,10 +29,10 @@ import {
   picker,
   pickerMiddle,
   popover,
+  popoverContent,
   prompt,
   send,
   wheelRow,
-  wheels,
 } from '#/doohickeys/better-model-picker/scene'
 import { cardOnWall, type HeroPlace } from '#/doohickeys/list'
 import { glassSurface } from '#/lib/glass'
@@ -164,40 +174,106 @@ const mix = (from: number, to: number, amount: number) => from + (to - from) * a
 const pillBottom = picker.top + picker.height
 // Where the slide takes it: from standing on the pill's bottom edge, fully grown, to centred on the
 // pill.
-const slideBy = popover.middle.y - popover.height / 2 - (pillBottom - popover.height)
+const slideBy = pickerMiddle.y - popover.height / 2 - (pillBottom - popover.height)
 
-/** The picker's box at `grown` of the way open (0 to 1) and `slid` of the slide, in points. */
-function useBox(grown: MotionValue<number>, slid: MotionValue<number>) {
-  const width = useTransform(grown, (g) => mix(picker.width, popover.width, g))
+/**
+ * The picker's box at `grown` of the way open (0 to 1) and `slid` of the slide, for open content
+ * `content` points wide, in points. The pill's right edge stays put, so a longer name grows it
+ * leftward, and the popover is centred on the pill.
+ */
+function useBox(
+  grown: MotionValue<number>,
+  slid: MotionValue<number>,
+  content: MotionValue<number>,
+) {
+  const width = useTransform([grown, content], ([g, c]: number[]) =>
+    mix(picker.width(c), popover.width(c), g),
+  )
+  const middle = useTransform(content, (c) => picker.right - picker.width(c) / 2)
   const height = useTransform(grown, (g) => mix(picker.height, popover.height, g))
   return {
     width: useTransform(width, pt),
     height: useTransform(height, pt),
-    left: useTransform(width, (w) => pt(pickerMiddle.x - w / 2)),
+    left: useTransform([width, middle], ([w, x]: number[]) => pt(x - w / 2)),
     top: useTransform([height, slid], ([h, s]: number[]) => pt(pillBottom - h + s * slideBy)),
     borderRadius: useTransform(grown, (g) => pt(mix(picker.height / 2, popover.radius, g))),
   }
 }
 
 /**
- * The model picker. Closed, a pill of the lab's logo, the model and its thinking level; open, a
- * popover in static glass over the composer with the same three at twice the size, each a shared element of the one
- * box (laid out at the open size and scaled down by half closed, so they're sharp once open). In the
- * open card a mouse over it opens it and leaving closes it; a tap (no hover) or a key toggles it, and
- * a tap outside or Escape closes it; elsewhere it stays closed. It makes no sound.
- * Open, each part (logo, tier, version, effort) is a `Wheel` that shows its neighbours on hover.
+ * The model picker. Closed, a pill of the lab's logo, the model and its effort; open, a popover in
+ * static glass over the composer with the same at twice the size, laid out at the open size and
+ * scaled down by half closed, so they're sharp once open. In the open card a mouse over it opens it
+ * and leaving closes it; a tap (no hover) or a key toggles it, and a tap outside or Escape closes
+ * it; elsewhere it stays closed. Opening makes no sound.
+ *
+ * Open, each part (logo, tier, version, effort) is a wheel on one drum (`picker-wheels.ts`), drawn
+ * into a canvas over the glass, which a scroll over it turns: picking a lab, tier or version turns
+ * the wheels after it to match (`turn` in `models.ts`), and the pill fits what's picked. The DOM
+ * keeps the picked model as text under the canvas, unseen, and draws it itself until the drum can
+ * (and in the card, which is only a picture).
  */
 function Picker({ interactive, grown }: { interactive: boolean; grown: MotionValue<number> }) {
   const [open, setOpen] = useState(false)
+  const [pick, setPick] = useState(firstPick)
   const reduceMotion = useReducedMotion() ?? false
   const slid = useMotionValue(0)
-  const box = useBox(grown, slid)
+  const contentWidth = useMotionValue<number>(popoverContent.width)
+  const box = useBox(grown, slid, contentWidth)
   const contentScale = useTransform(grown, (g) => mix(1 / popover.scale, 1, g))
   const pillFill = useTransform(grown, (g) => 1 - g)
   // SAFETY: motion sets a CSS variable given a motion value; its types only list CSS properties.
   const glassStyle = { '--open': grown } as MotionStyle
   const ref = useRef<HTMLButtonElement>(null)
+  const content = useRef<HTMLSpanElement>(null)
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const labRow = useRef<HTMLSpanElement>(null)
+  const tierRow = useRef<HTMLSpanElement>(null)
+  const versionRow = useRef<HTMLSpanElement>(null)
+  const effortRow = useRef<HTMLSpanElement>(null)
   const hovered = useRef(false)
+  const [wheels] = useState(() => new PickerWheels({ grown, contentWidth, onPick: setPick }))
+
+  useEffect(() => {
+    wheels.setState(open, reduceMotion)
+  }, [open, reduceMotion, wheels])
+
+  // Show the pick on the wheels, before the frame paints.
+  useLayoutEffect(() => {
+    wheels.show(pick)
+  }, [pick, wheels])
+
+  useEffect(() => {
+    const [button, inner, target] = [ref.current, content.current, canvas.current]
+    if (!interactive || !button || !inner || !target) return
+    return wheels.attach({
+      button,
+      content: inner,
+      canvas: target,
+      wheels: {
+        lab: labRow.current,
+        tier: tierRow.current,
+        version: versionRow.current,
+        effort: effortRow.current,
+      },
+      openaiMark: inner.querySelector('[data-mark="openai"] svg'),
+    })
+  }, [interactive, wheels])
+
+  // In the card, which nothing picks in, the pill fits its content as the DOM lays it out once the
+  // font has loaded.
+  useEffect(() => {
+    if (interactive) return
+    let live = true
+    void document.fonts.ready.then(() => {
+      const inner = content.current
+      const pt = inner && parseFloat(getComputedStyle(inner).fontSize) / popoverContent.fontSize
+      if (live && inner && pt) contentWidth.jump(inner.offsetWidth / pt)
+    })
+    return () => {
+      live = false
+    }
+  }, [interactive, contentWidth])
 
   useEffect(() => {
     if (!interactive) return
@@ -238,7 +314,9 @@ function Picker({ interactive, grown }: { interactive: boolean; grown: MotionVal
     }
   }, [open])
 
-  const content = (
+  const lab = labs[pick.lab]
+  const effort = effortOf(pick)
+  const contentNode = (
     <>
       <m.span
         aria-hidden
@@ -247,24 +325,51 @@ function Picker({ interactive, grown }: { interactive: boolean; grown: MotionVal
       />
       <m.span aria-hidden className={popoverGlass} style={glassStyle} />
       <m.span
-        className="relative flex shrink-0 items-center"
-        style={{ gap: pt(12), fontSize: pt(28), scale: contentScale }}
+        ref={content}
+        className="group/content relative flex shrink-0 items-center"
+        style={{
+          gap: pt(popoverContent.gap),
+          fontSize: pt(popoverContent.fontSize),
+          scale: contentScale,
+        }}
       >
-        <Wheel
-          {...wheels.lab}
-          turnable={open}
-          gap={wheelRow.logoGap}
-          render={(lab) => logos[lab]}
-        />
-        <span className="flex font-medium" style={{ gap: '0.25em' }}>
-          <Wheel {...wheels.tier} turnable={open} />
-          <Wheel {...wheels.version} turnable={open} />
+        <span
+          ref={labRow}
+          className="flex shrink-0 group-data-drawn/content:opacity-0"
+          style={logoSize}
+        >
+          {labs.map((each) => (
+            <span
+              key={each.id}
+              data-mark={each.id}
+              className={each.id === lab.id ? 'contents' : 'hidden'}
+            >
+              {logos[each.id]}
+            </span>
+          ))}
         </span>
-        <Wheel
-          {...wheels.effort}
-          turnable={open}
-          className="text-neutral-500 dark:text-neutral-400"
-        />
+        <span className="flex font-medium" style={{ gap: `${popoverContent.nameGap}em` }}>
+          <span ref={tierRow} className={wheelText} style={{ order: lab.versionFirst ? 1 : 0 }}>
+            {tierOf(pick).name}
+          </span>
+          <span ref={versionRow} className={wheelText}>
+            {versionOf(pick).name}
+          </span>
+        </span>
+        <span
+          ref={effortRow}
+          className={`${effort === undefined ? 'hidden' : wheelText} text-neutral-500 dark:text-neutral-400`}
+        >
+          {effort}
+        </span>
+        {interactive ? (
+          <canvas
+            ref={canvas}
+            aria-hidden
+            className="pointer-events-none absolute top-1/2 left-1/2 -translate-1/2"
+            style={{ width: pt(wheelRow.canvasWidth), height: pt(popover.height) }}
+          />
+        ) : null}
       </m.span>
     </>
   )
@@ -273,7 +378,7 @@ function Picker({ interactive, grown }: { interactive: boolean; grown: MotionVal
   if (!interactive)
     return (
       <m.span className={className} style={box}>
-        {content}
+        {contentNode}
       </m.span>
     )
   return (
@@ -281,7 +386,7 @@ function Picker({ interactive, grown }: { interactive: boolean; grown: MotionVal
       ref={ref}
       type="button"
       aria-expanded={open}
-      aria-label="Model: Opus 5.5, thinking High"
+      aria-label={`Model: ${describe(pick)}`}
       // A mouse or pen opens it by hovering; a touch, which can't hover, or a key toggles it
       // through the click.
       onPointerEnter={(event) => {
@@ -301,7 +406,7 @@ function Picker({ interactive, grown }: { interactive: boolean; grown: MotionVal
       className={`${className} cursor-pointer outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring`}
       style={box}
     >
-      {content}
+      {contentNode}
     </m.button>
   )
 }
@@ -315,87 +420,16 @@ const popoverGlass = tw(
   `absolute inset-0 rounded-[inherit] ${glassSurface.loading} before:opacity-[calc(var(--glass-knee-share,0)*var(--open))]! after:opacity-(--open)`,
 )
 
+// A wheel's picked row in the DOM, the row's height and on one line. Once the drum draws the
+// wheels (`data-drawn`), its text is there only for the page's structure: its fill goes clear, its
+// colour still giving the drum its ink.
+const wheelText = tw(
+  'flex items-center leading-none whitespace-nowrap group-data-drawn/content:[-webkit-text-fill-color:transparent]',
+)
+
 const logoSize = { width: pt(wheelRow.height), height: pt(wheelRow.height) }
 const logos = {
   openai: <OpenAIMark style={logoSize} />,
   claude: <ClaudeMark style={logoSize} />,
   gemini: <GeminiMark style={logoSize} />,
-} satisfies Record<(typeof wheels.lab.items)[number], ReactNode>
-
-/**
- * One part of the open picker, a column that turns like a wheel: it shows its one row, and while
- * the picker is open, hovering it brings in the rows above and below it (`items`, top to bottom),
- * fading out each way to nothing at the popover's edges, so only the nearest peeks in, and fading out on the right where a row
- * is wider than the wheel. They fade in and out over 200 ms on an
- * ease-out, a state swap rather than a move. They're only a picture so far: nothing picks them.
- */
-function Wheel<Item extends string>({
-  items,
-  shown,
-  turnable,
-  render = (item) => item,
-  gap = wheelRow.gap,
-  className = '',
-}: {
-  items: readonly Item[]
-  shown: number
-  turnable: boolean
-  render?: (item: Item) => ReactNode
-  gap?: number
-  className?: string
-}) {
-  const row = (item: Item) => (
-    <span
-      className="flex items-center leading-none whitespace-nowrap"
-      style={{ height: pt(wheelRow.height) }}
-    >
-      {render(item)}
-    </span>
-  )
-  // The shown row's middle, down the column of every row.
-  const middle = shown * (wheelRow.height + gap) + wheelRow.height / 2
-  const edge = (distance: number, sign: number) => pt(middle + sign * distance)
-  const taper = `linear-gradient(to bottom, transparent ${edge(wheelRow.clear, -1)}, black ${edge(wheelRow.solid, -1)}, black ${edge(wheelRow.solid, 1)}, transparent ${edge(wheelRow.clear, 1)})`
-  // A row wider than the wheel is cut at the wheel's right edge, the shown row's, and fades out
-  // over the 0.75 em before it; a row that fits keeps all of itself. Which rows overflow is
-  // measured, after the font has loaded and whenever the wheel's size changes.
-  const rows = useRef<HTMLSpanElement>(null)
-  useEffect(() => {
-    const box = rows.current
-    if (!box) return
-    const mark = () => {
-      for (const slot of box.children)
-        slot.toggleAttribute('data-overflows', slot.scrollWidth > slot.clientWidth + 1)
-    }
-    mark()
-    void document.fonts.ready.then(mark)
-    const observer = new ResizeObserver(mark)
-    observer.observe(box)
-    return () => observer.disconnect()
-  }, [])
-  return (
-    <span className={`group/wheel relative flex ${className}`}>
-      {row(items[shown])}
-      <span
-        ref={rows}
-        aria-hidden
-        className={`pointer-events-none absolute inset-x-0 flex flex-col opacity-0 transition-opacity duration-200 ease-out ${turnable ? 'group-hover/wheel:opacity-100' : ''}`}
-        style={{
-          top: pt(-shown * (wheelRow.height + gap)),
-          gap: pt(gap),
-          maskImage: taper,
-        }}
-      >
-        {items.map((item, index) => (
-          // The shown row stays in place above it, so its slot here is left empty.
-          <span
-            key={item}
-            className={`overflow-hidden data-overflows:[mask-image:linear-gradient(to_right,black_calc(100%-0.75em),transparent)] ${index === shown ? 'invisible' : ''}`}
-          >
-            {row(item)}
-          </span>
-        ))}
-      </span>
-    </span>
-  )
-}
+} satisfies Record<LabId, ReactNode>
