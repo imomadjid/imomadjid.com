@@ -7,6 +7,7 @@ import type { AmbientSettings } from './ambient-settings'
 import { smoothStep, transitionTiming, transitionValue } from './ambient-transition'
 import { createTiltTracker } from './device-tilt'
 import { lightFrame, lightOverscan } from './light-frame'
+import { onPageCover, pageCovered } from './page-cover'
 import { glowBackdrop } from './sunlit-backdrop'
 import { anchorShadow, canopies, sunSource } from './sunlit-geometry'
 import { createGust } from './sunlit-gust'
@@ -260,8 +261,11 @@ export async function startAmbient(
       set: { params: materialParams(), lighting: lightTarget, linearSampler },
     })
 
+    // An open doohickey's backdrop covers the whole page once it has landed, so the light stops
+    // with it (page-cover.ts): two full-viewport passes a frame for nothing on screen. Its time is
+    // kept, so the leaves carry on from where they were as a close starts.
     function wake() {
-      if (disposed || !ready || document.hidden || frameId) return
+      if (disposed || !ready || document.hidden || pageCovered() || frameId) return
       frameId = requestAnimationFrame(draw)
     }
 
@@ -356,6 +360,10 @@ export async function startAmbient(
     function draw(now: number) {
       frameId = 0
       if (disposed || document.hidden) return
+      if (pageCovered()) {
+        lastTime = 0
+        return
+      }
       const delta = lastTime ? Math.min((now - lastTime) / 1000, 0.1) : 0
       if (profiling && lastTime) {
         frameSamples.push(now - lastTime)
@@ -473,6 +481,7 @@ export async function startAmbient(
 
     const themeObserver = new MutationObserver(readTheme)
     cleanups.push(() => themeObserver.disconnect())
+    cleanups.push(onPageCover(wake))
     themeObserver.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ['class'],

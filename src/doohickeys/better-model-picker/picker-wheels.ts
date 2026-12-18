@@ -1,5 +1,5 @@
 import { play } from 'cuelume'
-import { animate, motionValue } from 'motion/react'
+import { animate, cancelFrame, frame, motionValue } from 'motion/react'
 import type { MotionValue } from 'motion/react'
 
 import { Drum } from '#/doohickeys/better-model-picker/drum'
@@ -611,9 +611,9 @@ export class PickerWheels {
     this.attached = attached
     this.shownRows.clear()
     this.placed = false
-    let frame = 0
+    let scheduled = false
     const draw = () => {
-      frame = 0
+      scheduled = false
       if (!attached.ready) return
       const frames = new Map<string, DrumWheelFrame>()
       for (const key of wheelKeys) {
@@ -643,8 +643,13 @@ export class PickerWheels {
         popover.width(this.options.contentWidth.get()) * attached.pt,
       )
     }
+    // Drawn in Motion's render step: a change from a spring comes in Motion's update step, so the
+    // drum draws in that same frame, with the glass the springs move. On a frame of its own it drew
+    // a frame behind the popover's box, and one more frame after each spring had ended.
     const schedule = () => {
-      frame ||= requestAnimationFrame(draw)
+      if (scheduled) return
+      scheduled = true
+      frame.render(draw)
     }
 
     // The drum's size follows the point size and the screen's density.
@@ -828,7 +833,7 @@ export class PickerWheels {
 
     return () => {
       live = false
-      cancelAnimationFrame(frame)
+      cancelFrame(draw)
       window.clearTimeout(inkCheck)
       resized.disconnect()
       themed.disconnect()

@@ -203,13 +203,58 @@ function drawAtlas(wheel: DrumWheel, dpr: number): Atlas {
   return { wheel, levels, width, pitch }
 }
 
-/** Draws the wheels onto the drum, into `target`, a canvas the popover's size. */
+/**
+ * A wheel's rows as last laid on the drum, flat across (`drawWheel`): its own canvas, as wide as
+ * its atlas, kept until what it shows changes. `key` is what it was drawn for, `lines` the lines it
+ * inked, and `used` how many columns.
+ */
+type Painted = {
+  canvas: HTMLCanvasElement
+  key: string
+  lines: number[]
+  /** How far across each of `lines` its row inks, in device px: rows are drawn from the left. */
+  reach: number[]
+  used: number
+}
+
+/** A run of columns, in device px, from `from` up to `to`. */
+type Span = { from: number; to: number }
+
+/** What a frame drew into each of the drum's canvases (`Drum.drawn`). */
+type Drawn = { flat: Span | null; seen: Span | null; target: Span | null }
+
+const widen = (span: Span | null, from: number, to: number): Span =>
+  span ? { from: Math.min(span.from, from), to: Math.max(span.to, to) } : { from, to }
+
+/**
+ * Draws the wheels onto the drum, into `target`, a canvas the popover's size.
+ *
+ * Its cost is the pixels it touches, while anything moves (it draws nothing at rest). So: each
+ * wheel keeps its own canvas, as wide as its rows, and lays its rows onto it again only when what
+ * it shows changes, so a scroll of one wheel redraws one (a shared scratch canvas the drum's whole
+ * width was cleared and redrawn for every wheel, every frame); each canvas clears and copies only
+ * the columns drawn into it, the last frame's and this one's (`Span`), not its whole width; and
+ * the glass refracts only where it has something to bend: the straight edges only while a row
+ * reaches as deep as the bevel shows from, and a round end only while a row reaches its rim, line
+ * by line through the perspective (each end redraws a clipped ring a device pixel for each of some
+ * 72 pixels of radius, over half the pixels a frame touches). Rows above and below the band reach
+ * the ends' corners in almost every moving frame, so that last saves little; each change was
+ * checked against the drum before it pixel by pixel.
+ */
 export class Drum {
   private target: HTMLCanvasElement
   private metrics: DrumMetrics | null = null
   private lines: ReturnType<typeof scanlines> | null = null
   private flat: HTMLCanvasElement | null = null
-  private scratch: HTMLCanvasElement | null = null
+  private painted = new WeakMap<Atlas, Painted>()
+  /** What the last frame drew into `flat`, `seen` and the target, so only that is cleared. */
+  private drawn: Drawn = { flat: null, seen: null, target: null }
+  /** Where this frame's wheels inked, across `flat`, and on which lines. */
+  private inks: { at: number; lines: number[]; reach: number[] }[] = []
+  /** How much each line is scaled about the middle this frame (the perspective). */
+  private lineScale = new Float64Array(0)
+  /** The frame's `grown` and `bend`, which every wheel's lines are bent by. */
+  private bentKey = ''
   /** The drum as the camera sees it, before the glass refracts it. */
   private seen: HTMLCanvasElement | null = null
   /** How much the glass's bevel fades each line (a column a pixel wide), for the bevel's scale. */
@@ -240,12 +285,14 @@ export class Drum {
     this.target.width = width
     this.target.height = height
     this.flat = canvas(width, height)
-    this.scratch = canvas(width, height)
     this.seen = canvas(width, height)
+    this.drawn = { flat: null, seen: null, target: null }
+    this.painted = new WeakMap()
     this.fade = null
     this.lines = scanlines(height, metrics.height / 2)
     this.inked = new Uint8Array(height)
     this.bent = new Float64Array(height)
+    this.lineScale = new Float64Array(height)
     this.inBand = new Float64Array(height)
     const soft = metrics.band * 0.1
     for (let line = 0; line < height; line++) {
@@ -284,14 +331,26 @@ export class Drum {
     bend: number,
     glassWidth: number,
   ) {
-    const { metrics, lines, flat, scratch, seen } = this
+    const { metrics, lines, flat, seen } = this
     const target = seen?.getContext('2d')
     const flatContext = flat?.getContext('2d')
-    if (!metrics || !lines || !flat || !scratch || !seen || !target || !flatContext) return
-    flatContext.clearRect(0, 0, flat.width, flat.height)
+    if (!metrics || !lines || !flat || !seen || !target || !flatContext) return
+    // Everything outside what the last frame drew is clear already.
+    const cleared = this.drawn.flat
+    if (cleared) flatContext.clearRect(cleared.from, 0, cleared.to - cleared.from, flat.height)
+    this.drawn.flat = null
+    this.inks = []
     this.inked.fill(0)
-    for (let line = 0; line < this.bent.length; line++)
+    this.bentKey = `${grown} ${bend}`
+    let least = 1
+    let most = 1
+    for (let line = 0; line < this.bent.length; line++) {
       this.bent[line] = grown * (1 + (bend - 1) * this.inBand[line])
+      const scale = 1 + (lines.scale[line] - 1) * this.bent[line]
+      this.lineScale[line] = scale
+      least = Math.min(least, scale)
+      most = Math.max(most, scale)
+    }
     for (const [key, frame] of frames) {
       const slot = this.atlases.get(key)
       if (!slot) continue
@@ -306,25 +365,29 @@ export class Drum {
       else slot.before = null
       if (slot.now) this.drawWheel(flatContext, slot.now, frame, slot.before ? fade : 1)
     }
-    // The perspective sideways, about the popover's middle: each line scaled by its distance.
-    target.clearRect(0, 0, seen.width, seen.height)
+    // The perspective sideways, about the popover's middle: each line scaled by its distance. Each
+    // line is copied whole: a copy of only its drawn columns samples them a hair differently, a few
+    // pixels a frame off, and the whole line is a small share of what a frame touches.
+    const wasSeen = this.drawn.seen
+    if (wasSeen) target.clearRect(wasSeen.from, 0, wasSeen.to - wasSeen.from, seen.height)
+    this.drawn.seen = null
     const middle = flat.width / 2
-    for (let line = 0; line < flat.height; line++) {
-      if (!this.inked[line]) continue
-      const scale = 1 + (lines.scale[line] - 1) * this.bent[line]
-      if (scale === 1) target.drawImage(flat, 0, line, flat.width, 1, 0, line, flat.width, 1)
-      else
-        target.drawImage(
-          flat,
-          0,
-          line,
-          flat.width,
-          1,
-          middle * (1 - scale),
-          line,
-          flat.width * scale,
-          1,
-        )
+    // Read back: the wheels have set it since it was cleared above.
+    const drawnFlat = this.spanDrawn('flat')
+    if (drawnFlat) {
+      const from = 0
+      const across = flat.width
+      const at = (scale: number) => middle + (from - middle) * scale
+      for (let line = 0; line < flat.height; line++) {
+        if (!this.inked[line]) continue
+        const scale = 1 + (lines.scale[line] - 1) * this.bent[line]
+        target.drawImage(flat, from, line, across, 1, at(scale), line, across * scale, 1)
+      }
+      const edges = [at(least), at(most), at(least) + across * least, at(most) + across * most]
+      this.drawn.seen = {
+        from: Math.max(Math.floor(Math.min(...edges)) - 1, 0),
+        to: Math.min(Math.ceil(Math.max(...edges)) + 1, seen.width),
+      }
     }
     this.refract(glassWidth, grown)
   }
@@ -342,8 +405,14 @@ export class Drum {
     const { metrics, seen } = this
     const target = this.target.getContext('2d')
     if (!metrics || !seen || !target) return
-    target.clearRect(0, 0, this.target.width, this.target.height)
-    target.drawImage(seen, 0, 0)
+    const was = this.drawn.target
+    if (was) target.clearRect(was.from, 0, was.to - was.from, this.target.height)
+    const shown = this.drawn.seen
+    this.drawn.target = shown
+    if (shown) {
+      const across = shown.to - shown.from
+      target.drawImage(seen, shown.from, 0, across, seen.height, shown.from, 0, across, seen.height)
+    }
     if (strength <= 0) return
     const { dpr, pt } = metrics
     // The bevel fitted to a 56 pt shape narrows on a smaller one, as the live glass's does.
@@ -357,16 +426,45 @@ export class Drum {
     const ends = Math.max(glassWidth * dpr - 2 * radius, 0) / 2
     const left = middle - ends
     const right = middle + ends
+    // How deep the bevel looks: the furthest in from the edge that any point within its reach
+    // shows. Only ink that deep or less bends; with none, what the camera sees is what shows.
+    let deepest = 0
+    for (let d = 0; d < reach; d += 0.5) deepest = Math.max(deepest, d + pulled(d))
+    const inner = radius - deepest - 2
+    const straight = this.inks.some((ink) =>
+      ink.lines.some((line) => Math.min(line, seen.height - 1 - line) < deepest + 2),
+    )
+    // An end shows the drum only on its own side of its middle (each ring zooms about it), and
+    // only from `inner` or further out from it, which a picked row can reach near the end's top
+    // and bottom: each inked line checked through the perspective.
+    const reaches = (centre: number, side: number) =>
+      this.inks.some((ink) =>
+        ink.lines.some((line, index) => {
+          const scale = this.lineScale[line]
+          const dy = Math.abs(line + 0.5 - radius)
+          const off = Math.sqrt(Math.max(inner * inner - dy * dy, 0))
+          return side < 0
+            ? middle + (ink.at - middle) * scale < centre - off + 2
+            : middle + (ink.at + ink.reach[index] - middle) * scale > centre + off - 2
+        }),
+      )
+    const bends = { [-1]: reaches(left, -1), [1]: reaches(right, 1) }
+    if (!straight && !bends[-1] && !bends[1]) return
     // The straight edges' lines end on whole pixels, which the ends then draw over.
     const from = Math.floor(left)
     const across = Math.ceil(right) - from
+    this.drawn.target = widen(
+      this.drawn.target,
+      Math.max(Math.floor(left - radius) - 1, 0),
+      Math.min(Math.ceil(right + radius) + 1, seen.width),
+    )
     target.imageSmoothingQuality = 'high'
     // The straight top and bottom edges, between the ends' middles.
     for (let line = 0; line < seen.height; line++) {
       const above = line - radius
       const side = Math.sign(above + 0.5)
       const d = radius - Math.abs(above + 0.5)
-      if (d >= reach || across <= 0) continue
+      if (!straight || d >= reach || across <= 0) continue
       const shown = (y: number) => y - side * pulled(radius - Math.abs(y))
       const top = shown(above)
       const bottom = shown(above + 1)
@@ -383,6 +481,7 @@ export class Drum {
       [left, -1],
       [right, 1],
     ] as const) {
+      if (!bends[side]) continue
       // On a whole pixel: a soft edge there would fade the same column once a ring.
       const inside = Math.round(centre) - side
       for (let outer = radius; outer > 0; outer--) {
@@ -420,15 +519,16 @@ export class Drum {
     // the light varies with the height as it does along the straight edges.
     target.globalCompositeOperation = 'destination-out'
     target.globalAlpha = strength
+    const faded = this.drawn.target
     target.drawImage(
       this.fadeFor(scale, reach),
       0,
       0,
       1,
       seen.height,
+      faded.from,
       0,
-      0,
-      seen.width,
+      faded.to - faded.from,
       seen.height,
     )
     target.globalAlpha = 1
@@ -488,17 +588,68 @@ export class Drum {
     frame: DrumWheelFrame,
     opacity: number,
   ) {
-    const { metrics, lines, scratch } = this
-    const context = scratch?.getContext('2d')
-    if (!metrics || !lines || !scratch || !context || opacity <= 0) return
-    const { dpr, band } = metrics
-    const { wheel, levels, pitch } = atlas
-    const middle = frame.position * pitch + wheel.rowHeight / 2
+    const { metrics, lines } = this
+    if (!metrics || !lines || opacity <= 0) return
     const width = Math.min(frame.width, atlas.width)
     if (width <= 0) return
+    const { dpr } = metrics
     const left = metrics.width / 2 + frame.x
+    const painted = this.paint(atlas, frame, width, opacity)
+    if (!painted) return
+    for (const line of painted.lines) this.inked[line] = 1
+    const at = Math.round(left * dpr)
+    if (painted.lines.length === 0) return
+    this.inks.push({ at, lines: painted.lines, reach: painted.reach })
+    this.drawn.flat = widen(this.drawn.flat, at, at + painted.used)
+    into.drawImage(
+      painted.canvas,
+      0,
+      0,
+      painted.used,
+      painted.canvas.height,
+      at,
+      0,
+      painted.used,
+      painted.canvas.height,
+    )
+  }
+
+  private spanDrawn(kind: keyof Drawn): Span | null {
+    return this.drawn[kind]
+  }
+
+  /**
+   * Lays a wheel's rows onto its own canvas (`Painted`), unless they're already there as this
+   * frame shows them: its place across the drum isn't part of that, as it's laid where it goes.
+   */
+  private paint(atlas: Atlas, frame: DrumWheelFrame, width: number, opacity: number) {
+    const { metrics, lines } = this
+    if (!metrics || !lines) return null
+    const { dpr, band } = metrics
+    const height = lines.y.length
+    let painted = this.painted.get(atlas)
+    if (!painted || painted.canvas.height !== height) {
+      painted = {
+        canvas: canvas(atlas.width * dpr + 1, height),
+        key: '',
+        lines: [],
+        reach: [],
+        used: 0,
+      }
+      this.painted.set(atlas, painted)
+    }
+    const key = `${frame.position} ${width} ${frame.reveal} ${frame.held} ${opacity} ${this.bentKey}`
+    if (painted.key === key) return painted
+    const context = painted.canvas.getContext('2d')
+    if (!context) return null
+    painted.key = key
+    if (painted.used > 0) context.clearRect(0, 0, painted.used, height)
+    painted.used = Math.min(Math.ceil(width * dpr), painted.canvas.width)
+    painted.lines = []
+    painted.reach = []
+    const { wheel, levels, pitch } = atlas
+    const middle = frame.position * pitch + wheel.rowHeight / 2
     const half = metrics.height / 2
-    context.clearRect(0, 0, scratch.width, scratch.height)
     // Runs of lines showing a row wider than the wheel, to fade at its edge: each run's row, and
     // how long its fade is.
     const wide: { from: number; to: number; row: number; length: number }[] = []
@@ -525,7 +676,7 @@ export class Drum {
       // The atlas's level for this squash, a half or a quarter tall past each doubling, and around
       // each switch both levels mixed, so a stroke doesn't step from sharp to soft as it rolls.
       const octave = Math.log2(squash)
-      const level = Math.min(Math.floor(octave), 2)
+      const level = Math.min(Math.max(Math.floor(octave), 0), 2)
       const mix = level < 2 ? smoothstep(0.4, 0.8, octave - level) : 0
       const sourceWidth = width * dpr
       const drawLevel = (at: number, share: number) => {
@@ -545,7 +696,8 @@ export class Drum {
           1,
         )
       }
-      this.inked[line] = 1
+      painted.lines.push(line)
+      painted.reach.push(Math.min(Math.ceil((wheel.widths[row] + 2) * dpr), painted.used))
       // Its two levels added together onto the empty line.
       context.globalCompositeOperation = 'lighter'
       drawLevel(level, alpha * (1 - mix))
@@ -577,16 +729,6 @@ export class Drum {
       }
       context.globalCompositeOperation = 'source-over'
     }
-    into.drawImage(
-      scratch,
-      0,
-      0,
-      Math.ceil(width * dpr),
-      scratch.height,
-      Math.round(left * dpr),
-      0,
-      Math.ceil(width * dpr),
-      scratch.height,
-    )
+    return painted
   }
 }
