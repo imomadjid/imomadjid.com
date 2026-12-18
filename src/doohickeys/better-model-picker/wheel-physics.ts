@@ -1,0 +1,293 @@
+import { animate } from 'motion/react'
+import type { AnimationPlaybackControls, MotionValue } from 'motion/react'
+
+import { swiftui, toMotion } from '#/lib/transition'
+
+// How the Better Model Picker's wheels turn under a scroll (src/doohickeys/better-model-picker/
+// hero.tsx). A wheel's position is a motion value in rows, 0 the top row: a two-finger scroll moves
+// it 1 : 1, momentum included, and once the scroll stops it springs onto the nearest row with the
+// scroll's speed; past either end it stretches like a rubber band and springs back; a notched mouse
+// wheel steps a row a notch on a spring; and any of it can be caught mid-turn.
+
+/**
+ * The scroll has stopped once no event has come for this long, in ms. Shorter than the row's 150
+ * (use-row-wheel.ts), which only decides where a gesture goes: here it is how long the wheel stands
+ * still before it lands, so 150 ms showed as a stall. Events come every frame while the fingers
+ * move or the momentum runs, so 60 ms (several frames) is a pause, and an event after it only
+ * catches the landing wheel and carries on. Our own tuning.
+ */
+const settleAfter = 60
+
+/** The speed handed to the landing is the scroll's over this long, in ms, pauses included. */
+const velocityWindow = 100
+
+/**
+ * The landing aims where the speed would carry the wheel in this long, in s: about how far a spring
+ * of no bounce travels on its starting speed alone (its speed over its angular frequency, divided
+ * by e, is 0.03 s of it at a 0.5 s response), so a wheel still coasting doesn't turn back.
+ */
+const lookAhead = 0.05
+
+/**
+ * Landing on a row, a notch's step, and a bump past an end: SwiftUI's `.snappy` (0.5 s, damping
+ * 0.85), which overshoots by under 1%, the give of a detent. Springing back from a stretch:
+ * `.smooth` (0.5 s, no bounce), as UIScrollView's bounce doesn't overshoot back.
+ */
+const land = toMotion(swiftui.snappy)
+const bounceBack = toMotion(swiftui.smooth)
+
+/**
+ * UIScrollView's rubber band: pulled `x` past the end, the content moves (1 - 1 / (x c / d + 1)) d,
+ * with c = 0.55, so it gives less the further it goes and never reaches `d`. Here `d` is a row:
+ * however far the scroll pulls, the end row stays within a row of the middle.
+ */
+const bandConstant = 0.55
+export const bandReach = 1
+
+export const rubberBand = (x: number, reach = bandReach) =>
+  (1 - 1 / ((x * bandConstant) / reach + 1)) * reach
+
+/** How far the scroll pulled for the band to stretch `y`, `rubberBand` turned round. */
+export const unband = (y: number, reach = bandReach) =>
+  (reach / bandConstant) * (1 / (1 - Math.min(y, reach * 0.999) / reach) - 1)
+
+/** Where a wheel of `count` rows shows when the scroll has taken it to `raw`. */
+export function banded(raw: number, count: number) {
+  const last = Math.max(0, count - 1)
+  if (raw < 0) return -rubberBand(-raw)
+  if (raw > last) return last + rubberBand(raw - last)
+  return raw
+}
+
+/** Where the scroll has taken a wheel that shows at `shown`, `banded` turned round. */
+export function unbanded(shown: number, count: number) {
+  const last = Math.max(0, count - 1)
+  if (shown < 0) return -unband(-shown)
+  if (shown > last) return last + unband(shown - last)
+  return shown
+}
+
+const clampRow = (row: number, count: number) => Math.min(Math.max(row, 0), Math.max(0, count - 1))
+
+type WheelLike = Pick<WheelEvent, 'deltaMode' | 'deltaY'> & { wheelDeltaY?: number }
+
+/**
+ * Whether a wheel event is a mouse wheel's notch rather than a trackpad's scroll: a delta in lines
+ * or pages (Firefox's mouse wheel), or a big one in whole notches of 120 (Chromium's and Safari's
+ * on Windows and Linux). A Mac reports a mouse wheel in small, accelerated pixels like a trackpad's,
+ * so there it is followed 1 : 1 and lands as a scroll does. Decided by a gesture's first event,
+ * since a trackpad's start small.
+ */
+export function isNotch(event: WheelLike) {
+  if (event.deltaMode !== 0) return true
+  const legacy = event.wheelDeltaY ?? 0
+  return Math.abs(event.deltaY) >= 50 && legacy !== 0 && legacy % 120 === 0
+}
+
+/** A wheel event's vertical delta in CSS px; `page` is how far a page's delta goes. */
+export function wheelPixels(event: Pick<WheelEvent, 'deltaMode' | 'deltaY'>, page: number) {
+  if (event.deltaMode === 1) return event.deltaY * 16
+  if (event.deltaMode === 2) return event.deltaY * page
+  return event.deltaY
+}
+
+type Sample = { time: number; rows: number }
+
+/** How fast the wheel moved over the `window` ms before `now`, in rows a second. */
+export function velocityOver(samples: readonly Sample[], now: number, window = velocityWindow) {
+  let rows = 0
+  for (const sample of samples) if (sample.time > now - window) rows += sample.rows
+  return rows / (window / 1000)
+}
+
+/**
+ * Past an end, the momentum dying away is let go after this many deltas in a row that each come
+ * smaller, and the wheel springs back with its speed: followed to its end, the momentum held the
+ * wheel stretched half a second. A finger's own deltas rarely shrink this many times running.
+ */
+const fadingRun = 4
+
+type Options = {
+  position: MotionValue<number>
+  /** How many rows the wheel has. */
+  count: () => number
+  /** How far a row moves on screen, in CSS px, so the wheel follows the fingers 1 : 1. */
+  pitch: () => number
+  reduceMotion: () => boolean
+  /** The wheel is coming to rest on `row`: called as it starts to land. */
+  onSettle: (row: number) => void
+  /** Called as the wheel starts to turn under a scroll, and once it has landed. */
+  onTurning: (turning: boolean) => void
+}
+
+/** Turns one wheel's `position` under wheel events (`wheel`), and lands it. */
+export class WheelTurner {
+  private options: Options
+  private motion: AnimationPlaybackControls | null = null
+  private kind: 'scroll' | 'notch' | null = null
+  private lastTime = -Infinity
+  private raw = 0
+  private samples: Sample[] = []
+  private target = 0
+  private stepped = 0
+  private settleTimer = 0
+  private turning = false
+  // Past an end: the size of the last delta, how many have shrunk in a row, and whether the dying
+  // momentum is being let go (and which way it went).
+  private lastSize = 0
+  private shrinking = 0
+  private lettingGo = 0
+
+  constructor(options: Options) {
+    this.options = options
+  }
+
+  /** Takes a wheel event over the wheel. The caller prevents its default. */
+  wheel(event: WheelEvent) {
+    const { position, count, pitch, reduceMotion } = this.options
+    const now = event.timeStamp
+    const fresh = now - this.lastTime > settleAfter
+    this.lastTime = now
+    if (fresh) {
+      this.kind = isNotch(event) ? 'notch' : 'scroll'
+      this.samples = []
+      this.lastSize = 0
+      this.shrinking = 0
+      this.lettingGo = 0
+      this.stepped = 0
+    }
+    this.setTurning(true)
+    window.clearTimeout(this.settleTimer)
+    this.settleTimer = window.setTimeout(() => this.settle(), settleAfter)
+    const rows = wheelPixels(event, pitch() * 3) / pitch()
+    if (rows === 0) return
+
+    if (reduceMotion()) {
+      this.stop()
+      const step = this.kind === 'notch' ? Math.sign(rows) : this.stepBy(rows)
+      if (step !== 0) position.jump(clampRow(Math.round(position.get()) + step, count()))
+      return
+    }
+
+    if (this.kind === 'notch') {
+      const from = this.motion ? this.target : Math.round(position.get())
+      const to = clampRow(from + Math.sign(rows), count())
+      this.target = to
+      this.stop()
+      // A notch past an end bumps into it: it springs out a little way and back.
+      const bump = to === from ? Math.sign(rows) * 4 : undefined
+      this.motion = animate(position, to, bump === undefined ? land : { ...land, velocity: bump })
+      return
+    }
+
+    // A scroll. The momentum let go past an end is ignored while it keeps dying away the same way;
+    // a delta the other way, or a bigger one (fingers pushing again), catches the wheel.
+    const size = Math.abs(rows)
+    if (this.lettingGo !== 0) {
+      if (Math.sign(rows) === this.lettingGo && size <= this.lastSize * 1.05) {
+        this.lastSize = size
+        return
+      }
+      this.lettingGo = 0
+      this.shrinking = 0
+    }
+    // Caught mid-landing or mid-bounce, or a new scroll: take up from where the wheel shows.
+    const caught = this.motion !== null
+    this.stop()
+    if (caught || fresh || this.samples.length === 0) this.raw = unbanded(position.get(), count())
+    const before = position.get()
+    this.raw += rows
+    const shown = banded(this.raw, count())
+    position.set(shown)
+    this.samples.push({ time: now, rows: shown - before })
+    if (this.samples.length > 32) this.samples.shift()
+
+    const past = shown < 0 ? -1 : shown > count() - 1 ? 1 : 0
+    this.shrinking = past !== 0 && size < this.lastSize ? this.shrinking + 1 : 0
+    this.lastSize = size
+    if (past === Math.sign(rows) && this.shrinking >= fadingRun) {
+      this.lettingGo = Math.sign(rows)
+      const velocity = velocityOver(this.samples, now)
+      this.target = clampRow(Math.round(shown), count())
+      this.motion = animate(position, this.target, { ...bounceBack, velocity })
+    }
+  }
+
+  /** With reduced motion, a scroll steps a row each time it has moved a row's height. */
+  private stepBy(rows: number) {
+    this.stepped += rows
+    const step = Math.trunc(this.stepped)
+    this.stepped -= step
+    return step
+  }
+
+  /** The scroll has stopped: the wheel lands on the nearest row with the scroll's speed. */
+  private settle() {
+    const { position, count, reduceMotion, onSettle } = this.options
+    const shown = position.get()
+    if (reduceMotion()) {
+      const row = clampRow(Math.round(shown), count())
+      position.jump(row)
+      onSettle(row)
+      this.setTurning(false)
+      return
+    }
+    if (this.kind === 'notch' || this.lettingGo !== 0) {
+      this.lettingGo = 0
+      onSettle(this.target)
+      void this.finished()
+      return
+    }
+    const velocity = velocityOver(this.samples, performance.now())
+    const row = clampRow(Math.round(shown + velocity * lookAhead), count())
+    this.target = row
+    this.stop()
+    const past = shown < 0 || shown > count() - 1
+    this.motion = animate(position, row, { ...(past ? bounceBack : land), velocity })
+    onSettle(row)
+    void this.finished()
+  }
+
+  /** Marks the wheel at rest once its landing has finished, unless a scroll caught it. */
+  private async finished() {
+    const motion = this.motion
+    if (motion) await motion.finished.catch(() => {})
+    if (motion === this.motion && performance.now() - this.lastTime >= settleAfter) {
+      this.motion = null
+      this.setTurning(false)
+    }
+  }
+
+  /**
+   * Rolls the wheel to `row` on its own, as when a wheel before it changes what it shows: from
+   * `from` (rows), or from where it is.
+   */
+  rollTo(row: number, from?: number) {
+    const { position, reduceMotion } = this.options
+    this.stop()
+    if (reduceMotion()) {
+      position.jump(row)
+      return
+    }
+    if (from !== undefined) position.jump(from)
+    this.target = row
+    this.motion = animate(position, row, land)
+  }
+
+  private setTurning(turning: boolean) {
+    if (turning === this.turning) return
+    this.turning = turning
+    this.options.onTurning(turning)
+  }
+
+  /** Stops the wheel where it is. */
+  stop() {
+    this.motion?.stop()
+    this.motion = null
+  }
+
+  dispose() {
+    this.stop()
+    window.clearTimeout(this.settleTimer)
+  }
+}
