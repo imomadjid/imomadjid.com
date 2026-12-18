@@ -1,4 +1,3 @@
-import type { DialConfig } from 'dialkit'
 import { animate } from 'motion/react'
 import type { AnimationPlaybackControls, MotionValue } from 'motion/react'
 
@@ -98,60 +97,35 @@ export function unbanded(shown: number, count: number) {
  * far enough, when the catch lets go and the wheel snaps on to the next row, which catches it in
  * turn as far behind, so each row takes as much scroll, and going back takes as much as going on
  * (no flicker at the turn). The wheel springs after where that puts it, so a slow scroll clicks
- * row by row and a fast one rolls smooth. Our own tuning, by feel, and the one place it's set:
- * DialKit's "Model picker wheels" panel tunes it live on the dev tools (`src/dev/wheel-dials.ts`),
- * and its Save writes back here. Each number is its value, then the least, the most and the step
- * the panel allows.
+ * row by row and a fast one rolls smooth. Our own tuning, by feel. (It was a DialKit panel on the
+ * dev tools for a while; see notes.md.)
  */
-export const ratchetDials = {
+export const ratchet = {
   /**
    * How much scroll a row takes, in row heights: at 1 the wheel would follow the fingers, and a
    * light flick of a trackpad, its momentum included, ran on a row too easily.
    */
-  travel: [2, 1, 5, 0.1],
+  travel: 2,
   /** How far into that the catch lets go (0.5 to 1; going back takes as much). */
-  breakaway: [0.6, 0.52, 0.95, 0.01],
+  breakaway: 0.6,
   /** The most the wheel shows off its row while caught, in rows (0: it waits, then snaps). */
-  pull: [0.25, 0, 0.5, 0.01],
+  pull: 0.25,
   /** How far it shows off at first for the scroll, a share (UIScrollView's band is 0.55). */
-  give: [0.55, 0.05, 1.5, 0.01],
+  give: 0.55,
   /**
-   * The spring it follows and lands on: Motion's own, in DialKit's time mode (Apple's response is
-   * 1.2 times its visual duration). Quick, so a click and a seat clack rather than drift in: at 0.25
+   * The spring it follows and lands on: Motion's own visual duration (Apple's response is 1.2 times
+   * it). Quick, so a click and a seat clack rather than drift in: at 0.25
    * s a critically damped spring took 260 ms to seat 0.07 row and 406 ms to click a row, as long
    * over the little as the lot; at 0.15 s with a bounce of 0.1, 128 and 168 ms, and with the speed
    * it carries capped (`seated`) it passes its row by 0.011 row at most, half a pixel.
    */
-  snap: { type: 'spring', visualDuration: 0.15, bounce: 0.1 },
+  snap: { type: 'spring', visualDuration: 0.15, bounce: 0.1 } satisfies SpringConfig,
   /**
    * The spring a flick's momentum coasts to its row on, once it's seen dying away (`coastFrom`):
    * slower than `snap`, as it may have rows to go, and with no bounce.
    */
-  coast: { type: 'spring', visualDuration: 0.3, bounce: 0 },
-} satisfies DialConfig
-
-export type RatchetTuning = {
-  travel: number
-  breakaway: number
-  pull: number
-  give: number
-  snap: SpringConfig
-  coast: SpringConfig
-}
-
-const ratchet: RatchetTuning = {
-  travel: ratchetDials.travel[0],
-  breakaway: ratchetDials.breakaway[0],
-  pull: ratchetDials.pull[0],
-  give: ratchetDials.give[0],
-  snap: ratchetDials.snap,
-  coast: ratchetDials.coast,
-}
-
-/** Tunes the ratchet from now on (DialKit's panel, on the dev tools). */
-export function tuneRatchet(tuning: RatchetTuning) {
-  Object.assign(ratchet, tuning)
-}
+  coast: { type: 'spring', visualDuration: 0.3, bounce: 0 } satisfies SpringConfig,
+} as const
 
 /**
  * How far a wheel held on its row shows off it for `d` rows of scroll: UIScrollView's band, with

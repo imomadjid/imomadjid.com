@@ -229,6 +229,17 @@ feel physical: real springs and elasticity.
   back into it. DialKit went from 2.2.1 to 3.0.1 for that: 3 dropped motion as a peer and added
   Save; the panels' API this site uses didn't change. The spring is Motion's own, as DialKit's time
   mode shows it, 0.25 s (Apple's response 0.3), with a bounce of 0.2 until it went (next).
+- **DialKit out again** (Imo: "why does it seem interacting with it now uses up huge parts of my
+  gpu", then "dont use dialkit here anymore for the picker"). DialKit 3 keeps a thumbnail of each
+  panel's version, and takes it 900 ms after a panel mounts, switches version or settles from an
+  edit, by rasterizing the whole page: it clones the DOM with every element's computed style and
+  reads back every canvas (21 here, the Sunlit scene's and the drum's among them). The picker's
+  panel is gone, and its settings are plain constants again (`ratchet` in `wheel-physics.ts`).
+  Measured in Chromium against the build before DialKit and the settle work, nothing in the picker
+  itself got heavier: no canvas draws at rest either way, and a scroll's drum drew about 13,000
+  2D canvas calls a second against 20,000 before. The page's other DialKit panel still takes its
+  one snapshot on load (dev tools only). Headless Chromium here has no GPU, so the GPU's own load
+  (the Sunlit scene's WebGPU, the glass) isn't in these numbers.
 - **No spring-back** (Imo: "remove that entirely", of the little overshoot and spring back as a
   wheel comes to rest). Two things could carry a wheel past its row. The springs' bounce: the
   ratchet's 0.2, and `.snappy`'s under 1% on notches and rolls; at first both went to none

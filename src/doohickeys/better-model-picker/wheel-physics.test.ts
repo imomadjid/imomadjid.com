@@ -10,7 +10,7 @@ import {
   held,
   isNotch,
   land,
-  ratchetDials,
+  ratchet,
   rubberBand,
   seated,
   unband,
@@ -79,17 +79,16 @@ void test('the speed counts the pause after the last delta', () => {
 void test('a wheel seats on its row, whatever speed it carries in, passing it by its bounce at most', () => {
   // A row is about 50 px. The ratchet's snap passes by half a pixel at most, `land` (`.snappy`)
   // by under 1.5 px, and the coast, with no bounce, never.
-  const most = new Map<object, number>([
+  const most = new Map<SpringConfig, number>([
     [land, 0.03],
-    [ratchetDials.snap, 0.012],
-    [ratchetDials.coast, 1e-3],
+    [ratchet.snap, 0.012],
+    [ratchet.coast, 1e-3],
   ])
   for (const [config, within] of most) {
     for (let from = -1; from <= 1; from += 0.05) {
       if (Math.abs(from) < 1e-9) continue
       for (let velocity = -30; velocity <= 30; velocity += 0.5) {
-        // SAFETY: every config in `most` is a spring config.
-        const { velocity: carried, ...rest } = seated(config as SpringConfig, from, 0, velocity)
+        const { velocity: carried, ...rest } = seated(config, from, 0, velocity)
         const landing = spring({ ...rest, keyframes: [from, 0], velocity: carried })
         for (let t = 0; t < 2000; t += 4) {
           const past = -landing.next(t).value * Math.sign(from)
