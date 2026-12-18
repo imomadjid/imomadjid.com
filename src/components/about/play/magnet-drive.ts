@@ -4,6 +4,7 @@ import {
   kick,
   magnetAt,
   magnetPhrase,
+  onlyWaving,
   poseOf,
   setPose,
   setSpeed,
@@ -33,6 +34,8 @@ const SHOVE_REACH = 34
 const shoveCap: Pose = { x: 300, y: 300, turn: 700, lift: 9 }
 /** Off the door a magnet is this much larger for each step of lift. */
 const LIFT_GROWS = 0.13
+/** At rest the loop steps them about 30 times a second (s; a hair under, for 60 Hz's rounding). */
+const RESTING_FRAME = 1 / 31
 /** Stuck on: each magnet starts this far off the door, this long after the one before (s)... */
 const STICK_LIFT = 3
 const STICK_EVERY = 0.075
@@ -118,20 +121,33 @@ export function driveMagnets(phrase: HTMLButtonElement): MagnetDrive {
     play('tap', emphasis ? { emphasis } : undefined)
   }
 
+  // A style is written only when it changes: at rest the magnets' shadows and stacking hold.
+  const put = (element: HTMLElement, name: 'transform' | 'opacity' | 'zIndex', value: string) => {
+    if (element.style[name] !== value) element.style[name] = value
+  }
+
   const paint = (index: number) => {
     const pose = poseOf(magnets[index])
     const lift = Math.max(0, pose.lift)
     const mover = movers[index]
     if (mover) {
-      mover.style.transform = `translate(${pose.x.toFixed(2)}px, ${pose.y.toFixed(2)}px) rotate(${pose.turn.toFixed(2)}deg) scale(${(1 + LIFT_GROWS * lift).toFixed(3)})`
-      mover.style.opacity = where[index] === 'off' ? '' : '1'
-      mover.style.zIndex = where[index] === 'held' ? '2' : lift > 0.05 ? '1' : ''
+      put(
+        mover,
+        'transform',
+        `translate(${pose.x.toFixed(2)}px, ${pose.y.toFixed(2)}px) rotate(${pose.turn.toFixed(2)}deg) scale(${(1 + LIFT_GROWS * lift).toFixed(3)})`,
+      )
+      put(mover, 'opacity', where[index] === 'off' ? '' : '1')
+      put(mover, 'zIndex', where[index] === 'held' ? '2' : lift > 0.05 ? '1' : '')
     }
     // Its shadow falls further and fainter the further it is off the door.
     const air = airs[index]
     if (air) {
-      air.style.opacity = (Math.min(1, lift) * 0.3).toFixed(3)
-      air.style.transform = `translate(${(2 + lift * 2).toFixed(2)}px, ${(3 + lift * 4).toFixed(2)}px)`
+      put(air, 'opacity', (Math.min(1, lift) * 0.3).toFixed(3))
+      put(
+        air,
+        'transform',
+        `translate(${(2 + lift * 2).toFixed(2)}px, ${(3 + lift * 4).toFixed(2)}px)`,
+      )
     }
   }
 
@@ -217,9 +233,20 @@ export function driveMagnets(phrase: HTMLButtonElement): MagnetDrive {
   let raf = 0
   let near = false
   let then = 0
+  // While every magnet only rides the wave, a frame in two at 60 Hz moves it as well: the wave
+  // moves a few hundredths of a pixel a frame.
+  const resting = () =>
+    started &&
+    hops.size === 0 &&
+    letters.every((index) => where[index] === 'home' && onlyWaving(magnets[index]))
+  let owed = 0
   const tick = (now: number) => {
-    frame(Math.min(1 / 30, Math.max(0, (now - then) / 1000)))
+    owed += Math.max(0, (now - then) / 1000)
     then = now
+    if (owed >= RESTING_FRAME || !resting()) {
+      frame(Math.min(1 / 30, owed))
+      owed = 0
+    }
     raf = requestAnimationFrame(tick)
   }
   const sync = () => {
