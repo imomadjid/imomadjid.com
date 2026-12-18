@@ -320,6 +320,15 @@ feel physical: real springs and elasticity.
   row. A light flick's momentum now runs its whole tail, up to 2.6 s of tiny deltas, which the
   wheel follows as a slow drift before it seats; the ratchet cut that short. The tick plays as each
   row comes to the middle.
+  - _The ends again_ (Imo, with a recording: "i quickly flicked scrolled but why is the bounce
+    back so long?"). The plain snap dropped the ratchet's early let-go, so a flick past the last
+    row held the wheel stretched over the empty end until its momentum ran out, 2.4 s in
+    Chromium. Past an end, three shrinking deltas in a row are now taken as the momentum dying:
+    the wheel springs back at once and the rest of that tail is ignored, so it seats about 0.35 s
+    after passing the end. A delta the other way, or a bigger one, catches it again, from where it
+    shows. One shrinking delta wasn't enough: a slow finger drag held past the end, its deltas
+    wobbling between 2 and 4 px, sprang back and was caught again, a visible shiver. Three leave
+    room for a wobble of two (`wheel-turner.test.ts`), and never did it.
 
 ## The drum
 
