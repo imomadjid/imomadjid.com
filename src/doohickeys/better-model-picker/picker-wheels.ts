@@ -447,7 +447,12 @@ export class PickerWheels {
           fade: values.fade.get(),
         })
       }
-      drum.draw(frames, grown.get(), this.bend.get())
+      drum.draw(
+        frames,
+        grown.get(),
+        this.bend.get(),
+        popover.width(this.options.contentWidth.get()) * attached.pt,
+      )
     }
     const schedule = () => {
       frame ||= requestAnimationFrame(draw)
@@ -465,11 +470,7 @@ export class PickerWheels {
         dpr: window.devicePixelRatio || 1,
         band: wheelRow.band * pt,
         fade: wheelRow.fade * popoverContent.fontSize * pt,
-        rim: wheelRow.rim * pt,
-        lean: wheelRow.lean,
-        turn: wheelRow.turn,
-        fringe: wheelRow.fringe * pt,
-        fringeStrength: wheelRow.fringeStrength,
+        pt,
       })
       return changed
     }
@@ -540,6 +541,7 @@ export class PickerWheels {
       grown.on('change', schedule),
       this.bend.on('change', schedule),
       this.versionFirst.on('change', relayout),
+      this.options.contentWidth.on('change', schedule),
     ]
     for (const key of ['tier', 'version', 'effort'] as const) {
       unsubscribe.push(this.values[key].position.on('change', relayout))
