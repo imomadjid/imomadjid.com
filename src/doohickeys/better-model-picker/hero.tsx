@@ -22,7 +22,7 @@ import {
   versionOf,
 } from '#/doohickeys/better-model-picker/models'
 import type { LabId } from '#/doohickeys/better-model-picker/models'
-import { endSlack, PickerWheels } from '#/doohickeys/better-model-picker/picker-wheels'
+import { PickerWheels } from '#/doohickeys/better-model-picker/picker-wheels'
 import type { WheelKey } from '#/doohickeys/better-model-picker/picker-wheels'
 import {
   attach,
@@ -486,30 +486,27 @@ type WheelScrollerProps = {
  * A wheel's own scroller, unseen, over its column: a snap point a row, each two rows' pitch apart,
  * so a row takes two rows' height of scroll (at one, a light trackpad flick ran on a row too
  * easily). It is one snap point tall, so its scroll in snap points is the wheel's position, which
- * `PickerWheels` follows. Before its first row and after its last it has `endSlack` snap points of
- * empty scroll with no snap point, which takes a scroll's push past the end before `PickerWheels`
- * puts the scroller back on the end row and stretches the wheel by it. The browser does the rest: the trackpad's momentum, a mouse wheel's notches, the snap once
- * a scroll ends, its ends, and keeping a scroll on the wheel it started on.
- * It takes no pointer while the picker is closed, so a scroll over the pill scrolls the page, and
- * keeps a scroll at its ends from scrolling the page (`overscroll-contain`).
+ * `PickerWheels` follows. The browser does the rest: the trackpad's momentum, a mouse wheel's
+ * notches, the snap once a scroll ends, and keeping a scroll on the wheel it started on. At its ends
+ * it stops dead and scrolls nothing else (`overscroll-none`), and `PickerWheels` stretches the
+ * wheel by the wheel events that push on; a touch, which sends none, gets the platform's own
+ * overscroll there instead (`overscroll-contain` for a coarse pointer).
+ * It takes no pointer while the picker is closed, so a scroll over the pill scrolls the page.
  */
 function WheelScroller({ rows, pitch, open, ref }: WheelScrollerProps) {
   const step = 2 * (wheelRow.height + pitch)
   const height = pt(step)
-  const slack = <span className="block" style={{ height: pt(step * endSlack) }} />
   return (
     <span
       ref={ref}
       data-wheel-scroller
       tabIndex={-1}
-      className="absolute top-1/2 left-0 block w-full -translate-y-1/2 snap-y snap-mandatory [scrollbar-width:none] overflow-y-scroll overscroll-contain [&::-webkit-scrollbar]:hidden"
+      className="absolute top-1/2 left-0 block w-full -translate-y-1/2 snap-y snap-mandatory [scrollbar-width:none] overflow-y-scroll overscroll-none pointer-coarse:overscroll-contain [&::-webkit-scrollbar]:hidden"
       style={{ height, pointerEvents: open ? 'auto' : 'none' }}
     >
-      {slack}
       {Array.from({ length: rows }, (_, index) => (
         <span key={index} className="block snap-start" style={{ height }} />
       ))}
-      {slack}
     </span>
   )
 }

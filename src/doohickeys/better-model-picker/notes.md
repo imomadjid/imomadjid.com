@@ -429,6 +429,20 @@ feel physical: real springs and elasticity.
     Haiku while it pushed and eased back in about half a second; a fast one stretched it 0.35
     row; scrolling back up right after a push went straight on to Opus; no dips below the end
     row. Synthesized touch gestures didn't reach the wheels' scrollers at all, untried further.
+  - _Pushes from wheel events_ (Imo: "ok try it", of taking the pushes from the input rather than
+    fighting the browser). The slack went, and with it putting the scroller back on the end row at
+    each push and the 120 ms windows that guessed whether a move back in was the person's or the
+    browser settling: about 60 lines. The scroller now stops dead at its ends
+    (`overscroll-none`), and a wheel event there, the way it can't go, pushes the wheel past the
+    end by as far as it would have scrolled, at most two snap points an event (`pushMost`), on
+    the same wear-off and rubber band. Once a push has worn off, the rest of its scroll pushes no
+    more until it pauses 200 ms or turns back. Measured in Chromium: a smooth push (25 events of
+    12 px) held the wheel 7.6 px past Haiku and eased back to the row exactly; a decaying
+    momentum tail rose to 11 px and settled with no second bump; a scroll back right after went
+    on to Sonnet. Two things changed. A mouse wheel's notch at an end now stretches, about 11 px
+    in one frame and back over a quarter second, where Chrome's snap had kept notches out of the
+    slack. And a touch, which sends no wheel events, gets the platform's own overscroll at the
+    ends (`overscroll-contain` for a coarse pointer), untried on a phone.
 
 ## The drum
 
