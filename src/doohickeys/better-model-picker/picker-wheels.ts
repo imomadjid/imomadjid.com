@@ -85,20 +85,31 @@ const scrollQuiet = 120
 
 /**
  * Each scroller has this much empty scroll, in snap points, before its first row and after its
- * last, with no snap point in it: a scroll's leftover momentum runs out there unseen, and the
- * mandatory snap brings the scroller back to the end row once it ends.
+ * last, with no snap point in it, for a scroll to push the wheel past an end with (`stretched`):
+ * its leftover momentum runs out there unseen, and the mandatory snap brings the scroller back to
+ * the end row once it ends. A scroll back puts the scroller on the end row at once, so however
+ * deep it went the wheel turns back without a dead stretch.
  */
-export const endSlack = 1
+export const endSlack = 2
 
 /**
- * A scroll that reaches past an end bounces off it (Imo, of a small flick and a long one: "can it
- * always be the quick rebound/spring of the first one instead of the long delayed one"): the
- * wheel stops following its scroller, springs out with the speed it hit at, at most this many rows
- * a second (about a third of a row out on `land`), and back, and its turn ends there, while what's
- * left of the scroll runs into the slack. Following the scroller instead, it held out there until
- * the trackpad's momentum ran out, for up to 0.7 s, as the browser snaps only once a scroll ends.
+ * Past an end a scroll stretches the wheel out, as a drag past Motion's `dragConstraints` does
+ * (Imo: "is it possible to have like the nice elasticity like in the drag constraints while like
+ * trying to, you know, scroll past the edge while still not being that sort of weird pause
+ * thing?"). What the scroll pushes past the end adds up, and wears off all the while over
+ * `wearOff`, started again from where it is at each push, so a steady push holds the wheel out,
+ * more the faster it goes, and once the pushes stop or die away, as a trackpad's momentum does,
+ * it eases back to the end row on its own. The wheel shows the push through UIScrollView's rubber
+ * band, (1 - 1 / (x c / d + 1)) d with c 0.55 and d `stretchReach`, so it gives less the further
+ * it goes and never reaches half a row. It never waits for the scroll to end, which held a long
+ * flick out for 0.7 s, and never switches between following a push and springing back, which
+ * made a momentum whose deltas wobble shiver. Our own values, by eye.
  */
-const bounceSpeed = 10
+const stretchReach = 0.5
+const wearOff = { duration: 0.3, ease: 'easeOut' } as const
+const stretched = (pushed: number) => stretchReach * (1 - 1 / ((pushed * 0.55) / stretchReach + 1))
+/** A push past an end that has worn down to this (snap points), a third of a pixel, is over. */
+const pushOver = 0.02
 
 /** A list going out: the row it showed, the row the new list rolls in from, and its width. */
 type Leaving = { from: number; start: number; width: number }
@@ -832,38 +843,68 @@ export class PickerWheels {
       const scroller = elements.scrollers[key]
       if (!scroller) continue
       let quiet = 0
-      // The end the wheel bounced off (1 the last row, -1 the first), and the bounce under way.
-      let bounced = 0
-      let bouncing: AnimationPlaybackControls | null = null
-      // The scroll's last place and time, for its speed as it reaches an end.
+      // Which end a scroll is pushing the wheel past (1 the last row, -1 the first), how far
+      // (`stretched`), and its wearing off; the end a push is over at, whose scroll, left in the
+      // slack, is ignored; and where the scroll was last.
+      let side = 0
+      let pushed = 0
+      let peak = 0
+      let wearing: AnimationPlaybackControls | null = null
+      let over = 0
       let lastRaw = 0
-      let lastTime = 0
-      const bounce = (end: number, side: number, speed: number) => {
-        const velocity = side * Math.min(Math.abs(speed), bounceSpeed)
-        bounced = side
-        values.position.jump(end)
-        if (this.reduceMotion) {
-          this.stopTurning(key, end)
+      const show = (end: number) => values.position.set(end + side * stretched(pushed))
+      const letGo = (end: number) => {
+        wearing?.stop()
+        wearing = null
+        over = side
+        side = 0
+        pushed = 0
+        peak = 0
+        values.position.set(end)
+        if (this.turning.has(key)) this.stopTurning(key, end)
+      }
+      const push = (end: number, amount: number) => {
+        pushed = Math.max(0, pushed + amount)
+        peak = Math.max(peak, pushed)
+        wearing?.stop()
+        // A scroll back to the end puts the scroller back on the end row, wherever it was in the
+        // slack, so it turns the wheel on from there at once.
+        if (amount < 0 && pushed === 0) {
+          wearing = null
+          side = 0
+          peak = 0
+          values.position.set(end)
+          const top = (end + endSlack) * scroller.clientHeight
+          this.synced.set(key, top)
+          scroller.scrollTop = top
+          lastRaw = end
           return
         }
-        const motion = animate(values.position, end, {
-          ...land,
-          velocity,
-          restDelta: 0.01,
-          restSpeed: 0.3,
+        // Worn down from a real push while what's left of it dies away, it's over: the wheel
+        // turns no further on that scroll's leftovers.
+        const spent = peak > 2 * pushOver && pushed < pushOver && amount < pushOver
+        if (spent) {
+          letGo(end)
+          return
+        }
+        show(end)
+        const motion = animate(pushed, 0, {
+          ...wearOff,
+          onUpdate: (now) => {
+            pushed = now
+            show(end)
+          },
         })
-        bouncing = motion
+        wearing = motion
         void motion.finished.then(() => {
-          if (bouncing !== motion) return
-          bouncing = null
-          if (this.turning.has(key)) this.stopTurning(key, end)
+          if (wearing === motion) letGo(end)
         })
       }
       const ended = () => {
         window.clearTimeout(quiet)
-        // The scroll is over and the snap has brought the scroller back: a new one may bounce.
-        bounced = 0
-        if (!this.turning.has(key) || bouncing) return
+        // The scroll is over and the snap has brought the scroller back: a new one may push.
+        over = 0
+        if (!this.turning.has(key) || wearing) return
         const count = itemsOf(this.shown ?? firstPick)[key].length
         const row = Math.round(scroller.scrollTop / scroller.clientHeight - endSlack)
         this.stopTurning(key, Math.min(Math.max(row, 0), Math.max(0, count - 1)))
@@ -875,34 +916,47 @@ export class PickerWheels {
         if (synced !== undefined && Math.abs(top - synced) < 1) return
         this.synced.delete(key)
         if (!scroller.clientHeight) return
-        const count = itemsOf(this.shown ?? firstPick)[key].length
-        const last = Math.max(0, count - 1)
-        const raw = top / scroller.clientHeight - endSlack
-        // Once it has bounced, the rest of the scroll in the slack, and the snap bringing the
-        // scroller back to the end row, are none of the wheel's: it follows again once a scroll
-        // comes back in among the rows.
-        if (bounced !== 0 && (bounced > 0 ? raw >= last - 0.01 : raw <= 0.01)) return
-        bounced = 0
-        bouncing?.stop()
-        bouncing = null
-        const now = performance.now()
-        if (!this.turning.has(key)) {
-          this.startTurning(key)
-          lastRaw = values.position.get()
-          lastTime = now - 16
-        }
-        const speed = ((raw - lastRaw) * 1000) / Math.max(now - lastTime, 1)
-        lastRaw = raw
-        lastTime = now
-        if (raw < 0 || raw > last) {
-          bounce(raw < 0 ? 0 : last, raw < 0 ? -1 : 1, speed)
-          return
-        }
-        values.position.set(raw)
         if (!Reflect.has(window, 'onscrollend')) {
           window.clearTimeout(quiet)
           quiet = window.setTimeout(ended, scrollQuiet)
         }
+        const count = itemsOf(this.shown ?? firstPick)[key].length
+        const last = Math.max(0, count - 1)
+        const raw = top / scroller.clientHeight - endSlack
+        // Once a push is over, the rest of its scroll in the slack, and the snap bringing the
+        // scroller back to the end row, are none of the wheel's: it follows again once a scroll
+        // comes back in among the rows.
+        if (over !== 0 && (over > 0 ? raw >= last - 0.01 : raw <= 0.01)) return
+        over = 0
+        if (!this.turning.has(key)) {
+          this.startTurning(key)
+          lastRaw = values.position.get()
+        }
+        const beyond = raw < 0 ? -1 : raw > last ? 1 : 0
+        if (beyond !== 0) {
+          const end = beyond > 0 ? last : 0
+          if (side !== beyond) {
+            side = beyond
+            pushed = 0
+            peak = 0
+            lastRaw = end
+          }
+          const amount = (raw - lastRaw) * side
+          lastRaw = raw
+          if (this.reduceMotion) {
+            values.position.jump(end)
+            return
+          }
+          push(end, amount)
+          return
+        }
+        wearing?.stop()
+        wearing = null
+        side = 0
+        pushed = 0
+        peak = 0
+        lastRaw = raw
+        values.position.set(raw)
       }
       scroller.addEventListener('scroll', scrolled, { passive: true })
       scroller.addEventListener('scrollend', ended)
