@@ -55,7 +55,10 @@ export function angleAt(y: number) {
  * Through the rim's lens, a band `rim` deep along each edge: how far into it the line is (`edge`,
  * 0 at its inner side to 1 at the edge), the height it shows from, pulled toward the middle by up
  * to `pull` at the edge (`lensY`, flat), and the same on the drum (`lensArc`, `lensSquash`), and how
- * many of the flat lines it covers there (`lensStretch`, under 1 where it magnifies).
+ * many of the flat lines it covers there (`lensStretch`, under 1 where it magnifies), and how far it
+ * bends sideways toward the middle (`lensSqueeze`, 0 to 1): from nothing at the band's inner side,
+ * smoothly up to its most two thirds of the way to the edge, and back to half at the edge, so a
+ * straight upright stroke bends in and curls part of the way back as it meets the rim.
  */
 export function scanlines(count: number, half: number, rim = 0, pull = 0) {
   const radius = half / drumReach
@@ -70,6 +73,7 @@ export function scanlines(count: number, half: number, rim = 0, pull = 0) {
     lensArc: new Float64Array(count),
     lensSquash: new Float64Array(count),
     lensStretch: new Float64Array(count),
+    lensSqueeze: new Float64Array(count),
   }
   const darkAt = Math.cos(horizon)
   const step = 1e-4
@@ -95,6 +99,7 @@ export function scanlines(count: number, half: number, rim = 0, pull = 0) {
     lines.lensArc[line] = lensAngle * radius
     lines.lensStretch[line] = stretch
     lines.lensSquash[line] = Math.min(squashAt(lensAngle) * stretch, 8)
+    lines.lensSqueeze[line] = Math.sin(edge * 0.75 * Math.PI) ** 2
   }
   return lines
 }
@@ -139,6 +144,8 @@ export type DrumMetrics = {
   pull: number
   fringe: number
   fringeStrength: number
+  /** How much the rim squeezes a line toward the middle at most, as a share of its width. */
+  squeeze: number
 }
 
 /**
@@ -239,6 +246,7 @@ export class Drum {
           'pull',
           'fringe',
           'fringeStrength',
+          'squeeze',
         ] as const
       ).every((key) => this.metrics?.[key] === metrics[key])
     if (same) return
@@ -302,12 +310,15 @@ export class Drum {
       else slot.before = null
       if (slot.now) this.drawWheel(flatContext, slot.now, frame, slot.before ? fade : 1)
     }
-    // The perspective sideways, about the popover's middle: each line scaled by its distance.
+    // The perspective sideways, about the popover's middle: each line scaled by its distance, and
+    // in the rim's band squeezed a little more, as the glass bends it in.
     target.clearRect(0, 0, this.target.width, this.target.height)
     const middle = flat.width / 2
     for (let line = 0; line < flat.height; line++) {
       if (!this.inked[line]) continue
-      const scale = 1 + (lines.scale[line] - 1) * this.bent[line]
+      const scale =
+        (1 + (lines.scale[line] - 1) * this.bent[line]) *
+        (1 - metrics.squeeze * lines.lensSqueeze[line] * grown)
       if (scale === 1) target.drawImage(flat, 0, line, flat.width, 1, 0, line, flat.width, 1)
       else
         target.drawImage(

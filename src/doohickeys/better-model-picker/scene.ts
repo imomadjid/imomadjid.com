@@ -111,8 +111,10 @@ export const fitted = { width: 340, height: 360 } as const
  * ellipsis. The drum's canvas is `canvasWidth` across, wider than any popover, and the popover's
  * height. The popover's rim is a lens, as liquid glass's is: in a band `rim` deep along its top and
  * bottom edges a row is drawn from up to `pull` nearer the middle, so it bulges as it reaches the
- * edge, and its red and blue split from it by up to `fringe`, at up to `fringeStrength`. Our own
- * values, by eye.
+ * edge, and its red and blue split from it by up to `fringe`, at up to `fringeStrength`; and each
+ * line there is squeezed toward the popover's middle by up to `squeeze` of its width, so an upright
+ * stroke bends in toward the middle and curls part of the way back at the edge. Our own values, by
+ * eye.
  */
 export const wheelRow = {
   height: 32,
@@ -125,4 +127,5 @@ export const wheelRow = {
   pull: 4,
   fringe: 1.5,
   fringeStrength: 0.6,
+  squeeze: 0.03,
 } as const

@@ -469,6 +469,7 @@ export class PickerWheels {
         pull: wheelRow.pull * pt,
         fringe: wheelRow.fringe * pt,
         fringeStrength: wheelRow.fringeStrength,
+        squeeze: wheelRow.squeeze,
       })
       return changed
     }
