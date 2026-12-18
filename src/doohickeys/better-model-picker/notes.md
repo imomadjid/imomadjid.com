@@ -344,6 +344,24 @@ feel physical: real springs and elasticity.
     deltas wobble by 20%, every flick into an end goes out 0.13 row and comes back once, seated
     about 0.35 s after it got there. What's lost is the give under a finger held against the end:
     it bumps once and stays put, as a scroll that ignores the trackpad's momentum would have to.
+- **The browser's own scroll snap** (Imo: "make a subagent redo it so it doesnt need a whole
+  physics file and just start from scratch as a standard motion scroll snap? i feel scroll snap is
+  super simple actually or am i wrong"). He wasn't wrong. Each wheel's DOM row now holds an unseen
+  native scroller over its column (`WheelScroller`, hero.tsx), `scroll-snap-type: y mandatory`,
+  one snap point tall, its snap points two rows' pitch apart (so a row still takes two rows'
+  height of scroll), and the wheel's position is just its scroll in snap points. Everything the
+  hand-made snap did, and kept getting wrong, is the browser's now: following the trackpad and its
+  momentum, a mouse wheel's notches, the snap once a scroll ends, stopping at an end without
+  scrolling the page (`overscroll-behavior: contain`), and keeping a scroll on the wheel it
+  started on (scroll latching). `wheel-physics.ts` went, 344 lines, and its two tests, 100 more;
+  `picker-wheels.ts` gained about 50 and the hero a scroller component. What's left of our own:
+  a wheel turns from its scroller's first scroll event to `scrollend` (with a 120 ms quiet-time
+  fallback where there's none), and a wheel that rolls to a pick on its own has its scroller put
+  on the new row at once, its scroll event ignored, so the next scroll starts there. What's lost:
+  the snap's timing and feel, and what an end does, are the browser's and can't be tuned (no
+  `onward` bias, no 0.25 s spring, no bump), and they differ between Chrome and Safari; a
+  scroll caught mid-roll jumps to the row the roll was going to, where the scroller already is.
+  A finger on a touch screen now turns the wheels too.
 
 ## The drum
 

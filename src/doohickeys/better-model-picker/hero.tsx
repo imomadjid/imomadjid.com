@@ -16,12 +16,14 @@ import {
   describe,
   effortOf,
   firstPick,
+  itemsOf,
   labs,
   tierOf,
   versionOf,
 } from '#/doohickeys/better-model-picker/models'
 import type { LabId } from '#/doohickeys/better-model-picker/models'
 import { PickerWheels } from '#/doohickeys/better-model-picker/picker-wheels'
+import type { WheelKey } from '#/doohickeys/better-model-picker/picker-wheels'
 import {
   attach,
   fitted,
@@ -214,7 +216,8 @@ function useBox(
  *
  * Open, each part (logo, tier, version, effort) is a wheel on one drum (`picker-wheels.ts`), drawn
  * into a canvas over the glass, clipped to the popover's pill and scaled as the content is, which
- * a scroll over it turns: picking a lab, tier or version turns the wheels after it to match
+ * a scroll over it turns, through the browser's own scroll snap (`WheelScroller`): picking a lab,
+ * tier or version turns the wheels after it to match
  * (`turn` in `models.ts`), and the pill fits what's picked. The DOM
  * keeps the picked model as text under the canvas, unseen, and draws it itself until the drum can
  * (and in the card, which is only a picture).
@@ -238,6 +241,12 @@ function Picker({ interactive, grown }: { interactive: boolean; grown: MotionVal
   const tierRow = useRef<HTMLSpanElement>(null)
   const versionRow = useRef<HTMLSpanElement>(null)
   const effortRow = useRef<HTMLSpanElement>(null)
+  const scrollers = useRef<Record<WheelKey, HTMLElement | null>>({
+    lab: null,
+    tier: null,
+    version: null,
+    effort: null,
+  })
   const hovered = useRef(false)
   const [wheels] = useState(() => new PickerWheels({ grown, contentWidth, shift, onPick: setPick }))
 
@@ -263,6 +272,7 @@ function Picker({ interactive, grown }: { interactive: boolean; grown: MotionVal
         version: versionRow.current,
         effort: effortRow.current,
       },
+      scrollers: scrollers.current,
       openaiMark: inner.querySelector('[data-mark="openai"] svg'),
     })
   }, [interactive, wheels])
@@ -327,6 +337,19 @@ function Picker({ interactive, grown }: { interactive: boolean; grown: MotionVal
 
   const lab = labs[pick.lab]
   const effort = effortOf(pick)
+  const items = itemsOf(pick)
+  // Each wheel's scroller, in its DOM row, while the picker is interactive.
+  const scrollerOf = (key: WheelKey) =>
+    interactive ? (
+      <WheelScroller
+        rows={items[key].length}
+        pitch={key === 'lab' ? wheelRow.logoGap : wheelRow.gap}
+        open={open}
+        ref={(element) => {
+          scrollers.current[key] = element
+        }}
+      />
+    ) : null
   const contentNode = (
     <>
       <m.span
@@ -346,7 +369,7 @@ function Picker({ interactive, grown }: { interactive: boolean; grown: MotionVal
       >
         <span
           ref={labRow}
-          className="flex shrink-0 group-data-drawn/content:opacity-0"
+          className="relative flex shrink-0 group-data-drawn/content:opacity-0"
           style={logoSize}
         >
           {labs.map((each) => (
@@ -358,13 +381,16 @@ function Picker({ interactive, grown }: { interactive: boolean; grown: MotionVal
               {logos[each.id]}
             </span>
           ))}
+          {scrollerOf('lab')}
         </span>
         <span className="flex font-medium" style={{ gap: `${popoverContent.nameGap}em` }}>
           <span ref={tierRow} className={wheelText} style={{ order: lab.versionFirst ? 1 : 0 }}>
             {tierOf(pick).name}
+            {scrollerOf('tier')}
           </span>
           <span ref={versionRow} className={wheelText}>
             {versionOf(pick).name}
+            {scrollerOf('version')}
           </span>
         </span>
         <span
@@ -372,6 +398,7 @@ function Picker({ interactive, grown }: { interactive: boolean; grown: MotionVal
           className={`${effort === undefined ? 'hidden' : wheelText} text-neutral-500 dark:text-neutral-400`}
         >
           {effort}
+          {scrollerOf('effort')}
         </span>
       </m.span>
       {interactive ? (
@@ -443,8 +470,43 @@ const popoverGlass = tw(
 // wheels (`data-drawn`), its text is there only for the page's structure: its fill goes clear, its
 // colour still giving the drum its ink.
 const wheelText = tw(
-  'flex items-center leading-none whitespace-nowrap group-data-drawn/content:[-webkit-text-fill-color:transparent]',
+  'relative flex items-center leading-none whitespace-nowrap group-data-drawn/content:[-webkit-text-fill-color:transparent]',
 )
+
+type WheelScrollerProps = {
+  /** How many rows the wheel has. */
+  rows: number
+  /** The gap between its rows, in points. */
+  pitch: number
+  open: boolean
+  ref: (element: HTMLElement | null) => void
+}
+
+/**
+ * A wheel's own scroller, unseen, over its column: a snap point a row, each two rows' pitch apart,
+ * so a row takes two rows' height of scroll (at one, a light trackpad flick ran on a row too
+ * easily). It is one snap point tall, so its scroll in snap points is the wheel's position, which
+ * `PickerWheels` follows. The browser does the rest: the trackpad's momentum, a mouse wheel's
+ * notches, the snap once a scroll ends, its ends, and keeping a scroll on the wheel it started on.
+ * It takes no pointer while the picker is closed, so a scroll over the pill scrolls the page, and
+ * keeps a scroll at its ends from scrolling the page (`overscroll-contain`).
+ */
+function WheelScroller({ rows, pitch, open, ref }: WheelScrollerProps) {
+  const height = pt(2 * (wheelRow.height + pitch))
+  return (
+    <span
+      ref={ref}
+      data-wheel-scroller
+      tabIndex={-1}
+      className="absolute top-1/2 left-0 block w-full -translate-y-1/2 snap-y snap-mandatory [scrollbar-width:none] overflow-y-scroll overscroll-contain [&::-webkit-scrollbar]:hidden"
+      style={{ height, pointerEvents: open ? 'auto' : 'none' }}
+    >
+      {Array.from({ length: rows }, (_, index) => (
+        <span key={index} className="block snap-start" style={{ height }} />
+      ))}
+    </span>
+  )
+}
 
 const logoSize = { width: pt(wheelRow.height), height: pt(wheelRow.height) }
 const logos = {
