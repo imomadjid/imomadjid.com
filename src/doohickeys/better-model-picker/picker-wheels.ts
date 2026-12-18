@@ -151,8 +151,9 @@ export class PickerWheels {
   }
 
   /**
-   * How far the wheels are bent onto the drum (0 to 1): only while one turns. At rest they lie
-   * flat, undistorted, and with reduced motion they never bend.
+   * How far the picked rows, in the middle band, are bent onto the drum (0 to 1): only while a
+   * wheel turns. At rest they lie flat, undistorted, while the rows above and below stay on the
+   * drum; with reduced motion they never bend.
    */
   private bend = motionValue(0)
 
@@ -375,7 +376,7 @@ export class PickerWheels {
           fade: values.fade.get(),
         })
       }
-      drum.draw(frames, grown.get() * this.bend.get())
+      drum.draw(frames, grown.get(), this.bend.get())
     }
     const schedule = () => {
       frame ||= requestAnimationFrame(draw)

@@ -4,8 +4,9 @@
 // warped onto the cylinder a line of pixels at a time: a line's height on screen is where the
 // cylinder's surface at its angle meets the camera's view, it is scaled sideways by its distance
 // about the popover's middle, so the side wheels' rows lean in as they roll away, and it dims
-// toward the rim. So letters squash toward the top and bottom, as on a real drum. At rest the drum
-// is flat (`bend` 0): each line shows the same line of the atlas, so the rows show undistorted.
+// toward the rim. So letters squash toward the top and bottom, as on a real drum. At rest the band
+// in the middle, where the picked rows show, lies flat (`bend` 0): each of its lines shows the same
+// line of the atlas, so the picked rows show undistorted while the rows above and below stay bent.
 
 /** How far the camera stands in front of the drum, in radii. Our own, by eye. */
 const cameraDistance = 4
@@ -151,6 +152,10 @@ export class Drum {
   private scratch: HTMLCanvasElement | null = null
   /** Which lines of the flat drawing hold anything this frame, so the rest are skipped. */
   private inked = new Uint8Array(0)
+  /** How far each line is bent onto the drum this frame (0 flat, 1 on the drum). */
+  private bent = new Float64Array(0)
+  /** How far each line is inside the middle band (1 inside, 0 outside, soft at its edges). */
+  private inBand = new Float64Array(0)
   private atlases = new Map<string, { now: Atlas | null; before: Atlas | null; from: number }>()
 
   constructor(target: HTMLCanvasElement) {
@@ -174,6 +179,13 @@ export class Drum {
     this.scratch = canvas(width, height)
     this.lines = scanlines(height, metrics.height / 2)
     this.inked = new Uint8Array(height)
+    this.bent = new Float64Array(height)
+    this.inBand = new Float64Array(height)
+    const soft = metrics.band * 0.1
+    for (let line = 0; line < height; line++) {
+      const away = Math.abs(this.lines.y[line])
+      this.inBand[line] = Math.min(Math.max((metrics.band + soft - away) / soft, 0), 1)
+    }
     for (const slot of this.atlases.values()) {
       slot.now = slot.now && drawAtlas(slot.now.wheel, metrics.dpr)
       slot.before = null
@@ -195,29 +207,34 @@ export class Drum {
     else this.atlases.set(key, { now: atlas, before: slot.now, from })
   }
 
-  /** Draws a frame: the wheels where `frames` puts them, `bend` of the way onto the drum. */
-  draw(frames: ReadonlyMap<string, DrumWheelFrame>, bend: number) {
+  /**
+   * Draws a frame: the wheels where `frames` puts them, `grown` of the way onto the drum, and the
+   * middle band, where the picked rows show, `bend` of the way onto it.
+   */
+  draw(frames: ReadonlyMap<string, DrumWheelFrame>, grown: number, bend: number) {
     const { metrics, lines, flat, scratch } = this
     const target = this.target.getContext('2d')
     const flatContext = flat?.getContext('2d')
     if (!metrics || !lines || !flat || !scratch || !target || !flatContext) return
     flatContext.clearRect(0, 0, flat.width, flat.height)
     this.inked.fill(0)
+    for (let line = 0; line < this.bent.length; line++)
+      this.bent[line] = grown * (1 + (bend - 1) * this.inBand[line])
     for (const [key, frame] of frames) {
       const slot = this.atlases.get(key)
       if (!slot) continue
       const fade = Math.min(Math.max(frame.fade, 0), 1)
       if (slot.before && fade < 1)
-        this.drawWheel(flatContext, slot.before, { ...frame, position: slot.from }, 1 - fade, bend)
+        this.drawWheel(flatContext, slot.before, { ...frame, position: slot.from }, 1 - fade)
       else slot.before = null
-      if (slot.now) this.drawWheel(flatContext, slot.now, frame, slot.before ? fade : 1, bend)
+      if (slot.now) this.drawWheel(flatContext, slot.now, frame, slot.before ? fade : 1)
     }
     // The perspective sideways, about the popover's middle: each line scaled by its distance.
     target.clearRect(0, 0, this.target.width, this.target.height)
     const middle = flat.width / 2
     for (let line = 0; line < flat.height; line++) {
       if (!this.inked[line]) continue
-      const scale = 1 + (lines.scale[line] - 1) * bend
+      const scale = 1 + (lines.scale[line] - 1) * this.bent[line]
       if (scale === 1) target.drawImage(flat, 0, line, flat.width, 1, 0, line, flat.width, 1)
       else
         target.drawImage(
@@ -237,15 +254,14 @@ export class Drum {
   /**
    * Draws one wheel's rows bent down the drum, flat across, into `into`: line by line, from the row
    * of its atlas that the drum's surface shows there, at that line's light, then cut at the
-   * wheel's right edge, rows wider than it fading out over `fade` before it. Flat (`bend` 0), the
-   * rows above and below the band fade evenly to nothing at the popover's top and bottom edges.
+   * wheel's right edge, rows wider than it fading out over `fade` before it. Flat (the picker not
+   * yet grown), the rows above and below the band fade evenly to nothing at its top and bottom.
    */
   private drawWheel(
     into: CanvasRenderingContext2D,
     atlas: Atlas,
     frame: DrumWheelFrame,
     opacity: number,
-    bend: number,
   ) {
     const { metrics, lines, scratch } = this
     const context = scratch?.getContext('2d')
@@ -256,16 +272,16 @@ export class Drum {
     const width = Math.min(frame.width, atlas.width)
     if (width <= 0) return
     const left = metrics.width / 2 + frame.x
-    const soft = band * 0.1
     const half = metrics.height / 2
     context.clearRect(0, 0, scratch.width, scratch.height)
     // Runs of lines showing a row wider than the wheel, to fade at its edge.
     const wide: [number, number][] = []
     for (let line = 0; line < lines.y.length; line++) {
       const y = lines.y[line]
+      const bend = this.bent[line]
       const arc = y + (lines.arc[line] - y) * bend
       const lit = lines.light[line]
-      const inBand = Math.min(Math.max((band + soft - Math.abs(y)) / soft, 0), 1)
+      const inBand = this.inBand[line]
       const flatFade = Math.min(Math.max((half - Math.abs(y)) / (half - band), 0), 1)
       const light = inBand * (1 + (lit - 1) * bend)
       const peek = (1 - inBand) * frame.reveal * (flatFade + (lit - flatFade) * bend)
