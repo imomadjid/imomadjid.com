@@ -1,13 +1,15 @@
 import { animate } from 'motion/react'
 import type { AnimationPlaybackControls, MotionValue } from 'motion/react'
 
-import { swiftui, toMotion } from '#/lib/transition'
+import { spring, swiftui, toMotion } from '#/lib/transition'
 
 // How the Better Model Picker's wheels turn under a scroll (src/doohickeys/better-model-picker/
-// hero.tsx). A wheel's position is a motion value in rows, 0 the top row: a two-finger scroll moves
-// it 1 : 1, momentum included, and once the scroll stops it springs onto the nearest row with the
-// scroll's speed; past either end it stretches like a rubber band and springs back; a notched mouse
-// wheel steps a row a notch on a spring; and any of it can be caught mid-turn.
+// hero.tsx). A wheel's position is a motion value in rows, 0 the top row: each row catches it like
+// a ratchet's detent, so a two-finger scroll (momentum included) pulls it off its row, stiffer the
+// further, until the catch lets go and it snaps on to the next, a row of scroll a row, and once the
+// scroll stops it lands on the row it's caught on; past either end it stretches like a rubber band
+// and springs back; a notched mouse wheel steps a row a notch on a spring; and any of it can be
+// caught mid-turn.
 
 /**
  * The scroll has stopped once no event has come for this long, in ms. Shorter than the row's 150
@@ -18,18 +20,11 @@ import { swiftui, toMotion } from '#/lib/transition'
  */
 export const settleAfter = 60
 
-/** The speed handed to the landing is the scroll's over this long, in ms, pauses included. */
+/** The speed a stretch springs back with is the scroll's over this long, in ms, pauses included. */
 const velocityWindow = 100
 
 /**
- * The landing aims where the speed would carry the wheel in this long, in s: about how far a spring
- * of no bounce travels on its starting speed alone (its speed over its angular frequency, divided
- * by e, is 0.03 s of it at a 0.5 s response), so a wheel still coasting doesn't turn back.
- */
-const lookAhead = 0.05
-
-/**
- * Landing on a row, a notch's step, and a bump past an end: SwiftUI's `.snappy` (0.5 s, damping
+ * A notch's step, a bump past an end, and a roll: SwiftUI's `.snappy` (0.5 s, damping
  * 0.85), which overshoots by under 1%, the give of a detent. Springing back from a stretch:
  * `.smooth` (0.5 s, no bounce), as UIScrollView's bounce doesn't overshoot back.
  */
@@ -66,6 +61,22 @@ export function unbanded(shown: number, count: number) {
   if (shown > last) return last + unband(shown - last)
   return shown
 }
+
+/**
+ * Every row holds the wheel like a detent's catch, a ratchet: a scroll pulls the wheel off the row
+ * it's caught on as a rubber band gives, stiffer the further it goes (`held`, never past
+ * `holdReach` rows), until the scroll has gone `breakaway` rows from it, when the catch lets go and
+ * the wheel snaps on to the next row, which catches it in turn, `1 - breakaway` rows of scroll
+ * behind, so each row takes a row of scroll and going back takes as much as going on (no flicker
+ * at the turn). The wheel springs after where that puts it (`snap`, quick, with a little give), so
+ * a slow scroll clicks row by row and a fast one rolls smooth. Our own tuning, by feel.
+ */
+const breakaway = 0.6
+const holdReach = 0.25
+const snap = toMotion(spring(0.3, 0.2))
+
+/** How far a wheel held on its row shows off it for `d` rows of scroll. */
+export const held = (d: number) => Math.sign(d) * rubberBand(Math.abs(d), holdReach)
 
 const clampRow = (row: number, count: number) => Math.min(Math.max(row, 0), Math.max(0, count - 1))
 
@@ -127,6 +138,11 @@ export class WheelTurner {
   private kind: 'scroll' | 'notch' | null = null
   private lastTime = -Infinity
   private raw = 0
+  /** The row the wheel is caught on under a scroll (`ratchet`), and where that shows it. */
+  private at = 0
+  private aim = 0
+  /** The spring after `aim`. */
+  private following: AnimationPlaybackControls | null = null
   private samples: Sample[] = []
   private target = 0
   private stepped = 0
@@ -191,14 +207,21 @@ export class WheelTurner {
       this.lettingGo = 0
       this.shrinking = 0
     }
-    // Caught mid-landing or mid-bounce, or a new scroll: take up from where the wheel shows.
+    // Caught mid-landing or mid-bounce, or a new scroll: take up from where the wheel shows, caught
+    // on the nearest row.
     const caught = this.motion !== null
-    this.stop()
-    if (caught || fresh || this.samples.length === 0) this.raw = unbanded(position.get(), count())
-    const before = position.get()
+    this.motion?.stop()
+    this.motion = null
+    if (caught || fresh || this.samples.length === 0) {
+      this.raw = unbanded(position.get(), count())
+      this.at = clampRow(Math.round(this.raw), count())
+      this.aim = position.get()
+    }
+    const before = this.aim
     this.raw += rows
-    const shown = banded(this.raw, count())
-    position.set(shown)
+    const shown = this.ratchet(count())
+    this.aim = shown
+    this.following = animate(position, shown, snap)
     this.samples.push({ time: now, rows: shown - before })
     if (this.samples.length > 32) this.samples.shift()
 
@@ -208,9 +231,30 @@ export class WheelTurner {
     if (past === Math.sign(rows) && this.shrinking >= fadingRun) {
       this.lettingGo = Math.sign(rows)
       const velocity = velocityOver(this.samples, now)
+      this.stop()
       this.target = clampRow(Math.round(shown), count())
       this.motion = animate(position, this.target, { ...bounceBack, velocity })
     }
+  }
+
+  /**
+   * Where the scroll so far shows the wheel: caught on a row and pulled off it (`held`), the catch
+   * letting go to the next row once the scroll has gone `breakaway` from it (`breakaway`); past an
+   * end, where no row comes next, it rubber-bands as ever.
+   */
+  private ratchet(count: number) {
+    const last = Math.max(0, count - 1)
+    let away = this.raw - this.at
+    while (away > breakaway && this.at < last) {
+      this.at += 1
+      away -= 1
+    }
+    while (away < -breakaway && this.at > 0) {
+      this.at -= 1
+      away += 1
+    }
+    const end = (away > 0 && this.at === last) || (away < 0 && this.at === 0)
+    return this.at + (end ? Math.sign(away) * rubberBand(Math.abs(away)) : held(away))
   }
 
   /** With reduced motion, a scroll steps a row each time it has moved a row's height. */
@@ -238,12 +282,14 @@ export class WheelTurner {
       void this.finished()
       return
     }
-    const velocity = velocityOver(this.samples, performance.now())
-    const row = clampRow(Math.round(shown + velocity * lookAhead), count())
+    // It lands on the row it's caught on, with the speed it has, on the catch's own spring; past
+    // an end, it springs back.
+    const row = this.at
+    const velocity = position.getVelocity()
     this.target = row
     this.stop()
     const past = shown < 0 || shown > count() - 1
-    this.motion = animate(position, row, { ...(past ? bounceBack : land), velocity })
+    this.motion = animate(position, row, { ...(past ? bounceBack : snap), velocity })
     onSettle(row)
     void this.finished()
   }
@@ -288,6 +334,8 @@ export class WheelTurner {
   stop() {
     this.motion?.stop()
     this.motion = null
+    this.following?.stop()
+    this.following = null
   }
 
   dispose() {

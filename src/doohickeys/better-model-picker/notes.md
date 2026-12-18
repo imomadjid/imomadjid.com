@@ -148,21 +148,22 @@ disagreed with each other. Google's model docs had moved from ai.google.dev to a
 Input is scroll and trackpad only: no drag, no clicking rows, no arrow keys. The aim was for it to
 feel physical: real springs and elasticity.
 
-- **1:1.** A two-finger scroll moves the wheel exactly as far as the fingers move, macOS's
-  momentum included.
+- **1:1, at first.** A two-finger scroll moved the wheel exactly as far as the fingers moved,
+  macOS's momentum included. Replaced by the ratchet below.
 - **When does a scroll stop?** Browsers never say. After 60 ms with no event the wheel lands. The
   site's carousel waits 150 ms, but there that only decides where a gesture goes; here it is how
   long the wheel stands still, and 150 ms showed as a stall before the snap. Events come every
   frame while fingers move or momentum runs, so 60 ms is a real pause. An event after it just
   catches the landing wheel.
-- **Landing with the scroll's speed.** The speed is measured over the last 100 ms of wall-clock
+- **Landing with the scroll's speed** (before the ratchet). The speed is measured over the last 100 ms of wall-clock
   time, pauses included. So a finger that stops dead hands over almost no speed, and a coasting
   flick hands over its real speed. The landing aims at the row the speed would carry it to in
   0.05 s, about how far a no-bounce spring travels on its starting speed, so a wheel still coasting
   never turns back.
 - **The springs** are Apple's, in SwiftUI terms:
-  - landing and notches: `.snappy` (0.5 s, damping 0.85). It overshoots by under 1%, which is the
-    give of a detent;
+  - notches, and wheels rolling on their own: `.snappy` (0.5 s, damping 0.85). It overshoots by
+    under 1%, which is the give of a detent. A scroll's landing was on it too, until the ratchet's
+    quicker spring took over (above);
   - springing back from a stretch: `.smooth` (no bounce), as iOS's scroll views don't overshoot on
     the way back.
 - **The rubber band** is UIScrollView's curve, (1 − 1/(x·0.55/d + 1))·d, with d one row: the harder
@@ -184,6 +185,25 @@ feel physical: real springs and elasticity.
 - **The page stays put.** The listener isn't passive, so neither the page nor the doohickey's own
   scroller moves under a scroll over the picker. Pinch-zoom (a wheel event with Ctrl) passes
   through.
+- **A ratchet** (Imo: "make it seem heavier when first trying to actually scroll the wheel from
+  its currently selected position", then "once it reaches a certain threshold it will spring to
+  the next position", then "generally we should be more like snapping to each row"). Three steps:
+  - a heavy start: from rest the wheel moved 30% as far as the scroll at first, easing to 1:1
+    within a third of a row. Heavier, but nothing let go;
+  - a catch on the resting row: the scroll pulls the wheel off as a rubber band gives, and at 0.4
+    row of scroll it springs on to the next row by itself, then follows 1:1;
+  - a catch on every row, kept: the wheel is always caught on a row. The scroll pulls it off as a
+    rubber band gives (UIScrollView's curve with a reach of a quarter row, so at most 0.25 row,
+    about 0.14 at the catch's limit), and once the scroll has gone 0.6 row from it the catch lets go
+    and the wheel snaps on to the next row, which catches it 0.4 row of scroll behind. So each row
+    takes a row of scroll, and going back takes as much as going on: with the catch at half a
+    row, a hand resting near it would flicker between two rows. The wheel springs after where that
+    puts it on a quick spring with a little give (0.3 s, bounce 0.2): a slow scroll clicks row by
+    row, each click overshooting a touch and seating, and a fast one blurs into a smooth roll.
+    When the scroll stops the wheel lands on the row it's caught on, on the same spring, with the
+    speed it has. That replaced landing with the scroll's speed and aiming ahead of it (below),
+    which the catches make unneeded: momentum keeps the catches going until it dies.
+  - past an end, where no row comes next, the rubber band is UIScrollView's as before.
 - **Reduced motion:** the wheel jumps a row each time the scroll has moved a row's height. No band,
   no springs, and the drum never bends.
 

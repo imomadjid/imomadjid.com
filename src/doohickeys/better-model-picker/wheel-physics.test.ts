@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import {
   banded,
   bandReach,
+  held,
   isNotch,
   rubberBand,
   unband,
@@ -31,6 +32,15 @@ void test('within its rows a wheel follows the scroll exactly', () => {
   assert.equal(banded(2.4, 5), 2.4)
   close(banded(-1, 5), -rubberBand(1))
   close(banded(5, 5), 4 + rubberBand(1))
+})
+
+void test('a wheel held on its row gives like a rubber band, less the further it is pulled', () => {
+  close(held(0), 0)
+  close(held(-0.3), -held(0.3))
+  for (let d = 0; d < 0.4; d += 0.01) assert.ok(held(d + 0.01) > held(d))
+  // Just short of breaking away, it shows well short of halfway to the next row.
+  assert.ok(held(0.39) < 0.12, `${held(0.39)}`)
+  assert.ok(held(10) < 0.25)
 })
 
 void test('a notch is a delta in lines or pages, or a big one in whole notches of 120', () => {
