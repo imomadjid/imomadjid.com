@@ -100,7 +100,7 @@ export function ComposerScene({ place: shownIn }: { place: Place }) {
           />
         </span>
         <span
-          className="absolute flex items-center font-[system-ui] text-neutral-950 dark:text-white"
+          className="absolute flex items-center text-neutral-950 dark:text-white"
           style={{ ...place(field), paddingLeft: pt(16), fontSize: pt(17) }}
         >
           <span className={glass} />
@@ -157,24 +157,12 @@ function Outlines() {
         {bubbles.map((bubble) => (
           <path key={bubble.top} d={bubblePath(bubble)} vectorEffect="non-scaling-stroke" />
         ))}
-        {/* The text, in Apple's system font where there is one, as the field's is, each line held to
-            its width in SF Pro so another font still fits its bubble. */}
-        <g
-          stroke="none"
-          className="fill-neutral-400 dark:fill-neutral-500"
-          style={{ fontFamily: 'system-ui' }}
-        >
+        {/* The text, in Allo as the rest of the page, each bubble as wide as its line. */}
+        <g stroke="none" className="fill-neutral-400 dark:fill-neutral-500">
           {bubbles.map((bubble) => {
             const { x, y } = textOrigin(bubble)
             return (
-              <text
-                key={bubble.top}
-                x={x}
-                y={y}
-                fontSize={17}
-                textLength={bubble.textWidth}
-                lengthAdjust="spacingAndGlyphs"
-              >
+              <text key={bubble.top} x={x} y={y} fontSize={17}>
                 {bubble.text}
               </text>
             )
@@ -185,8 +173,6 @@ function Outlines() {
             fontSize={11}
             fontWeight={600}
             textAnchor="end"
-            textLength={delivered.width}
-            lengthAdjust="spacingAndGlyphs"
           >
             Delivered
           </text>
