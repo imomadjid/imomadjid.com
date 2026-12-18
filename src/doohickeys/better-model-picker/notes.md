@@ -271,12 +271,23 @@ feel physical: real springs and elasticity.
 
 ## Sound
 
-- A soft cuelume `select` tick plays as each row passes the middle, with its direction, like an iOS
-  picker's detents. Ticks are at least 35 ms apart, so a fast spin doesn't rattle.
+- A cuelume `select` tick plays as each row passes the middle, with its direction, like an iOS
+  picker's detents. Ticks are at least 35 ms apart, so a fast spin doesn't rattle. It started
+  subtle, as the Gallery lightbox's steps are; Imo wanted it louder, so it plays strong: measured in
+  Chromium, its peak is about 4 dB up on subtle (-20.5 dBFS against -24.8; normal is -21.7), with a
+  deeper knock under the click and the press theme's light let-go after it.
 - Only the wheel being scrolled ticks. Wheels rolling to follow it stay quiet.
-- **Safari may stay silent at first.** A scroll doesn't count as a user gesture, and cuelume's
-  audio sleeps a second after its last cue, so Safari may not start audio until something is
-  clicked or tapped. Chrome only needs the click that opened the doohickey. No gesture, no fix.
+- **Silent until a click.** Browsers let a page make sound only after a click, tap or key press on
+  it, and hovering and scrolling don't count. The picker opens on hover and turns on scroll, so on a
+  fresh load (a reload, or a direct visit to the doohickey's address) it can be played with for as
+  long as you like and make no sound, until something on the page is clicked. cuelume drops the
+  ticks asked for before then and starts audio on the next click or key press, as its README says
+  ("When the browser blocks a cue ... Cuelume starts audio on the next tap, click or key press
+  instead"). Opening the doohickey from its card is a click, so that way it ticks at once. No
+  gesture, no fix. Imo found this on Chrome.
+- **Safari is stricter.** cuelume's audio sleeps a second after its last cue, and Safari wakes it
+  only inside a gesture, so even after a click Safari may go quiet again a second after the last
+  tick until something is clicked or tapped.
 
 ## Accessibility
 
