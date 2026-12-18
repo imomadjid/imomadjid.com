@@ -376,6 +376,22 @@ feel physical: real springs and elasticity.
     point as it starts would land it on the end row rather than run it into the slack, but whether
     they do here wants a real trackpad. We considered `proximity` snapping and kept `mandatory`: a
     picker has to rest on a row, and with `proximity` we'd have had to land it ourselves.
+  - _A bounce off the ends_ (Imo, with a recording of a small flick past Haiku and a long one:
+    "can it always be the quick rebound/spring of the first one instead of the long delayed one.
+    im fine with going back to motion though btw"). The small flick sprang back in about a
+    quarter of a second; the long one held out past the end for about 0.7 s, as the browser snaps
+    only once a scroll, its momentum included, has ended. So the ends are Motion's now, and the
+    rest stays the browser's. A scroll that reaches past an end bounces off it: the wheel stops
+    following its scroller, springs out with the speed it hit at (from the scroll's last two
+    events; Motion's `getVelocity` read 0 when frames came slowly), capped at 10 rows a second
+    (`bounceSpeed`, about a third of a row out on `.snappy`), and back, and its turn ends there.
+    What's left of the scroll runs out unseen in the slack, the snap brings the scroller back to
+    the end row, and the wheel follows again once a scroll comes back in among the rows; a new
+    scroll after that bounces again. The ease-out of the slack (`shownAt`) went. Measured in
+    Chromium with mouse wheel scrolls: a push past an end that went on for 2.6 s bounced a third
+    of a row out and was back on the end row, its turn over, 0.37 s after it got there; a slow
+    drag into the end bounced 0.16 row; a scroll back after a bounce turned the wheel from the end
+    row. A trackpad's momentum still wants trying on one.
 
 ## The drum
 

@@ -487,8 +487,8 @@ type WheelScrollerProps = {
  * so a row takes two rows' height of scroll (at one, a light trackpad flick ran on a row too
  * easily). It is one snap point tall, so its scroll in snap points is the wheel's position, which
  * `PickerWheels` follows. Before its first row and after its last it has `endSlack` snap points of
- * empty scroll with no snap point, so a scroll can run a little past an end and the snap pulls it
- * back. The browser does the rest: the trackpad's momentum, a mouse wheel's notches, the snap once
+ * empty scroll with no snap point, where a scroll's leftover runs out unseen while the wheel
+ * bounces off the end, and the snap brings it back. The browser does the rest: the trackpad's momentum, a mouse wheel's notches, the snap once
  * a scroll ends, its ends, and keeping a scroll on the wheel it started on.
  * It takes no pointer while the picker is closed, so a scroll over the pill scrolls the page, and
  * keeps a scroll at its ends from scrolling the page (`overscroll-contain`).
