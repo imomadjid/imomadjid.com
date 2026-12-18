@@ -168,9 +168,11 @@
     --type-glow-halo-a:
       0 0 2px oklch(0.9 0.2 146 / 0.75), 0 0 8px oklch(0.86 0.22 146 / 0.5),
       0 0 18px oklch(0.8 0.22 146 / 0.22);
+    /* Its breath's far end, which lies over halo-a (see .type-glow-breath): each shadow's alpha
+       is what makes the two together as strong as 3px at 0.9, 11px at 0.62 and 24px at 0.32. */
     --type-glow-halo-b:
-      0 0 3px oklch(0.9 0.2 146 / 0.9), 0 0 11px oklch(0.86 0.22 146 / 0.62),
-      0 0 24px oklch(0.8 0.22 146 / 0.32);
+      0 0 3px oklch(0.9 0.2 146 / 0.6), 0 0 11px oklch(0.86 0.22 146 / 0.24),
+      0 0 24px oklch(0.8 0.22 146 / 0.13);
     --type-glow-night: 1;
   }
 
@@ -194,6 +196,7 @@
       var(--pad) + (100% - 2 * var(--pad) + var(--edge)) * var(--local) + var(--pad) *
         var(--type-glow-night)
     );
+    position: relative;
     margin: calc(-1 * var(--pad));
     padding: var(--pad);
     color: var(--type-glow-lit);
@@ -210,9 +213,20 @@
       filter 0.35s ease;
   }
 
-  /* The glow breathes, slowly, while the phrase is on screen. */
+  /* The glow breathes, slowly, while the phrase is on screen: a second halo, under the lit
+     word's letters and over its own halo, fades in and out. Fading it composites; breathing the
+     text-shadow itself repainted three blurs every frame. */
+  .type-glow-breath {
+    position: absolute;
+    inset: var(--pad);
+    z-index: -1;
+    color: transparent;
+    text-shadow: var(--type-glow-halo-b);
+    opacity: 0;
+  }
+
   .type-glow:where(.dark *:not([data-scene-tone='day'] *), [data-scene-tone='night'] *)[data-live]
-    .type-glow-lit {
+    .type-glow-breath {
     animation: type-glow-breathe 3.4s ease-in-out infinite alternate;
   }
 
@@ -289,10 +303,7 @@
 }
 
 @keyframes type-glow-breathe {
-  from {
-    text-shadow: var(--type-glow-halo-a);
-  }
   to {
-    text-shadow: var(--type-glow-halo-b);
+    opacity: 1;
   }
 }

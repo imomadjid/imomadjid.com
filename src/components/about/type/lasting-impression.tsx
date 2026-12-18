@@ -196,6 +196,7 @@ export function LastingImpression() {
               <span className="type-glow-base">{word}</span>
               <span aria-hidden="true" className="type-glow-lit">
                 {word}
+                <span className="type-glow-breath">{word}</span>
               </span>
             </span>
           </Fragment>

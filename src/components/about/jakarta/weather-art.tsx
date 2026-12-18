@@ -288,59 +288,74 @@ const corona = (() => {
  * where the light falls and redder underneath, with a soft inner shadow, and a golden disc lit
  * from the top right, set on it with a thin amber edge to its lower left.
  */
-export function Sun({ corona: turn }: { corona?: Ref<SVGGElement> }) {
+export function Sun({ corona: turn }: { corona?: Ref<HTMLSpanElement> }) {
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const url = (name: string) => `url(#${id}-${name})`
+  // The corona is a drawing of its own under the disc, so it turns as a layer, never repainted.
   return (
-    <svg viewBox="0 0 100 100" className="block size-full overflow-visible">
-      <defs>
-        <linearGradient
-          id={`${id}-corona`}
-          gradientUnits="userSpaceOnUse"
-          x1="75"
-          y1="20"
-          x2="27"
-          y2="82"
-        >
-          <stop stopColor="#fc8b23" />
-          <stop offset="1" stopColor="#e67639" />
-        </linearGradient>
-        <radialGradient id={`${id}-warm`} gradientUnits="userSpaceOnUse" cx="78" cy="22" r="34">
-          <stop offset="0.3" stopColor="#ffa13d" />
-          <stop offset="1" stopColor="#ffa13d" stopOpacity="0" />
-        </radialGradient>
-        <radialGradient id={`${id}-under`} gradientUnits="userSpaceOnUse" cx="40" cy="92" r="30">
-          <stop offset="0.2" stopColor="#e3745b" />
-          <stop offset="1" stopColor="#e3745b" stopOpacity="0" />
-        </radialGradient>
-        <filter id={`${id}-inner`} x="-10%" y="-10%" width="120%" height="120%">
-          <feOffset in="SourceAlpha" dx="0.6" dy="-0.6" />
-          <feGaussianBlur stdDeviation="1.2" />
-          <feComposite in2="SourceAlpha" operator="arithmetic" k2={-1} k3={1} result="edge" />
-          <feFlood floodColor="#d67336" />
-          <feComposite in2="edge" operator="in" />
-        </filter>
-        <radialGradient
-          id={`${id}-disc`}
-          gradientUnits="userSpaceOnUse"
-          gradientTransform="translate(69 31) rotate(117.7) scale(1 1.23)"
-          cx="0"
-          cy="0"
-          r="60"
-        >
-          <stop offset="0.17" stopColor="#ffd13d" />
-          <stop offset="1" stopColor="#dca21c" />
-        </radialGradient>
-      </defs>
-      <g ref={turn} style={{ transformOrigin: '50px 50px' }}>
-        <path d={corona} fill={url('corona')} />
-        <path d={corona} fill={url('warm')} />
-        <path d={corona} fill={url('under')} />
-        <path d={corona} fill="#000" filter={url('inner')} />
-      </g>
-      <circle cx="49" cy="51" r="34.4" fill="#eb7922" />
-      <circle cx="50" cy="50" r="34.4" fill={url('disc')} />
-    </svg>
+    <span className="relative block size-full">
+      <span ref={turn} className="absolute inset-0 block">
+        <svg viewBox="0 0 100 100" className="block size-full overflow-visible">
+          <defs>
+            <linearGradient
+              id={`${id}-corona`}
+              gradientUnits="userSpaceOnUse"
+              x1="75"
+              y1="20"
+              x2="27"
+              y2="82"
+            >
+              <stop stopColor="#fc8b23" />
+              <stop offset="1" stopColor="#e67639" />
+            </linearGradient>
+            <radialGradient id={`${id}-warm`} gradientUnits="userSpaceOnUse" cx="78" cy="22" r="34">
+              <stop offset="0.3" stopColor="#ffa13d" />
+              <stop offset="1" stopColor="#ffa13d" stopOpacity="0" />
+            </radialGradient>
+            <radialGradient
+              id={`${id}-under`}
+              gradientUnits="userSpaceOnUse"
+              cx="40"
+              cy="92"
+              r="30"
+            >
+              <stop offset="0.2" stopColor="#e3745b" />
+              <stop offset="1" stopColor="#e3745b" stopOpacity="0" />
+            </radialGradient>
+            <filter id={`${id}-inner`} x="-10%" y="-10%" width="120%" height="120%">
+              <feOffset in="SourceAlpha" dx="0.6" dy="-0.6" />
+              <feGaussianBlur stdDeviation="1.2" />
+              <feComposite in2="SourceAlpha" operator="arithmetic" k2={-1} k3={1} result="edge" />
+              <feFlood floodColor="#d67336" />
+              <feComposite in2="edge" operator="in" />
+            </filter>
+          </defs>
+          <g>
+            <path d={corona} fill={url('corona')} />
+            <path d={corona} fill={url('warm')} />
+            <path d={corona} fill={url('under')} />
+            <path d={corona} fill="#000" filter={url('inner')} />
+          </g>
+        </svg>
+      </span>
+      <svg viewBox="0 0 100 100" className="absolute inset-0 block size-full overflow-visible">
+        <defs>
+          <radialGradient
+            id={`${id}-disc`}
+            gradientUnits="userSpaceOnUse"
+            gradientTransform="translate(69 31) rotate(117.7) scale(1 1.23)"
+            cx="0"
+            cy="0"
+            r="60"
+          >
+            <stop offset="0.17" stopColor="#ffd13d" />
+            <stop offset="1" stopColor="#dca21c" />
+          </radialGradient>
+        </defs>
+        <circle cx="49" cy="51" r="34.4" fill="#eb7922" />
+        <circle cx="50" cy="50" r="34.4" fill={url('disc')} />
+      </svg>
+    </span>
   )
 }
 

@@ -285,6 +285,8 @@ export function paintDevice(values: readonly number[]) {
     const share = unit(values[WALLS + wall])
     below += share
     paint.set(`wall-${wall}`, { opacity: below > 0 ? String(share / below) : '0' })
+    // A wallpaper that doesn't show keeps where it was; it is placed again as it comes in.
+    if (share <= 0) continue
     paint.set(`wall-${wall}-0`, screen)
     paint.set(`wall-${wall}-1`, screen)
   }

@@ -237,6 +237,7 @@ function TimelineLine({
   id: string
 }) {
   const ref = useRef<SVGSVGElement>(null)
+  const ring = useRef<HTMLSpanElement>(null)
   const { track, segments, tick, light, check } = timelineDrawing(words)
 
   // The pen draws it once: tick, line, light, check. Before paint, so it never shows whole first.
@@ -259,14 +260,16 @@ function TimelineLine({
       ),
       stroke(svg.querySelector('[data-work-circle]'), start + each * 3, 180),
       stroke(svg.querySelector('[data-work-check]'), start + each * 3 + 200, 140),
-      svg.querySelector('[data-work-light]')?.animate(
-        [
-          { scale: 0.6, opacity: 0 },
-          { scale: 1.15, opacity: 1, offset: 0.45 },
-          { scale: 0.96, offset: 0.75 },
-          { scale: 1, opacity: 1 },
-        ],
-        { delay: start + each * 1.4, duration: 520, easing: 'ease-out', fill: 'backwards' },
+      ...[svg.querySelector('[data-work-light]'), ring.current].map((light) =>
+        light?.animate(
+          [
+            { scale: 0.6, opacity: 0 },
+            { scale: 1.15, opacity: 1, offset: 0.45 },
+            { scale: 0.96, offset: 0.75 },
+            { scale: 1, opacity: 1 },
+          ],
+          { delay: start + each * 1.4, duration: 520, easing: 'ease-out', fill: 'backwards' },
+        ),
       ),
     ]
     return () => {
@@ -275,88 +278,94 @@ function TimelineLine({
   }, [draw])
 
   return (
-    <svg
-      ref={ref}
-      aria-hidden="true"
-      className={cn(
-        'pointer-events-none absolute inset-0 size-full overflow-visible text-(color:--work-ink-blue)',
-        hidden && 'invisible',
-      )}
-    >
-      <defs>
-        {track.runs.map((_, index) => (
-          <linearGradient
-            key={index}
-            data-work-shine
-            id={`${id}-shine-${index}`}
-            gradientUnits="userSpaceOnUse"
-            x1={-1100}
-            x2={-1000}
-            y1={0}
-            y2={0}
-          >
-            <stop offset={0} stopColor="var(--work-ink-shine)" stopOpacity={0} />
-            <stop offset={0.5} stopColor="var(--work-ink-shine)" />
-            <stop offset={1} stopColor="var(--work-ink-shine)" stopOpacity={0} />
-          </linearGradient>
-        ))}
-      </defs>
-      <g
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={1.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
+    <>
+      <svg
+        ref={ref}
+        aria-hidden="true"
+        className={cn(
+          'pointer-events-none absolute inset-0 size-full overflow-visible text-(color:--work-ink-blue)',
+          hidden && 'invisible',
+        )}
       >
-        {segments.map(({ d }, index) => (
-          <path key={index} data-work-segment d={d} pathLength={1} strokeDasharray="1 1" />
-        ))}
-        <path
-          data-work-tick
-          data-work-mark={tick.at}
-          d={tick.d}
-          pathLength={1}
-          strokeDasharray="1 1"
-          style={swell}
-        />
-        <g data-work-mark={check.at} style={swell}>
+        <defs>
+          {track.runs.map((_, index) => (
+            <linearGradient
+              key={index}
+              data-work-shine
+              id={`${id}-shine-${index}`}
+              gradientUnits="userSpaceOnUse"
+              x1={-1100}
+              x2={-1000}
+              y1={0}
+              y2={0}
+            >
+              <stop offset={0} stopColor="var(--work-ink-shine)" stopOpacity={0} />
+              <stop offset={0.5} stopColor="var(--work-ink-shine)" />
+              <stop offset={1} stopColor="var(--work-ink-shine)" stopOpacity={0} />
+            </linearGradient>
+          ))}
+        </defs>
+        <g
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={1.5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          {segments.map(({ d }, index) => (
+            <path key={index} data-work-segment d={d} pathLength={1} strokeDasharray="1 1" />
+          ))}
           <path
-            data-work-circle
-            d={check.circle}
+            data-work-tick
+            data-work-mark={tick.at}
+            d={tick.d}
             pathLength={1}
             strokeDasharray="1 1"
-            strokeWidth={1.3}
+            style={swell}
           />
-          <path data-work-check d={check.tick} pathLength={1} strokeDasharray="1 1" />
+          <g data-work-mark={check.at} style={swell}>
+            <path
+              data-work-circle
+              d={check.circle}
+              pathLength={1}
+              strokeDasharray="1 1"
+              strokeWidth={1.3}
+            />
+            <path data-work-check d={check.tick} pathLength={1} strokeDasharray="1 1" />
+          </g>
         </g>
-      </g>
-      {/* The ripple's shine: the same line again, lit only where its gradient is. */}
-      <g fill="none" strokeWidth={2.8} strokeLinecap="round">
-        {segments.map(({ d, run }, index) => (
-          <path key={index} d={d} stroke={`url(#${id}-shine-${run})`} />
-        ))}
-      </g>
-      {/* The recording light: a red dot that pings, slowly. */}
-      <g data-work-light style={swell}>
-        <circle
-          cx={light.x}
-          cy={light.y}
-          r={4.2}
-          fill="none"
-          stroke="var(--work-ink-red)"
-          strokeWidth={1.1}
-          className="work-ping"
+        {/* The ripple's shine: the same line again, lit only where its gradient is. */}
+        <g fill="none" strokeWidth={2.8} strokeLinecap="round">
+          {segments.map(({ d, run }, index) => (
+            <path key={index} d={d} stroke={`url(#${id}-shine-${run})`} />
+          ))}
+        </g>
+        {/* The recording light: a red dot that pings, slowly (its ring is below). */}
+        <g data-work-light style={swell}>
+          <circle
+            data-work-mark={light.at}
+            cx={light.x}
+            cy={light.y}
+            r={2.9}
+            fill="var(--work-ink-red)"
+            style={swell}
+          />
+        </g>
+      </svg>
+      {/* The light's ring, outside the drawing: an animated circle in it repainted the whole
+        paragraph's drawing every frame, where an element of its own scales on the compositor.
+        It comes in with the light; centred on it, as wide as a 4.2 px circle's 1.1 px stroke. */}
+      <span
+        ref={ring}
+        aria-hidden="true"
+        className={cn('pointer-events-none absolute size-0', hidden && 'invisible')}
+        style={{ left: light.x, top: light.y }}
+      >
+        <span
+          className="work-ping absolute -inset-[4.75px] rounded-full border-[1.1px] border-(--work-ink-red)"
           style={{ animationPlayState: breathing ? 'running' : 'paused' }}
         />
-        <circle
-          data-work-mark={light.at}
-          cx={light.x}
-          cy={light.y}
-          r={2.9}
-          fill="var(--work-ink-red)"
-          style={swell}
-        />
-      </g>
-    </svg>
+      </span>
+    </>
   )
 }

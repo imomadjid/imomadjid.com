@@ -30,6 +30,16 @@ export const poseOf = ({ values }: Magnet): Pose => ({
 
 const order = ['x', 'y', 'turn', 'lift'] as const
 
+/**
+ * Whether `magnet` moves no faster than its place in the slow wave does (a few px and degrees a
+ * second), with nothing lifting it: riding the wave, nothing else.
+ */
+export const onlyWaving = ({ velocities }: Magnet) =>
+  Math.abs(velocities[0]) < 4 &&
+  Math.abs(velocities[1]) < 4 &&
+  Math.abs(velocities[2]) < 12 &&
+  Math.abs(velocities[3]) < 0.2
+
 export function setPose(magnet: Magnet, pose: Partial<Pose>) {
   for (const [channel, key] of order.entries()) {
     const value = pose[key]
