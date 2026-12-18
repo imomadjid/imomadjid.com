@@ -101,13 +101,13 @@ export const fitted = { width: 340, height: 360 } as const
 
 /**
  * A wheel's rows, in points: each as tall as the logo, 2 apart, or 8 for the logos, which fill
- * their rows where a word's letters leave room above and below. While a wheel turns they bend onto
- * the drum (`drum.ts`), whose silhouette is at the popover's top and bottom edges, so nothing
- * passes the popover; at rest they lie flat. The picked row always shows in the band `band` either
- * side of the middle; the rows above and below come in while the wheel is hovered or turning,
- * dimming to nothing toward the popover's edges. A row wider than
- * its wheel (the picked row's width) is cut at the wheel's edge, fading out over the `fade` em
- * before it rather than ending in an ellipsis. The drum's canvas is `canvasWidth` across, wider
+ * their rows where a word's letters leave room above and below. They sit on the drum (`drum.ts`),
+ * whose silhouette is at the popover's top and bottom edges, so nothing passes the popover. The
+ * picked row always shows in the band `band` either side of the middle, which lies flat at rest
+ * and bends onto the drum only while a wheel turns; the rows above and below come in while the
+ * wheel is hovered or turning, dimming to nothing toward the rim. A row wider than its wheel (the
+ * picked row's width) is cut at the wheel's edge, fading out over the `fade` em before it rather
+ * than ending in an ellipsis. The drum's canvas is `canvasWidth` across, wider
  * than any popover, and the popover's height.
  */
 export const wheelRow = {

@@ -194,13 +194,15 @@ feel physical: real springs and elasticity.
   theme and the Sunlit scene's sunset tone carry over, and it redraws when the theme changes while
   open. The canvas text is Allo at 28 px with the canvas scaled to the pixel ratio, so the font's
   optical size matches the DOM's.
-- **Flat at rest** (Imo's call, after seeing it bent): "At rest … there should be no distortion at
-  all."
-  The drum now bends in only while a wheel turns, on a 0.35 s spring as the scroll starts, and
-  flattens once the wheel has landed. At rest every line copies the matching line of the flat
-  rows, pixel for pixel. Hovering counts as rest, since the popover opens on hover and the pointer
-  is nearly always over it. The rows above and below still peek in on hover, but flat, fading
-  evenly to nothing at the popover's edges.
+- **Only the picked row flat at rest** (Imo's call, after seeing it bent): "At rest … there should
+  be no distortion at all." It first went in as the whole drum lying flat at rest, which wasn't
+  what was meant: "only the active item, not all of it should become flat." Now only the band in
+  the middle, where the picked rows show, lies flat at rest, so the picked model reads exactly as
+  laid out, pixel for pixel, while the rows above and below stay bent and lean in. The band bends
+  in on a 0.35 s spring as a scroll starts, so the rows rolling through the middle are on the drum,
+  and flattens once the wheel has landed. Hovering counts as rest, since the popover opens on hover
+  and the pointer is nearly always over it. The band is one for the whole drum, so turning one
+  wheel bends the middle of every wheel a little: it is one drum.
 
 ## When a list changes
 
