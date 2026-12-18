@@ -254,8 +254,11 @@ export class Drum {
   /**
    * Draws one wheel's rows bent down the drum, flat across, into `into`: line by line, from the row
    * of its atlas that the drum's surface shows there, at that line's light, then cut at the
-   * wheel's right edge, rows wider than it fading out over `fade` before it. Flat (the picker not
-   * yet grown), the rows above and below the band fade evenly to nothing at its top and bottom.
+   * wheel's right edge, rows wider than it fading out over `fade` before it, the more the further
+   * they overflow: none for a row that just fits, all the way for one cut by `fade` or more, so a
+   * wheel widening to fit its row takes the fade off as it goes rather than at the end. Flat (the
+   * picker not yet grown), the rows above and below the band fade evenly to nothing at its top and
+   * bottom.
    */
   private drawWheel(
     into: CanvasRenderingContext2D,
@@ -274,8 +277,9 @@ export class Drum {
     const left = metrics.width / 2 + frame.x
     const half = metrics.height / 2
     context.clearRect(0, 0, scratch.width, scratch.height)
-    // Runs of lines showing a row wider than the wheel, to fade at its edge.
-    const wide: [number, number][] = []
+    // Runs of lines showing a row wider than the wheel, to fade at its edge: each run's row, and
+    // how strongly it fades.
+    const wide: { from: number; to: number; row: number; strength: number }[] = []
     for (let line = 0; line < lines.y.length; line++) {
       const y = lines.y[line]
       const bend = this.bent[line]
@@ -300,10 +304,17 @@ export class Drum {
       context.globalAlpha = alpha
       this.inked[line] = 1
       context.drawImage(image, 0, sourceY, width * dpr, sourceHeight, 0, line, width * dpr, 1)
-      if (wheel.widths[row] > width + 0.5) {
+      const overflow = wheel.widths[row] - width
+      if (overflow > 0.01) {
         const last = wide.at(-1)
-        if (last && last[1] === line) last[1] = line + 1
-        else wide.push([line, line + 1])
+        if (last && last.to === line && last.row === row) last.to = line + 1
+        else
+          wide.push({
+            from: line,
+            to: line + 1,
+            row,
+            strength: Math.min(overflow / metrics.fade, 1),
+          })
       }
     }
     context.globalAlpha = 1
@@ -314,7 +325,11 @@ export class Drum {
       gradient.addColorStop(1, 'rgba(0, 0, 0, 1)')
       context.globalCompositeOperation = 'destination-out'
       context.fillStyle = gradient
-      for (const [from, to] of wide) context.fillRect(0, from, end, to - from)
+      for (const { from, to, strength } of wide) {
+        context.globalAlpha = strength
+        context.fillRect(0, from, end, to - from)
+      }
+      context.globalAlpha = 1
       context.globalCompositeOperation = 'source-over'
     }
     into.drawImage(
