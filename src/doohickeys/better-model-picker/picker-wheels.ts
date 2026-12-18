@@ -68,11 +68,16 @@ export function widthAt(widths: readonly number[], position: number) {
 const follow = toMotion(spring(0.35))
 const swap = { duration: 0.2, ease: 'easeOut' } as const
 const listSwap = { duration: 0.15, ease: 'easeOut' } as const
+/** The wheels a pick changes come in left to right, this far apart (s). Our own, by eye. */
+const columnBeat = 0.05
+
+/** A list going out: the row it showed, the row the new list rolls in from, and its column. */
+type Leaving = { from: number; start: number; x: number; width: number }
 
 /** A tick at most this often, in ms, so a fast spin doesn't rattle. Our own tuning. */
 const tickEvery = 35
 
-type Values = Record<keyof DrumWheelFrame, MotionValue<number>>
+type Values = Record<Exclude<keyof DrumWheelFrame, 'before'>, MotionValue<number>>
 
 type Options = {
   /** How far open the picker is (0 to 1). */
@@ -140,6 +145,11 @@ export class PickerWheels {
   private turners = new Map<WheelKey, WheelTurner>()
   private hovered: WheelKey | null = null
   private turning = new Set<WheelKey>()
+  /** Wheels rolling to a pick on their own, as a wheel before them changes what they show. */
+  private rolling = new Set<WheelKey>()
+  /** Each wheel's latest roll, so one a scroll or a later roll caught doesn't end it. */
+  private rolls = new Map<WheelKey, number>()
+  private leaving = new Map<WheelKey, Leaving>()
   private placed = false
   /**
    * Each text wheel's rows' widths, in points (`rows`), and, from the list before it, the width it
@@ -182,7 +192,7 @@ export class PickerWheels {
   private bend = motionValue(0)
 
   private bendTo() {
-    const bent = this.open && !this.reduceMotion && this.turning.size > 0
+    const bent = this.open && !this.reduceMotion && (this.turning.size > 0 || this.rolling.size > 0)
     if (this.reduceMotion) this.bend.jump(0)
     else animate(this.bend, bent ? 1 : 0, follow)
   }
@@ -284,14 +294,26 @@ export class PickerWheels {
     const versionFirst = labs[pick.lab].versionFirst ? 1 : 0
     if (moving && !this.reduceMotion) animate(this.versionFirst, versionFirst, follow)
     else this.versionFirst.jump(versionFirst)
+    // The wheels that move come in left to right, a beat apart, in the new lab's column order.
+    const leftToRight: readonly WheelKey[] = versionFirst
+      ? ['lab', 'version', 'tier', 'effort']
+      : ['lab', 'tier', 'version', 'effort']
+    const delays = new Map<WheelKey, number>()
+    for (const key of leftToRight) {
+      const listChanged = this.shownRows.get(key) !== items[key].join('\n')
+      const rowChanged = Math.round(this.values[key].position.get()) !== Math.max(0, pick[key])
+      if (key !== turned && (listChanged || rowChanged) && !this.reduceMotion)
+        delays.set(key, delays.size * columnBeat)
+    }
     for (const key of wheelKeys) {
       const values = this.values[key]
       const rows = items[key]
       const index = Math.max(0, pick[key])
       const changed = this.shownRows.get(key) !== rows.join('\n')
+      const from = values.position.get()
       const wheel = attached?.ready ? this.wheelOf(key, pick) : null
       if (wheel && attached && changed) {
-        attached.drum.setWheel(key, wheel, values.position.get())
+        attached.drum.setWheel(key, wheel, from)
         this.shownRows.set(key, rows.join('\n'))
       }
       const turner = this.turners.get(key)
@@ -301,13 +323,21 @@ export class PickerWheels {
         continue
       }
       if (key === turned) continue
+      const delay = delays.get(key) ?? 0
       if (changed) {
+        // The new list fades in over the old as it rolls in by a row, the way the turned wheel
+        // went, unless its row reads the same; the old one rolls out with it, in its own column.
         values.fade.jump(0)
-        animate(values.fade, 1, listSwap)
-        const was = before ? itemsOf(before)[key][Math.round(values.position.get())] : undefined
-        if (was === rows[index]) values.position.jump(index)
-        else turner.rollTo(index, index - Math.sign(direction || 1))
-      } else if (Math.round(values.position.get()) !== index) turner.rollTo(index)
+        animate(values.fade, 1, { ...listSwap, delay })
+        const was = before ? itemsOf(before)[key][Math.round(from)] : undefined
+        const start = was === rows[index] ? index : index - Math.sign(direction || 1)
+        this.leaving.set(key, { from, start, x: values.x.get(), width: values.width.get() })
+        if (start === index || this.reduceMotion) values.position.jump(index)
+        else this.roll(key, turner, index, start, delay)
+      } else if (Math.round(from) !== index) {
+        if (this.reduceMotion) values.position.jump(index)
+        else this.roll(key, turner, index, undefined, delay)
+      }
     }
     this.placed = Boolean(attached?.ready)
     this.relayout()
@@ -397,9 +427,38 @@ export class PickerWheels {
     this.options.onPick(next)
   }
 
-  private reveal(key: WheelKey) {
-    const shown = this.open && (this.hovered === key || this.turning.has(key))
-    animate(this.values[key].reveal, shown ? 1 : 0, swap)
+  private reveal(key: WheelKey, delay = 0) {
+    const shown =
+      this.open && (this.hovered === key || this.turning.has(key) || this.rolling.has(key))
+    animate(this.values[key].reveal, shown ? 1 : 0, { ...swap, delay })
+  }
+
+  /**
+   * Rolls `key` to `row` on its own, from `from` (rows) after `delay` (s): on the drum, its rows
+   * above and below showing as they do when it turns, so a row rolling in passes over the drum and
+   * through the glass rather than being cut at the middle band's edge, and hidden again once it
+   * has landed.
+   */
+  private roll(key: WheelKey, turner: WheelTurner, row: number, from?: number, delay = 0) {
+    const roll = (this.rolls.get(key) ?? 0) + 1
+    this.rolls.set(key, roll)
+    this.rolling.add(key)
+    this.reveal(key, delay)
+    this.bendTo()
+    // It has landed once it shows its row, well before its spring counts as at rest.
+    const position = this.values[key].position
+    const far = Math.abs((from ?? position.get()) - row) >= 0.05
+    const landed = () => {
+      stopWatching()
+      if (this.rolls.get(key) !== roll) return
+      this.rolling.delete(key)
+      this.reveal(key)
+      this.bendTo()
+    }
+    const stopWatching = position.on('change', (now) => {
+      if (far && Math.abs(now - row) < 0.05) landed()
+    })
+    void turner.rollTo(row, from, delay).then(landed)
   }
 
   /** The wheel under the pointer at `x` (client px), or the nearest one with `nearest`. */
@@ -439,12 +498,19 @@ export class PickerWheels {
       const frames = new Map<string, DrumWheelFrame>()
       for (const key of wheelKeys) {
         const values = this.values[key]
+        const position = values.position.get()
+        const leaving = this.leaving.get(key)
         frames.set(key, {
-          position: values.position.get(),
+          position,
           x: values.x.get(),
           width: values.width.get(),
           reveal: values.reveal.get(),
           fade: values.fade.get(),
+          before: leaving && {
+            position: leaving.from + position - leaving.start,
+            x: leaving.x,
+            width: leaving.width,
+          },
         })
       }
       drum.draw(
@@ -580,8 +646,12 @@ export class PickerWheels {
           reduceMotion: () => this.reduceMotion,
           onSettle: (row) => this.settle(key, row),
           onTurning: (turning) => {
-            if (turning) this.turning.add(key)
-            else this.turning.delete(key)
+            if (turning) {
+              this.turning.add(key)
+              // A scroll caught it mid-roll: the roll is over.
+              this.rolls.set(key, (this.rolls.get(key) ?? 0) + 1)
+              this.rolling.delete(key)
+            } else this.turning.delete(key)
             this.reveal(key)
             this.bendTo()
           },
