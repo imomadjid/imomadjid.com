@@ -14,6 +14,7 @@ import {
 } from '#/lib/about/play-magnets'
 import type { Pose } from '#/lib/about/play-magnets'
 import { springOf } from '#/lib/flight-springs'
+import { onPageCover, pageCovered } from '#/lib/page-cover'
 import { wakeSound } from '#/lib/sound'
 import { spring } from '#/lib/transition'
 
@@ -207,7 +208,8 @@ export function driveMagnets(phrase: HTMLButtonElement): MagnetDrive {
     }
   }
 
-  // The loop runs only near the screen, in a showing tab, with motion allowed; the magnets are
+  // The loop runs only near the screen, in a showing tab, with no doohickey open over the page and
+  // motion allowed; the magnets are
   // layers of their own only while it does.
   const layered = (on: boolean) => {
     for (const mover of movers) if (mover) mover.style.willChange = on ? 'transform' : ''
@@ -221,7 +223,7 @@ export function driveMagnets(phrase: HTMLButtonElement): MagnetDrive {
     raf = requestAnimationFrame(tick)
   }
   const sync = () => {
-    const run = near && !calm && document.visibilityState === 'visible'
+    const run = near && !calm && document.visibilityState === 'visible' && !pageCovered()
     if (run && !raf) {
       layered(true)
       then = performance.now()
@@ -417,6 +419,7 @@ export function driveMagnets(phrase: HTMLButtonElement): MagnetDrive {
   phrase.addEventListener('click', onClick)
   phrase.addEventListener('keydown', onKeyDown)
   document.addEventListener('visibilitychange', sync)
+  const uncover = onPageCover(sync)
 
   return {
     stickOn() {
@@ -450,6 +453,7 @@ export function driveMagnets(phrase: HTMLButtonElement): MagnetDrive {
       phrase.removeEventListener('click', onClick)
       phrase.removeEventListener('keydown', onKeyDown)
       document.removeEventListener('visibilitychange', sync)
+      uncover()
     },
   }
 }
