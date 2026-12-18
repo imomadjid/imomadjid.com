@@ -33,7 +33,7 @@ const lookAhead = 0.05
  * 0.85), which overshoots by under 1%, the give of a detent. Springing back from a stretch:
  * `.smooth` (0.5 s, no bounce), as UIScrollView's bounce doesn't overshoot back.
  */
-const land = toMotion(swiftui.snappy)
+export const land = toMotion(swiftui.snappy)
 const bounceBack = toMotion(swiftui.smooth)
 
 /**
