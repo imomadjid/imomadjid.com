@@ -911,6 +911,7 @@ export class PickerWheels {
       let streamAt = -Infinity
       let last = 0
       let shrinking = 0
+      let growing = 0
       let biggest = 0
       let bounced = false
       const stretch = () =>
@@ -1007,11 +1008,22 @@ export class PickerWheels {
           streamWay = way
           last = 0
           shrinking = 0
+          growing = 0
           biggest = 0
           bounced = false
         }
         streamAt = event.timeStamp
         shrinking = last > 0 && pixels <= last ? shrinking + 1 : 0
+        growing = last > 0 && pixels > last * 1.1 ? growing + 1 : 0
+        // A new flick can start before the last one's momentum has died (Imo, flicking again and
+        // again at an end: "it's extremely inconsistent"), with no pause between them: two events
+        // in a row that each grow by a tenth are fingers again, as momentum only fades (Chrome's
+        // coalesced events wobble, but rarely up twice running), and the push starts afresh.
+        if (bounced && growing >= 2) {
+          bounced = false
+          shrinking = 0
+          biggest = 0
+        }
         last = pixels
         biggest = Math.max(biggest, pixels)
         if (this.reduceMotion) return
