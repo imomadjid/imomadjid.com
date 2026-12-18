@@ -1,0 +1,242 @@
+# Better Model Picker: development notes
+
+Material for the writing, gathered while building: the decisions, the reasons behind them, the
+cases that needed handling and anything surprising found along the way. It is not the doohickey's
+text, and nothing here is in Imo's voice. Add to it as development goes on, newest findings in the
+section they belong to.
+
+## The drawing
+
+- The composer is no one app's. It is the common shape of the apps that keep the model picker in
+  the composer, measured off Mobbin's web captures of Claude, Perplexity, Langdock, Plane, Notion,
+  Cursor, v0 and Gemini. They measure 610 to 675 px wide and 110 to 116 px tall with one line of
+  text, with 28 to 32 px buttons about 12 px in from the sides and foot. All but Gemini put the
+  picker just left of the send button.
+- All the text is set in Allo, the site's font, not system-ui. That meant dropping the old trick of
+  stretching lines to SF Pro's width, and the picker lost its chevron and narrowed to its content.
+- The picker stands in the middle of the card and the composer runs off to the left, fading out.
+- Gemini's mark is its 2025 four-colour spark, from Wikimedia Commons, kept as an image file; the
+  OpenAI and Claude marks are paths.
+
+## Opening it
+
+- **Hover opens it.** A mouse or pen over the pill opens it and leaving closes it. A tap or a key
+  (Enter, Space) toggles it instead, since neither can hover. A tap outside or Escape closes it,
+  and the open doohickey ignores an Escape the popover already took.
+- **No sound on open or close.** cuelume's open and close cues were there first and were taken out
+  on purpose.
+- **One box grows, then slides.** It grows from the pill's own bottom edge and, part of the way
+  through, slides down so the popover ends up centred on the pill, both landing together. The
+  timing took several rounds:
+  - first `.smooth` (0.5 s), sliding from half way on a spring half as long;
+  - then from a quarter in, on a spring three quarters as long;
+  - then 35%, then 33%;
+  - now a 0.35 s no-bounce spring, sliding from 30% in on a spring 70% as long.
+- **Laid out open, scaled down closed.** The logo and text are laid out at twice the size and
+  scaled down by half in the pill, so they're sharp once open.
+- **A rounded box, not a pill.** The popover fits its content with 24 px all round (16 px at first,
+  then given more room) and 20 px corners.
+
+## The glass, and two backdrop roots
+
+The popover is the site's static glass, as the Pseudo Glass hero's controls are. Two things broke
+its frost, and both come down to the same rule: an element's backdrop filter only sees as far back
+as its backdrop root.
+
+- **Fading the popover in.** Below full opacity an element becomes a backdrop root, so fading the
+  glass element itself left the frost clear until the very end of the fade. It fades its own two
+  layers (`::before`, `::after`) through a CSS variable (`--open`) instead, and the element stays
+  opaque.
+- **The open card's clip.** The open card's clip-path makes the card the frost's backdrop root, so
+  the frost saw only the card's 4% fill and the outlines. Counterintuitively, it blurred the
+  outlines to next to nothing in the frost and left them sharp through the glass. The fix is to
+  give it a wall: as the picker opens, an opaque copy of the card's colour fades in behind the
+  drawing (`cardOnWall`), and the glass frosts as the Photos figure's does.
+
+## The data
+
+Every lab's lineup was read from its own docs in December 2026, not from search snippets, which
+disagreed with each other. Google's model docs had moved from ai.google.dev to aistudio.google.com.
+
+- **Linked all the way down:** lab, then tier, then version, then effort. Each lab has its own
+  tiers, each tier its own versions, and each version its own effort levels and default.
+- **Claude's order** follows Anthropic's docs: Fable, Mythos, Opus, Sonnet, Haiku. The first
+  drawing had Mythos on top.
+- **Names follow each lab.** OpenAI and Google put the version first ("GPT-6.3 Astra", "Gemini 3.8
+  Flash"), Anthropic the tier ("Opus 5.5"). So the tier and version columns swap places when the
+  lab changes.
+- **Gemini has six tiers.** Gemini 4 brought new tier names (Carbon, Neon, Hydrogen), with one
+  version each, so their version wheel can only bump. The older lines keep Pro, Flash and
+  Flash-Lite with real version lists. Gemini 4 Argon is deprecated and now routes to Carbon.
+- **OpenAI's gaps.** OpenAI's docs give no default effort for any Astra or for Sol 6.2, and Astra
+  6.2's page lists no levels (it only says None is rejected). These assume Medium, the default on
+  every OpenAI page that states one, and Astra 6.2 gets Low to Max like its siblings. `models.ts`
+  marks this as our assumption.
+- **Left out:**
+  - everything deprecated: Opus 4.5 (retiring 22 January 2027), Mythos Preview and Gemini 4 Argon;
+  - OpenAI's untiered GPT-5.x (5.5, 5.4, 5.2 and their Pro and mini variants), which have no tier to
+    file them under;
+  - Gemini 2.5 Flash-Lite, still served but marked not for new projects.
+- **The lowest levels** read "None" (OpenAI's `none`) and "Minimal" (Gemini's `minimal`), the API
+  values capitalised like the rest.
+- **Changing lab** goes back to that lab's last pick. The first time, it goes to the model the lab
+  itself tells you to start with:
+  - Anthropic: Opus 5.5, from its models overview;
+  - Google: Gemini 4 Hydrogen, from its quickstart and its Choosing a model page. Imo's prompt: "I
+    don't think Google defaults to 3.8 anymore";
+  - OpenAI: GPT-6.3 Astra. OpenAI advertises two starting points: its models page says to use
+    Astra "if you're unsure where to start", and its model-selection guide says to start most API
+    work on GPT-6.2 Sol at Medium. Astra was chosen, as the same kind of line Anthropic uses.
+- **The first pill** changed from "Opus 5.5, High" to "Opus 5.5, Medium", Opus 5.5's documented
+  default, so every lab starts the same way: its advertised model at its own default.
+- **Changing tier** jumps to its newest version.
+- **Effort** stays if the new model has it, otherwise it goes to that model's default.
+- **The wheels after one change only once it knows where it will land**, not on every row it
+  passes on the way.
+- **Haiku 4.5 has no effort setting.** The effort column shrinks away, and the pill and popover
+  narrow with it. A dash or dropping the model were the alternatives.
+
+## Fitting the pill
+
+- The pill was a fixed 142 px. Now it fits the picked model, and the popover fits its content.
+- Its right edge stays 8 px from the send button, so a longer name grows it leftward. The drawing
+  keeps its centre where it started, so the composer doesn't slide as the pill changes width.
+- The first paint uses a width measured in Chromium for Opus 5.5 Medium (258.6 pt of open
+  content), until the font has loaded and the real width is measured.
+- **Each open column is as wide as its picked row.** A longer row turning through is cut at the
+  column's edge, fading out over the 0.75 em before it, never an ellipsis. Only the rows that
+  actually overflow get the fade (measured). The alternative was every column as wide as its widest
+  row: nothing cut, but gaps beside short words ("High" in a column sized for "Extra high").
+
+## Turning the wheels
+
+Input is scroll and trackpad only: no drag, no clicking rows, no arrow keys. The aim was for it to
+feel physical: real springs and elasticity.
+
+- **1:1.** A two-finger scroll moves the wheel exactly as far as the fingers move, macOS's
+  momentum included.
+- **When does a scroll stop?** Browsers never say. After 60 ms with no event the wheel lands. The
+  site's carousel waits 150 ms, but there that only decides where a gesture goes; here it is how
+  long the wheel stands still, and 150 ms showed as a stall before the snap. Events come every
+  frame while fingers move or momentum runs, so 60 ms is a real pause. An event after it just
+  catches the landing wheel.
+- **Landing with the scroll's speed.** The speed is measured over the last 100 ms of wall-clock
+  time, pauses included. So a finger that stops dead hands over almost no speed, and a coasting
+  flick hands over its real speed. The landing aims at the row the speed would carry it to in
+  0.05 s, about how far a no-bounce spring travels on its starting speed, so a wheel still coasting
+  never turns back.
+- **The springs** are Apple's, in SwiftUI terms:
+  - landing and notches: `.snappy` (0.5 s, damping 0.85). It overshoots by under 1%, which is the
+    give of a detent;
+  - springing back from a stretch: `.smooth` (no bounce), as iOS's scroll views don't overshoot on
+    the way back.
+- **The rubber band** is UIScrollView's curve, (1 − 1/(x·0.55/d + 1))·d, with d one row: the harder
+  you pull, the less it gives, and it never passes a row. The wheel keeps the raw pull underneath,
+  so reversing unstretches exactly as it stretched.
+- **Momentum past the end.** Followed faithfully, the momentum running past an end held the wheel
+  stretched for half a second. Once the wheel is past the end and the deltas have shrunk four times
+  in a row (a finger's own deltas rarely do), it lets go and springs back with the current speed,
+  ignoring the rest of that dying tail. A reversal or a bigger delta (fingers pushing again) is
+  followed again.
+- **Mouse wheels with notches** step one row a notch, on the landing spring, and quick notches
+  stack. A notch past an end gives a small elastic bump. Telling a notch from a trackpad:
+  - Firefox reports a mouse wheel in lines;
+  - Chromium and Safari on Windows and Linux report big deltas in multiples of 120;
+  - a Mac reports a mouse wheel in small accelerated pixels that look like a trackpad's, so there it
+    is followed 1:1 and lands like a scroll;
+  - it's decided by a gesture's first event, since a trackpad's start small.
+- **Caught mid-turn.** A scroll during a landing or a bounce takes the wheel from wherever it shows.
+- **The page stays put.** The listener isn't passive, so neither the page nor the doohickey's own
+  scroller moves under a scroll over the picker. Pinch-zoom (a wheel event with Ctrl) passes
+  through.
+- **Reduced motion:** the wheel jumps a row each time the scroll has moved a row's height. No band,
+  no springs, and the drum never bends.
+
+## The drum
+
+- **Before the drum**, the wheels were DOM columns. Hovering one faded in its neighbours under a
+  mask, which first reached nothing 4 pt inside the popover's edges on an ease that left the last
+  stretch all but invisible, and then faded evenly to exactly the edges. Nothing picked anything
+  yet.
+- **One drum, not one per column.** Every wheel is a ring on one axle, seen by one camera in front
+  of the popover's middle. So the side wheels are seen at an angle and their rows lean in toward
+  one shared vanishing point as they roll away.
+- **Truly bent.** The usual trick, rotateX per row, tilts each row as a flat card. Here every line
+  of pixels sits at its own angle on the cylinder, so letters squash toward the top and bottom as
+  on a real drum.
+- **How it's drawn.** Each wheel's rows are drawn flat into a canvas of their own, then laid onto
+  the drum one line of pixels at a time with 2D `drawImage`:
+  - a line's height on screen is where the cylinder's surface at its angle meets the camera's view
+    (R·sin θ, under perspective);
+  - each line is then squeezed sideways about the popover's middle by its distance from the camera;
+  - it dims toward the rim.
+- **The numbers:**
+  - the camera stands 4 radii away;
+  - the drum's silhouette (where the view grazes it, at acos(1/5)) sits exactly at the popover's top
+    and bottom edges, so nothing passes the popover;
+  - the light falls off as a power of 1.5, because with a plain falloff the rows near the rim
+    looked too bright.
+  - the logos sit 8 pt apart and the words 2 pt, since a logo fills its row where a word's letters
+    leave room above and below.
+- **Shimmer.** Squashed lines sample several lines of the source at once, which shimmers as the
+  wheel rolls. So each wheel is also drawn at half and a quarter height, and each line picks the
+  copy that matches how squashed it is, like mipmaps.
+- **Fast enough in 2D.** About 600 `drawImage` calls a frame, 3 to 4 ms in headless Chromium's
+  software renderer, and lines with nothing on them are skipped. WebGPU (vgpu, as the live glass
+  uses) was the fallback if 2D was too slow, and wasn't needed. That timing still wants checking on
+  a real phone.
+- **Not HTML-in-Canvas:** only Chrome has it.
+- **It draws only while something moves**, at the device's pixel ratio.
+- **Real text stays in the page.** The DOM keeps the picked model as real text under the canvas,
+  for screen readers and layout. Its text fill goes clear once the drum draws. In the homepage card,
+  which is only a picture, there's no canvas and the DOM draws it.
+- **Colours and font come from the page.** The canvas reads its colours from the DOM text, so the
+  theme and the Sunlit scene's sunset tone carry over, and it redraws when the theme changes while
+  open. The canvas text is Allo at 28 px with the canvas scaled to the pixel ratio, so the font's
+  optical size matches the DOM's.
+- **Flat at rest** (Imo's call, after seeing it bent): "At rest … there should be no distortion at
+  all."
+  The drum now bends in only while a wheel turns, on a 0.35 s spring as the scroll starts, and
+  flattens once the wheel has landed. At rest every line copies the matching line of the flat
+  rows, pixel for pixel. Hovering counts as rest, since the popover opens on hover and the pointer
+  is nearly always over it. The rows above and below still peek in on hover, but flat, fading
+  evenly to nothing at the popover's edges.
+
+## When a list changes
+
+- When a wheel's list changes (a new lab's tiers, a new tier's versions), the new list fades in over
+  the old in 0.15 s. At 0.2 s the old and new lists overlapped too long.
+- The wheel also rolls into its new row the way the turned wheel went. If the row reads the same in
+  both lists, it doesn't roll.
+
+## Sound
+
+- A soft cuelume `select` tick plays as each row passes the middle, with its direction, like an iOS
+  picker's detents. Ticks are at least 35 ms apart, so a fast spin doesn't rattle.
+- Only the wheel being scrolled ticks. Wheels rolling to follow it stay quiet.
+- **Safari may stay silent at first.** A scroll doesn't count as a user gesture, and cuelume's
+  audio sleeps a second after its last cue, so Safari may not start audio until something is
+  clicked or tapped. Chrome only needs the click that opened the doohickey. No gesture, no fix.
+
+## Accessibility
+
+- Keyboard and screen-reader users can't turn the wheels: scroll-only was a deliberate choice.
+  Enter and Space open and close the popover, and the button's label reads the picked model
+  ("Model: Claude Opus 5.5, effort Medium").
+
+## Building and testing it
+
+- **Testing scrolls is hard.** Playwright's own `mouse.wheel` sends events too slowly: each one
+  arrived more than 60 ms after the last, so each landed as its own gesture. That shows how short
+  the stop detection is. The browser checks dispatch wheel events in the page every 16 ms instead,
+  a trackpad's rate.
+- **The React compiler** refused the first wiring, which read refs inside callbacks made during
+  render. The picker's state (open, reduced motion, the pick, each lab's last pick) moved into one
+  plain class (`PickerWheels`) that React talks to through a few calls.
+
+## Still open
+
+- How it performs on a real phone and an older laptop.
+- The first tick in Safari.
+- Whether the drum should bend in on hover, before any scroll (a one-line change).
+- A keyboard way to turn the wheels, if that decision changes.
