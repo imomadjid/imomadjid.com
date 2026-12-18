@@ -100,7 +100,7 @@ export const prompt = {
 export const fitted = { width: 340, height: 360 } as const
 
 /**
- * A wheel's rows, in points: each as tall as the logo, 2 apart, or 8 for the logos, which fill
+ * A wheel's rows, in points: each as tall as the logo, 8 apart, or 14 for the logos, which fill
  * their rows where a word's letters leave room above and below. They sit on the drum (`drum.ts`),
  * whose silhouette is at the popover's top and bottom edges, so nothing passes the popover. The
  * picked row always shows in the band `band` either side of the middle, which lies flat at rest
@@ -113,8 +113,8 @@ export const fitted = { width: 340, height: 360 } as const
  */
 export const wheelRow = {
   height: 32,
-  gap: 2,
-  logoGap: 8,
+  gap: 8,
+  logoGap: 14,
   band: 16,
   fade: 0.75,
   canvasWidth: 480,
