@@ -231,10 +231,10 @@ feel physical: real springs and elasticity.
   the first reading was the popover's glass bending what's behind it (which would need the site's
   WebGPU live glass and an image of the composer to refract). What was meant was the wheel's own
   rows, as they roll toward the popover's edge, as if passing under the rim of a piece of liquid
-  glass. That is the drum's to draw: in a band 14 pt deep along the top and bottom edges, each line
-  shows the drum from up to 4 pt nearer the middle (the square of how far into the band it is), so
-  a row bulges as it reaches the edge, the same fold-in from the middle the site's live glass
-  bends by. And each line there is also drawn in red and in blue under the row, blue taken from
+  glass. That is the drum's to draw, in a band 14 pt deep along the top and bottom edges. At first
+  each line there showed the drum from up to 4 pt nearer the middle, so a row bulged as it reached
+  the edge, the same fold-in from the middle the site's live glass bends by (dropped since: see
+  below). And each line there is also drawn in red and in blue under the row, blue taken from
   nearer the middle and red from further out (blue bends more), split by up to 1.5 pt, so the row's
   edges fringe as they would through glass. A canvas has one alpha for all three colours, so a
   true per-channel split can't be composited over the glass; drawing tinted copies under the row
@@ -242,11 +242,25 @@ feel physical: real springs and elasticity.
 - **The bend, from Imo's sketch.** Imo then drew how the refraction should look: a cross-section of
   the popover with a straight upright stroke that stays straight through the middle, bends
   sideways as it nears each rim and curls part of the way back right at the edge. So in the rim's
-  band each line is also squeezed toward the popover's middle, by up to 3% of its width (further
+  band each line was also squeezed toward the popover's middle, by up to 3% of its width (further
   from the middle bends more, as through a lens), on a sin² curve: nothing at the band's inner side,
-  its most two thirds of the way out, half at the edge. It adds to the lean the drum's perspective
-  already gives the rows near the edges, and the curl back sits where they've dimmed, so it reads
-  as a slight bend.
+  its most two thirds of the way out, half at the edge.
+- **Waviness, not a bend.** Zoomed in, Imo saw that it read as uneven waviness, not a stroke
+  elegantly bending back the other way. Working a stroke's position down the band by hand showed
+  why: the drum's perspective already leans a stroke 100 pt from the middle about 10 pt in across
+  the band, faster and faster toward the edge, so the squeeze's curl back (about 1.5 pt) never
+  turned it round, only made the lean uneven. The bulge made the letters' height uneven too, and
+  the atlas switching to its half and quarter sizes at a set squash showed as steps from sharp to
+  soft. Three changes:
+  - the lens now sets the line's whole sideways scale, the perspective's included: one cubic
+    through the band (`rimLean` in `drum.ts`) that starts on the perspective's own lean, so there's
+    no kink where the band begins, leans in to 5% at 60% of the way through, and turns back out to
+    the edge, about as far past where it started. A stroke traces one smooth curve with a single
+    turn, the hook in the sketch, and the turn sits where the rows are still half lit;
+  - the bulge is gone;
+  - around each switch of the atlas's size, both sizes are mixed (added onto the empty line, then
+    the split colours drawn under them), so a stroke softens evenly as it rolls toward the edge.
+    It costs about the same, about 640 draws a frame.
 
 ## When a list changes
 

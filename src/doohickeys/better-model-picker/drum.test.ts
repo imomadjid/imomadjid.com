@@ -7,6 +7,7 @@ import {
   drumScale,
   drumY,
   horizon,
+  rimLean,
   scanlines,
 } from '#/doohickeys/better-model-picker/drum'
 
@@ -41,14 +42,22 @@ void test('the drum’s lines run down its surface, squashed and dimmed toward t
   close(lines.arc[0], -lines.arc[79])
 })
 
-void test('the rim’s lens leaves the middle alone and pulls toward it at the edges', () => {
-  const lines = scanlines(80, 40, 14, 4)
+void test('the rim’s lens bends a line in and back out in one smooth curve', () => {
+  const lines = scanlines(400, 40, 14, 0.05, 0.6)
   // The middle is outside the rim's band: no lens there.
-  assert.equal(lines.edge[40], 0)
-  close(lines.lensY[40], lines.y[40])
-  // At the edges the line shows from nearer the middle, magnified.
-  assert.ok(lines.edge[0] > 0.9)
-  assert.ok(lines.lensY[0] > lines.y[0])
-  assert.ok(lines.lensY[79] < lines.y[79])
-  assert.ok(lines.lensStretch[0] < 1)
+  assert.equal(lines.edge[200], 0)
+  assert.equal(lines.lens[200], 1)
+  // Through the bottom band, the line's scale on screen (the drum's and the lens's together)
+  // falls, turns once, and rises to the edge: no wobble.
+  const net: number[] = []
+  for (let line = 200; line < 400; line++)
+    if (lines.edge[line] > 0) net.push(lines.scale[line] * lines.lens[line])
+  const steps = net.slice(1).map((value, index) => Math.sign(value - net[index]))
+  const turns = steps.slice(1).filter((step, index) => step !== steps[index])
+  assert.equal(turns.length, 1)
+  assert.ok(net.at(-1)! > Math.min(...net))
+  // At its most, the lens leans the line in by `lean` of the band's inner side's scale.
+  close(Math.min(...net) / net[0], 0.95, 0.005)
+  close(rimLean(0, 0.05, 0.05, 0.6), 1)
+  close(rimLean(0.6, 0.05, 0.05, 0.6), 0.95)
 })
