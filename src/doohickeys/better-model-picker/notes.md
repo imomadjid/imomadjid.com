@@ -295,6 +295,20 @@ feel physical: real springs and elasticity.
     first redrew the whole canvas, 6.3 ms a frame with peaks of 21 ms in headless Chromium; drawing
     only the square about each end brought it to about 5.3 ms (3.7 ms before the glass), on its
     software renderer.
+- **Fading the bevel.** Imo asked whether the rows should fade more at the edges. They should: the
+  fade toward the rim was never physics, it is what lets the picked row dominate, and the glass had
+  undone it. Before the glass, the rim was drawn at about 43% 6 pt from the edge and 8% at it; the
+  bevel shows the drum from 17 to 29 pt from the middle, lit at 62 to 88%, so the flipped copies sat
+  nearly as strong as the rows inside. Two tries, compared side by side:
+  - faded back to the light the drum has where each line shows, as if the glass weren't there. It
+    changed little: most of the flipped copy sits 7 to 14 pt in, where the drum is still lit at 50
+    to 70%, so only the outer few points faded hard;
+  - that, times an ease across the whole bevel (a smoothstep from none 14 pt in to all of it at the
+    edge). The flipped copies dissolve into the rim, and mid-spin the streaks fade off too. Imo
+    kept this one.
+    Either is one draw a frame: a column a pixel wide, worked out once, stretched across the canvas and
+    drawn with `destination-out` at the glass's strength. The same column serves the round ends,
+    where the light also goes by the height.
 
 ## When a list changes
 
