@@ -302,6 +302,24 @@ feel physical: real springs and elasticity.
     end row like any other, and only a wheel already stretched past it springs back on `land`.
 - **Reduced motion:** the wheel jumps a row each time the scroll has moved a row's height. No band,
   no springs, and the drum never bends.
+- **A plain scroll snap instead** (Imo: "can you push the wheel snap like from the ground up to
+  be like a simple motion scroll snap approach. or is it already simple? or are we
+  overengineering it?"). It was overengineered: most of the ratchet's 523 lines patched what the
+  catch itself caused. A spring chased every delta, so its landing speed needed a cap (`seated`);
+  the catch held the wheel off its row through a momentum's long tail, so momentum had to be
+  recognised and let go early (`coastFrom`); and a slow drag's pull leaked away in each pause, so
+  the pause needed its own rule. Now the scroll moves the wheel straight along, two rows' height a
+  row as before, and once it stops the wheel springs to a row, as the iOS picker and CSS scroll
+  snap do. What's lost is the catch while scrolling, the magnetic feel: a row takes hold only once
+  the scroll stops. Two rules stay. A scroll that stops between rows lands on the way it was going
+  once it's 0.3 past a row (`onward`), since landing on the nearest sprang back half the time,
+  which Imo had asked to be rid of. And a scroll back within 250 ms carries on from where it had
+  taken the wheel (`pauseKeeps`): 3 px every 83 ms, as a slow turn of a Mac mouse wheel sends,
+  otherwise landed back on its row in each pause and never moved. Measured in Chromium with
+  trackpad-like deltas, every gesture seated within 0.35 s of its last event, without passing its
+  row. A light flick's momentum now runs its whole tail, up to 2.6 s of tiny deltas, which the
+  wheel follows as a slow drift before it seats; the ratchet cut that short. The tick plays as each
+  row comes to the middle.
 
 ## The drum
 
