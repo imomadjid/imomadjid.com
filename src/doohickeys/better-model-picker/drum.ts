@@ -202,6 +202,8 @@ export class Drum {
   private scratch: HTMLCanvasElement | null = null
   /** The drum as the camera sees it, before the glass refracts it. */
   private seen: HTMLCanvasElement | null = null
+  /** How much the glass's bevel fades each line (a column a pixel wide), for the bevel's scale. */
+  private fade: { canvas: HTMLCanvasElement; scale: number } | null = null
   /** Which lines of the flat drawing hold anything this frame, so the rest are skipped. */
   private inked = new Uint8Array(0)
   /** How far each line is bent onto the drum this frame (0 flat, 1 on the drum). */
@@ -230,6 +232,7 @@ export class Drum {
     this.flat = canvas(width, height)
     this.scratch = canvas(width, height)
     this.seen = canvas(width, height)
+    this.fade = null
     this.lines = scanlines(height, metrics.height / 2)
     this.inked = new Uint8Array(height)
     this.bent = new Float64Array(height)
@@ -396,7 +399,60 @@ export class Drum {
         if (d >= reach) break
       }
     }
+    // The drum dims toward the rim, and the bevel shows it from further in, where it is brighter,
+    // so each line of the bevel is faded back to the light the drum has where it shows: the rows
+    // still fade to nothing at the edge, refracted. A line's fade serves across the ends too, where
+    // the light varies with the height as it does along the straight edges.
+    target.globalCompositeOperation = 'destination-out'
+    target.globalAlpha = strength
+    target.drawImage(
+      this.fadeFor(scale, reach),
+      0,
+      0,
+      1,
+      seen.height,
+      0,
+      0,
+      seen.width,
+      seen.height,
+    )
+    target.globalAlpha = 1
     target.globalCompositeOperation = 'source-over'
+  }
+
+  /**
+   * How much to fade each line of the bevel (a column a pixel wide, as alpha), at its full pull:
+   * by how much less light the drum has at the line than where the line shows it from.
+   */
+  private fadeFor(scale: number, reach: number) {
+    const { metrics, lines } = this
+    if (this.fade?.scale === scale) return this.fade.canvas
+    const height = lines?.light.length ?? 0
+    const made = canvas(1, height)
+    const context = made.getContext('2d')
+    this.fade = { canvas: made, scale }
+    if (!metrics || !lines || !context) return made
+    const perPoint = metrics.pt * metrics.dpr
+    const radius = height / 2
+    // The drum's light `y` device px from the middle, between its lines.
+    const lightAt = (y: number) => {
+      const at = Math.min(Math.max(y + radius - 0.5, 0), height - 1)
+      const below = Math.floor(at)
+      const above = Math.min(below + 1, height - 1)
+      return lines.light[below] + (lines.light[above] - lines.light[below]) * (at - below)
+    }
+    const pixels = context.createImageData(1, height)
+    for (let line = 0; line < height; line++) {
+      const away = Math.abs(line + 0.5 - radius)
+      const d = radius - away
+      if (d >= reach) continue
+      const from = away - glassPull(d / perPoint / scale) * scale * perPoint
+      const shown = lightAt(from)
+      const kept = (shown > 0 ? Math.min(lightAt(away) / shown, 1) : 1) * smoothstep(0, reach, d)
+      pixels.data[line * 4 + 3] = Math.round((1 - kept) * 255)
+    }
+    context.putImageData(pixels, 0, 0)
+    return made
   }
 
   /**
