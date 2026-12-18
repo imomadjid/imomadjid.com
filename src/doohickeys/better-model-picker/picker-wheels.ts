@@ -150,6 +150,18 @@ export class PickerWheels {
     this.values = { lab: values(), tier: values(), version: values(), effort: values() }
   }
 
+  /**
+   * How far the wheels are bent onto the drum (0 to 1): only while one turns. At rest they lie
+   * flat, undistorted, and with reduced motion they never bend.
+   */
+  private bend = motionValue(0)
+
+  private bendTo() {
+    const bent = this.open && !this.reduceMotion && this.turning.size > 0
+    if (this.reduceMotion) this.bend.jump(0)
+    else animate(this.bend, bent ? 1 : 0, follow)
+  }
+
   /** The width a row of `key` takes, in points, measured in its own font. */
   private measurer() {
     const context = document.createElement('canvas').getContext('2d')
@@ -295,6 +307,7 @@ export class PickerWheels {
     this.open = open
     this.reduceMotion = reduceMotion
     for (const key of wheelKeys) this.reveal(key)
+    this.bendTo()
   }
 
   /**
@@ -362,7 +375,7 @@ export class PickerWheels {
           fade: values.fade.get(),
         })
       }
-      drum.draw(frames, grown.get())
+      drum.draw(frames, grown.get() * this.bend.get())
     }
     const schedule = () => {
       frame ||= requestAnimationFrame(draw)
@@ -442,7 +455,7 @@ export class PickerWheels {
     })
 
     // Every move redraws, and a row passing the middle under a scroll ticks.
-    const unsubscribe = [grown.on('change', schedule)]
+    const unsubscribe = [grown.on('change', schedule), this.bend.on('change', schedule)]
     let lastTick = 0
     for (const key of wheelKeys) {
       const values = this.values[key]
@@ -479,6 +492,7 @@ export class PickerWheels {
             if (turning) this.turning.add(key)
             else this.turning.delete(key)
             this.reveal(key)
+            this.bendTo()
           },
         }),
       )

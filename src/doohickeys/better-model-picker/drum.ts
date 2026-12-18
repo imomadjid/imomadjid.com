@@ -4,7 +4,8 @@
 // warped onto the cylinder a line of pixels at a time: a line's height on screen is where the
 // cylinder's surface at its angle meets the camera's view, it is scaled sideways by its distance
 // about the popover's middle, so the side wheels' rows lean in as they roll away, and it dims
-// toward the rim. So letters squash toward the top and bottom, as on a real drum.
+// toward the rim. So letters squash toward the top and bottom, as on a real drum. At rest the drum
+// is flat (`bend` 0): each line shows the same line of the atlas, so the rows show undistorted.
 
 /** How far the camera stands in front of the drum, in radii. Our own, by eye. */
 const cameraDistance = 4
@@ -194,8 +195,8 @@ export class Drum {
     else this.atlases.set(key, { now: atlas, before: slot.now, from })
   }
 
-  /** Draws a frame: the wheels where `frames` puts them, `grown` of the way onto the drum. */
-  draw(frames: ReadonlyMap<string, DrumWheelFrame>, grown: number) {
+  /** Draws a frame: the wheels where `frames` puts them, `bend` of the way onto the drum. */
+  draw(frames: ReadonlyMap<string, DrumWheelFrame>, bend: number) {
     const { metrics, lines, flat, scratch } = this
     const target = this.target.getContext('2d')
     const flatContext = flat?.getContext('2d')
@@ -207,16 +208,16 @@ export class Drum {
       if (!slot) continue
       const fade = Math.min(Math.max(frame.fade, 0), 1)
       if (slot.before && fade < 1)
-        this.drawWheel(flatContext, slot.before, { ...frame, position: slot.from }, 1 - fade, grown)
+        this.drawWheel(flatContext, slot.before, { ...frame, position: slot.from }, 1 - fade, bend)
       else slot.before = null
-      if (slot.now) this.drawWheel(flatContext, slot.now, frame, slot.before ? fade : 1, grown)
+      if (slot.now) this.drawWheel(flatContext, slot.now, frame, slot.before ? fade : 1, bend)
     }
     // The perspective sideways, about the popover's middle: each line scaled by its distance.
     target.clearRect(0, 0, this.target.width, this.target.height)
     const middle = flat.width / 2
     for (let line = 0; line < flat.height; line++) {
       if (!this.inked[line]) continue
-      const scale = 1 + (lines.scale[line] - 1) * grown
+      const scale = 1 + (lines.scale[line] - 1) * bend
       if (scale === 1) target.drawImage(flat, 0, line, flat.width, 1, 0, line, flat.width, 1)
       else
         target.drawImage(
@@ -236,14 +237,15 @@ export class Drum {
   /**
    * Draws one wheel's rows bent down the drum, flat across, into `into`: line by line, from the row
    * of its atlas that the drum's surface shows there, at that line's light, then cut at the
-   * wheel's right edge, rows wider than it fading out over `fade` before it.
+   * wheel's right edge, rows wider than it fading out over `fade` before it. Flat (`bend` 0), the
+   * rows above and below the band fade evenly to nothing at the popover's top and bottom edges.
    */
   private drawWheel(
     into: CanvasRenderingContext2D,
     atlas: Atlas,
     frame: DrumWheelFrame,
     opacity: number,
-    grown: number,
+    bend: number,
   ) {
     const { metrics, lines, scratch } = this
     const context = scratch?.getContext('2d')
@@ -255,21 +257,25 @@ export class Drum {
     if (width <= 0) return
     const left = metrics.width / 2 + frame.x
     const soft = band * 0.1
+    const half = metrics.height / 2
     context.clearRect(0, 0, scratch.width, scratch.height)
     // Runs of lines showing a row wider than the wheel, to fade at its edge.
     const wide: [number, number][] = []
     for (let line = 0; line < lines.y.length; line++) {
       const y = lines.y[line]
-      const arc = y + (lines.arc[line] - y) * grown
-      const light = 1 + (lines.light[line] - 1) * grown
+      const arc = y + (lines.arc[line] - y) * bend
+      const lit = lines.light[line]
       const inBand = Math.min(Math.max((band + soft - Math.abs(y)) / soft, 0), 1)
-      const alpha = opacity * light * (inBand + (1 - inBand) * frame.reveal)
+      const flatFade = Math.min(Math.max((half - Math.abs(y)) / (half - band), 0), 1)
+      const light = inBand * (1 + (lit - 1) * bend)
+      const peek = (1 - inBand) * frame.reveal * (flatFade + (lit - flatFade) * bend)
+      const alpha = opacity * (light + peek)
       if (alpha <= 0.002) continue
       const source = middle + arc
       const row = Math.floor(source / pitch)
       if (row < 0 || row >= wheel.rows.length || source - row * pitch > wheel.rowHeight + 1)
         continue
-      const squash = 1 + (lines.squash[line] - 1) * grown
+      const squash = 1 + (lines.squash[line] - 1) * bend
       const level = squash > 3 ? 2 : squash > 1.5 ? 1 : 0
       const image = levels[level]
       const shrink = 2 ** level
