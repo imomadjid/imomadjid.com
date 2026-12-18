@@ -466,10 +466,10 @@ export class PickerWheels {
         band: wheelRow.band * pt,
         fade: wheelRow.fade * popoverContent.fontSize * pt,
         rim: wheelRow.rim * pt,
-        pull: wheelRow.pull * pt,
+        lean: wheelRow.lean,
+        turn: wheelRow.turn,
         fringe: wheelRow.fringe * pt,
         fringeStrength: wheelRow.fringeStrength,
-        squeeze: wheelRow.squeeze,
       })
       return changed
     }
