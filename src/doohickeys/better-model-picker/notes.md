@@ -392,6 +392,25 @@ feel physical: real springs and elasticity.
     of a row out and was back on the end row, its turn over, 0.37 s after it got there; a slow
     drag into the end bounced 0.16 row; a scroll back after a bounce turned the wheel from the end
     row. A trackpad's momentum still wants trying on one.
+  - _Elastic ends_ (Imo: "For dragging, there's like a nice drag constraint whenever trying to
+    drag beyond basically beyond the edge ... Is it possible to have like the nice elasticity like
+    in the drag constraints while like trying to, you know, scroll past the edge while still not
+    being that sort of weird pause thing?"). At an end the wheel gave nothing under a push, only
+    a bounce as a scroll arrived. A drag knows when the finger lifts, so Motion's constraints can
+    follow it elastically and spring back on release; a scroll doesn't, since a trackpad's
+    momentum comes as more scroll events, and both answers to that so far went wrong (waiting for
+    the scroll's end paused, guessing the momentum shivered). So the stretch is a push that wears
+    off all the while: what the scroll pushes into the slack (`endSlack`, now two snap points)
+    adds up and eases toward nothing over 0.3 s, started again at each push (`wearOff`), shown
+    through UIScrollView's rubber band up to half a row (`stretched`). A steady push holds it
+    out, more the faster it comes; as the pushes stop or die away it eases back on its own and
+    the turn ends, with the rest of that scroll in the slack ignored; and nothing switches state
+    while it does, so a wobbly momentum can't make it shiver. A scroll back puts the scroller on
+    the end row at once, so a deep slack leaves no dead stretch to scroll back through. In
+    Chromium a flick into an end stretched it 0.1 to 0.2 row and it was back about 0.4 s later,
+    and a scroll back right after turned the wheel from the end row. A held push couldn't be
+    tried there: Chrome moves a mouse wheel's notches from snap point to snap point, so they
+    don't go into the slack; a trackpad's scroll does.
 
 ## The drum
 
