@@ -469,6 +469,14 @@ feel physical: real springs and elasticity.
     30 ms apart, and a push that hadn't yet stretched a third of a pixel was settled at once, every
     event, so it never built up. Now only a bounce settles; a push holds while it comes and
     bounces once it stops.
+  - _Flicking again and again_ (Imo, flicking at an end on a trackpad: "it's extremely
+    inconsistent… It doesn't flick. It doesn't go down… I can do it here, I can't do it here").
+    A flick that bounced ignored the rest of its scroll, and a scroll only ended after 120 ms
+    without an event. A Mac's momentum runs on for a second or two, so the next flick often
+    started inside the last one's tail, or within 120 ms of it, and was ignored whole. Momentum
+    only fades, so two events in a row that each grow by a tenth now count as a new flick: it
+    pushes and bounces on its own fade. Three flicks with 60 ms between them bounced once
+    before and three times now; so did three chained with no pause.
   - _The rounded scroller_ (found on Imo's MacBook Pro). The scroller is 95.5 px tall there and
     `clientHeight` reads 96, so the last row's 382 px of scroll came to 3.98 rows and a push at
     the end never counted as one. A row's scroll is now the scroll between the first row and the
