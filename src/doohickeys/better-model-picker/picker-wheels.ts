@@ -1,6 +1,6 @@
 import { play } from 'cuelume'
 import { animate, cancelFrame, frame, motionValue } from 'motion/react'
-import type { MotionValue } from 'motion/react'
+import type { AnimationPlaybackControls, MotionValue } from 'motion/react'
 
 import { Drum } from '#/doohickeys/better-model-picker/drum'
 import type { DrumWheel, DrumWheelFrame } from '#/doohickeys/better-model-picker/drum'
@@ -8,13 +8,12 @@ import { markPaths } from '#/doohickeys/better-model-picker/marks'
 import { firstPick, itemsOf, labs, turn } from '#/doohickeys/better-model-picker/models'
 import type { LabId, Pick } from '#/doohickeys/better-model-picker/models'
 import { picker, popover, popoverContent, wheelRow } from '#/doohickeys/better-model-picker/scene'
-import { land, settleAfter, WheelTurner } from '#/doohickeys/better-model-picker/wheel-physics'
-import { spring, toMotion } from '#/lib/transition'
+import { spring, swiftui, toMotion } from '#/lib/transition'
 
 // The Better Model Picker's wheels (src/doohickeys/better-model-picker/hero.tsx): what each one
-// shows and where, drawn on the drum (`drum.ts`), turned by a scroll (`wheel-physics.ts`), ticking
-// as each row passes the middle, and each row's width, as the wheel turns through it, setting the
-// popover's.
+// shows and where, drawn on the drum (`drum.ts`), turned by the browser's own scroll snap (each
+// wheel's `WheelScroller`, hero.tsx), ticking as each row passes the middle, and each row's width,
+// as the wheel turns through it, setting the popover's.
 
 export type WheelKey = 'lab' | 'tier' | 'version' | 'effort'
 const wheelKeys: readonly WheelKey[] = ['lab', 'tier', 'version', 'effort']
@@ -72,6 +71,17 @@ const listSwap = { duration: 0.15, ease: 'easeOut' } as const
 const swapArc = 0.5
 /** The wheels a pick changes come in left to right, this far apart (s). Our own, by eye. */
 const columnBeat = 0.05
+/**
+ * A wheel rolling to a pick on its own, and the name's columns swapping: SwiftUI's `.snappy` (0.5
+ * s, damping 0.85), which from rest overshoots by under 1%, a third of a pixel.
+ */
+const land = toMotion(swiftui.snappy)
+/**
+ * Where the browser has no `scrollend` event (Safari before 26.2), a scroll has ended once its
+ * scroller has been still this long, in ms. The snap's own animation sends scroll events every
+ * frame, so it counts as part of the scroll.
+ */
+const scrollQuiet = 120
 
 /** A list going out: the row it showed, the row the new list rolls in from, and its width. */
 type Leaving = { from: number; start: number; width: number }
@@ -97,13 +107,15 @@ type Options = {
 }
 
 type Elements = {
-  /** The picker, which takes the scroll. */
+  /** The picker, which keeps a scroll between its wheels from scrolling the page. */
   button: HTMLElement
   /** The content, laid out at the open size, whose font size is 28 points. */
   content: HTMLElement
   canvas: HTMLCanvasElement
   /** Each wheel's picked row in the DOM: its font and colour, and where it is for the pointer. */
   wheels: Record<WheelKey, HTMLElement | null>
+  /** Each wheel's scroller (`WheelScroller`, hero.tsx), whose scroll turns it. */
+  scrollers: Record<WheelKey, HTMLElement | null>
   /** OpenAI's mark, whose fill follows the theme. */
   openaiMark: Element | null
 }
@@ -150,7 +162,10 @@ export class PickerWheels {
   private open = false
   private reduceMotion = false
   private shownRows = new Map<WheelKey, string>()
-  private turners = new Map<WheelKey, WheelTurner>()
+  /** Each wheel's roll to a pick on its own, which a scroll stops. */
+  private rollMotions = new Map<WheelKey, AnimationPlaybackControls>()
+  /** Where each scroller was put to match a pick, so its own scroll event isn't taken as a turn. */
+  private synced = new Map<WheelKey, number>()
   private hovered: WheelKey | null = null
   private turning = new Set<WheelKey>()
   /** Wheels rolling to a pick on their own, as a wheel before them changes what they show. */
@@ -166,10 +181,8 @@ export class PickerWheels {
    * and where across the picker that point stays, in points.
    */
   private anchor: { key: WheelKey; share: number; at: number } | null = null
-  /** Where the pointer was across the window at the last scroll, in CSS px. */
+  /** Where the pointer was across the window last, in CSS px. */
   private pointerX = 0
-  /** The wheel the scroll under way turns, and when its last event came (ms). */
-  private scrolling: { key: WheelKey; at: number } | null = null
   /**
    * Each text wheel's rows' widths, in points (`rows`), and, from the list before it, the width it
    * showed and whether it had any rows: `morph` (0 to 1) goes from that width to this list's.
@@ -345,8 +358,7 @@ export class PickerWheels {
         attached.drum.setWheel(key, wheel, from)
         this.shownRows.set(key, rows.join('\n'))
       }
-      const turner = this.turners.get(key)
-      if (!moving || !turner) {
+      if (!moving) {
         values.position.jump(index)
         values.fade.jump(1)
         continue
@@ -371,14 +383,28 @@ export class PickerWheels {
         const start = was === rows[index] ? index : index - Math.sign(direction || 1)
         this.leaving.set(key, { from, start, width: values.width.get() })
         if (start === index || this.reduceMotion) values.position.jump(index)
-        else this.roll(key, turner, index, start, delay)
+        else this.roll(key, index, start, delay)
       } else if (Math.round(from) !== index) {
         if (this.reduceMotion) values.position.jump(index)
-        else this.roll(key, turner, index, undefined, delay)
+        else this.roll(key, index, undefined, delay)
       }
     }
     this.placed = Boolean(attached?.ready)
     this.relayout()
+    for (const key of wheelKeys) if (key !== turned) this.syncScroller(key)
+  }
+
+  /**
+   * Puts `key`'s scroller on its picked row at once, unless a scroll is turning it, so the next
+   * scroll starts from the row the wheel shows or is rolling to.
+   */
+  private syncScroller(key: WheelKey) {
+    const scroller = this.attached?.elements.scrollers[key]
+    if (!scroller?.clientHeight || !this.shown || this.turning.has(key)) return
+    const top = Math.max(0, this.shown[key]) * scroller.clientHeight
+    // Kept even when it's there already: a list that shrank had the browser clamp its scroll.
+    this.synced.set(key, top)
+    if (Math.abs(scroller.scrollTop - top) >= 1) scroller.scrollTop = top
   }
 
   /**
@@ -559,7 +585,7 @@ export class PickerWheels {
    * through the glass rather than being cut at the middle band's edge, and hidden again once it
    * has landed.
    */
-  private roll(key: WheelKey, turner: WheelTurner, row: number, from?: number, delay = 0) {
+  private roll(key: WheelKey, row: number, from?: number, delay = 0) {
     const roll = (this.rolls.get(key) ?? 0) + 1
     this.rolls.set(key, roll)
     this.rolling.add(key)
@@ -578,11 +604,35 @@ export class PickerWheels {
     const stopWatching = position.on('change', (now) => {
       if (far && Math.abs(now - row) < 0.05) landed()
     })
-    void turner.rollTo(row, from, delay).then(landed)
+    this.rollMotions.get(key)?.stop()
+    if (from !== undefined) position.jump(from)
+    const motion = animate(position, row, { ...land, delay })
+    this.rollMotions.set(key, motion)
+    void motion.finished.catch(() => {}).then(landed)
   }
 
-  /** The wheel under the pointer at `x` (client px), or the nearest one with `nearest`. */
-  private wheelAt(x: number, nearest: boolean) {
+  /** A scroll has started to turn `key`: it reveals its rows, bends, and stops a roll under way. */
+  private startTurning(key: WheelKey) {
+    this.turning.add(key)
+    this.keep(key)
+    this.rolls.set(key, (this.rolls.get(key) ?? 0) + 1)
+    this.rolling.delete(key)
+    this.rollMotions.get(key)?.stop()
+    this.reveal(key)
+    this.bendTo()
+  }
+
+  /** The scroll turning `key` has ended on `row`: the wheels after it turn to match. */
+  private stopTurning(key: WheelKey, row: number) {
+    this.turning.delete(key)
+    this.values[key].position.set(row)
+    this.settle(key, row)
+    this.reveal(key)
+    this.bendTo()
+  }
+
+  /** The wheel under the pointer at `x` (client px). */
+  private wheelAt(x: number) {
     const wheels = this.attached?.elements.wheels
     if (!wheels) return null
     let found: WheelKey | null = null
@@ -596,12 +646,12 @@ export class PickerWheels {
         found = key
       }
     }
-    return nearest || distance === 0 ? found : null
+    return distance === 0 ? found : null
   }
 
   /**
-   * Draws the wheels with the drum, into `elements.canvas`, and turns them under a scroll over
-   * `elements.button`. Returns what takes it all down again.
+   * Draws the wheels with the drum, into `elements.canvas`, and turns them as their scrollers
+   * scroll. Returns what takes it all down again.
    */
   attach(elements: Elements) {
     const { grown } = this.options
@@ -761,51 +811,51 @@ export class PickerWheels {
           play('select', { emphasis: 'strong', direction: forward ? 'forward' : 'back' })
         }),
       )
-      this.turners.set(
-        key,
-        new WheelTurner({
-          position: values.position,
-          count: () => (this.shown ? itemsOf(this.shown)[key].length : 0),
-          pitch: () => {
-            const gap = key === 'lab' ? wheelRow.logoGap : wheelRow.gap
-            const rect = elements.content.getBoundingClientRect()
-            const scale = elements.content.offsetHeight
-              ? rect.height / elements.content.offsetHeight
-              : 1
-            return (wheelRow.height + gap) * attached.pt * scale
-          },
-          reduceMotion: () => this.reduceMotion,
-          onSettle: (row) => this.settle(key, row),
-          onTurning: (turning) => {
-            if (turning) {
-              this.turning.add(key)
-              this.keep(key)
-              // A scroll caught it mid-roll: the roll is over.
-              this.rolls.set(key, (this.rolls.get(key) ?? 0) + 1)
-              this.rolling.delete(key)
-            } else this.turning.delete(key)
-            this.reveal(key)
-            this.bendTo()
-          },
-        }),
-      )
+      // The wheel follows its scroller, in snap points, and lands once the scroll has ended.
+      const scroller = elements.scrollers[key]
+      if (!scroller) continue
+      let quiet = 0
+      const ended = () => {
+        window.clearTimeout(quiet)
+        if (!this.turning.has(key)) return
+        const count = itemsOf(this.shown ?? firstPick)[key].length
+        const row = Math.round(scroller.scrollTop / scroller.clientHeight)
+        this.stopTurning(key, Math.min(Math.max(row, 0), Math.max(0, count - 1)))
+      }
+      const scrolled = () => {
+        const top = scroller.scrollTop
+        // Scroll events at the place a pick put the scroller are the pick's, not a turn.
+        const synced = this.synced.get(key)
+        if (synced !== undefined && Math.abs(top - synced) < 1) return
+        this.synced.delete(key)
+        if (!scroller.clientHeight) return
+        if (!this.turning.has(key)) this.startTurning(key)
+        values.position.set(top / scroller.clientHeight)
+        if (!Reflect.has(window, 'onscrollend')) {
+          window.clearTimeout(quiet)
+          quiet = window.setTimeout(ended, scrollQuiet)
+        }
+      }
+      scroller.addEventListener('scroll', scrolled, { passive: true })
+      scroller.addEventListener('scrollend', ended)
+      unsubscribe.push(() => {
+        window.clearTimeout(quiet)
+        scroller.removeEventListener('scroll', scrolled)
+        scroller.removeEventListener('scrollend', ended)
+      })
     }
 
-    // A scroll over the open picker turns the wheel under it (or the nearest), never the page.
+    // A scroll over the open picker between its wheels scrolls nothing, not the page; over a wheel
+    // its scroller takes it.
     const onWheel = (event: WheelEvent) => {
       if (event.ctrlKey || !this.open) return
+      const target = event.target
+      if (target instanceof Element && target.closest('[data-wheel-scroller]')) return
       event.preventDefault()
-      // A scroll stays on the wheel it started on, though the pointer ends up over another as the
-      // wheel narrows under it.
-      const going = this.scrolling && event.timeStamp - this.scrolling.at < settleAfter
-      const key = going ? this.scrolling?.key : this.wheelAt(event.clientX, true)
-      if (!key) return
-      this.scrolling = { key, at: event.timeStamp }
-      this.pointerX = event.clientX
-      this.turners.get(key)?.wheel(event)
     }
     const onMove = (event: PointerEvent) => {
-      const key = this.open ? this.wheelAt(event.clientX, false) : null
+      this.pointerX = event.clientX
+      const key = this.open ? this.wheelAt(event.clientX) : null
       if (key === this.hovered) return
       const was = this.hovered
       this.hovered = key
@@ -817,6 +867,7 @@ export class PickerWheels {
       this.hovered = null
       if (was) this.reveal(was)
     }
+    for (const key of wheelKeys) this.syncScroller(key)
     elements.button.addEventListener('wheel', onWheel, { passive: false })
     elements.button.addEventListener('pointermove', onMove)
     elements.button.addEventListener('pointerleave', onLeave)
@@ -829,8 +880,8 @@ export class PickerWheels {
       themed.disconnect()
       density.removeEventListener('change', redraw)
       for (const stop of unsubscribe) stop()
-      for (const turner of this.turners.values()) turner.dispose()
-      this.turners.clear()
+      for (const motion of this.rollMotions.values()) motion.stop()
+      this.rollMotions.clear()
       elements.button.removeEventListener('wheel', onWheel)
       elements.button.removeEventListener('pointermove', onMove)
       elements.button.removeEventListener('pointerleave', onLeave)
