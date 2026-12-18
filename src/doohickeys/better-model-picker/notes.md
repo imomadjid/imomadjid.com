@@ -261,6 +261,40 @@ feel physical: real springs and elasticity.
   - around each switch of the atlas's size, both sizes are mixed (added onto the empty line, then
     the split colours drawn under them), so a stroke softens evenly as it rolls toward the edge.
     It costs about the same, about 640 draws a frame.
+- **A review against real glass.** Asked whether the rim could look more like liquid glass, a
+  reviewing agent compared it with the site's live glass (`src/shaders/live-glass.wgsl`) and with
+  bilalgursen/liquid-glass and kube.io's write-up. Its proposals (a fringe that follows the sideways
+  bend, a rim glint, softening toward the edge) would all have dressed up the bend. Imo then asked
+  the better question: is it accurate, if the popover were glass? It wasn't:
+  - glass shifts what's behind it at right angles to its edge, along the normal, so along the top
+    and bottom edges the shift is up and down, and an upright stroke stays upright. Only round the
+    pill's ends does anything shift sideways, and there the rows were simply clipped;
+  - the bulge that was dropped had been the right direction, just far too weak (4 pt against the
+    live glass's 22.9) and without the fold;
+  - a colour fringe is the difference between how far red and blue are shifted, so with nothing
+    shifted under it, it read as a misprint. The live glass, fitted to iOS 27, has none.
+- **The faithful glass.** So the bend and the fringe went, and the drum is now refracted as the live
+  glass refracts its backdrop, by its fitted bevel (`glassPull`, the same Hermite curve through the
+  same knots as the shader): each point within 14 pt of the edge shows the drum from further in,
+  along the edge's normal, 22.9 pt at the edge, falling to nothing 14 pt in. The popover is 80 pt
+  tall, bigger than the 56 pt shape the bevel was fitted to, so the bevel takes it at full strength
+  (the live glass narrows it on smaller shapes only). What it looks like:
+  - the bevel's outer 7 pt or so folds over: the rim shows a squeezed, flipped copy of what is just
+    inside it (the bottom half of "Opus", flipped, reads "opao"), and never the drum's own outermost
+    rows;
+  - about 7 pt in, where the pull's slope reaches −1, it magnifies without limit (a caustic), so
+    mid-spin strokes there stretch into streaks;
+  - the picked row is untouched, so at rest it still shows with no distortion, and the pill's round
+    ends refract the neighbouring logos rather than clip them.
+    Imo kept it as it is. In 2D canvas it is a last pass: along the straight top and bottom edges each
+    line shows another line, as tall a run of them as it squeezes; round each end, rings a device
+    pixel wide, drawn from the outside in, each replace what's under them with the drum scaled about
+    the end's middle (`copy`, so a ring that shows the same leaves no trace). Two bugs on the way: a
+    hairline seam down the logo, where each ring's straight inner edge sat on a fractional pixel and
+    its soft edge faded the same column some 30 times over (snapped to a whole pixel), and the rings
+    first redrew the whole canvas, 6.3 ms a frame with peaks of 21 ms in headless Chromium; drawing
+    only the square about each end brought it to about 5.3 ms (3.7 ms before the glass), on its
+    software renderer.
 
 ## When a list changes
 
