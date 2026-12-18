@@ -465,6 +465,10 @@ feel physical: real springs and elasticity.
     under 0.75 of the biggest (`fadeRun`, `fadeTo`). A wobbly push of 24 events held the wheel
     out for its whole length and sprang back as it eased off; the notch, a steady push and both
     flicks measured as before.
+    On Imo's MacBook Pro it still didn't: there a slow push comes as events of a few pixels some
+    30 ms apart, and a push that hadn't yet stretched a third of a pixel was settled at once, every
+    event, so it never built up. Now only a bounce settles; a push holds while it comes and
+    bounces once it stops.
   - _The rounded scroller_ (found on Imo's MacBook Pro). The scroller is 95.5 px tall there and
     `clientHeight` reads 96, so the last row's 382 px of scroll came to 3.98 rows and a push at
     the end never counted as one. A row's scroll is now the scroll between the first row and the

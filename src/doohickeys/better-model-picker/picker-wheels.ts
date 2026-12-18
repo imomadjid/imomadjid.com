@@ -945,7 +945,9 @@ export class PickerWheels {
           // No push for a stream's gap: the fingers have stopped, and it springs back.
           if (performance.now() - pushedAt > streamGap) bounce(0)
         } else if (mode === 'bounce') elapsed += seconds
-        if (stretch() < pushOver && (mode === 'push' || elapsed > 0.1)) settle()
+        // Only a bounce settles: a push holds while it's coming, however slight (a slow push, a few
+        // pixels an event, never built up before it was settled), and bounces once it stops.
+        if (mode === 'bounce' && elapsed > 0.1 && stretch() < pushOver) settle()
         else show()
       }
       const run = () => {
