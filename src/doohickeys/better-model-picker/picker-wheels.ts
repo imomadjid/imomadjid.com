@@ -87,35 +87,59 @@ const land = toMotion(swiftui.snappy)
 const scrollQuiet = 120
 
 /**
- * The most one wheel event pushes the wheel past an end, in snap points, so a mouse wheel's notch,
- * which comes as one event, pushes about as far as a trackpad's scroll spread over a few.
+ * The scroll a row takes, in px. `clientHeight` is rounded to a whole pixel and a scroller's height
+ * mostly isn't: at 95.5 px it read 96, so the last row's 382 px of scroll came to 3.98 rows and the
+ * wheel never knew it was at its end. The scroll between the first row and the last, over the rows
+ * between, is exact there.
  */
-const pushMost = 2
+const rowScroll = (scroller: HTMLElement) => {
+  const range = scroller.scrollHeight - scroller.clientHeight
+  const rows = scroller.childElementCount
+  return rows > 1 && range > 0 ? range / (rows - 1) : scroller.clientHeight
+}
 
 /**
  * Past an end a scroll stretches the wheel out, as a drag past Motion's `dragConstraints` does
  * (Imo: "is it possible to have like the nice elasticity like in the drag constraints while like
  * trying to, you know, scroll past the edge while still not being that sort of weird pause
- * thing?"). What the scroll pushes past the end adds up, and wears off every frame, shrinking
- * with a time constant of `wearOff` (s), so a steady push holds the wheel out about as far as it
- * pushes in that time, more the faster it goes, and once the pushes stop or die away, as a
- * trackpad's momentum does, it eases back to the end row on its own. (Wearing off as an ease-out
- * started again at each push, a slow push's sparse events wore away before the next came and
- * showed half a pixel.) The wheel shows the push through UIScrollView's rubber
- * band, (1 - 1 / (x c / d + 1)) d with c 0.55 and d `stretchReach`, so it gives less the further
- * it goes and never reaches half a row. It never waits for the scroll to end, which held a long
- * flick out for 0.7 s, and never switches between following a push and springing back, which
- * made a momentum whose deltas wobble shiver. Our own values, by eye.
+ * thing?"), and the momentum of a flick bounces it, as macOS and iOS do (Imo: "this is a simple
+ * hard flick down on my trackpad can you see how its taking so long").
+ *
+ * A wheel event has no phase, so the wheel reads one from the stream of them (a stream ends after
+ * `streamGap` without one, or turned back). While a stream's deltas hold up, fingers are pushing:
+ * what they push past the end adds up and wears off every frame with a time constant of `wearOff`
+ * (s), shown through UIScrollView's rubber band, (1 - 1 / (x c / d + 1)) d with c 0.55 and d
+ * `stretchReach`, so a steady push holds the wheel out and it never reaches half a row. Once the
+ * deltas fade, it's momentum: the wheel bounces from where it is at the stream's speed and the rest
+ * of the stream is ignored, as WebKit and Chrome do on macOS ("Ignore the rest of a momentum
+ * scroll, which would otherwise fight the spring animation", WebKit's ScrollingEffectsController).
+ * Before, every momentum event topped the stretch up, so a hard flick held it out as long as its
+ * momentum lasted, 1.5 s. A lone event, a mouse wheel's notch, bounces at once.
+ *
+ * The bounce is Chrome's macOS elastic overscroll (elastic_overscroll_controller_exponential.cc),
+ * after AppKit's: (x0 + 0.31 v t) e^(-12.5 t), a critically damped spring that peaks about 80 ms in
+ * and settles in 0.4 to 0.55 s. v is in rows a second, a row being `rowScroll` of scroll.
  */
 const stretchReach = 0.5
 const wearOff = 0.25
-/** Once no push has come for `pushIdle`, it wears off quicker, over this (s). */
-const wearOffIdle = 0.1
 const stretched = (pushed: number) => stretchReach * (1 - 1 / ((pushed * 0.55) / stretchReach + 1))
-/** A push past an end that has worn down to this (snap points), a third of a pixel, is over. */
+/** The push the rubber band shows as `stretch`, so a push takes over from a bounce where it is. */
+const pushedFor = (stretch: number) =>
+  (stretchReach / 0.55) * (1 / (1 - Math.min(stretch, 0.99 * stretchReach) / stretchReach) - 1)
+/** The most one wheel event pushes, in rows, so a jump in a stream doesn't fling the wheel. */
+const pushMost = 2
+/** A stretch that has come down to this (rows), a third of a pixel, is over. */
 const pushOver = 0.02
-/** A push no scroll has added to for this long, in ms, is over once it has worn down. */
-const pushIdle = 200
+/** Wheel events further apart than this, in ms, are separate scrolls (WebKit and Chrome 100). */
+const streamGap = 120
+/** A lone event's delta counts as spread over this (s), for its speed. */
+const loneSpan = 0.1
+const bounceAmplitude = 0.31
+const bounceRate = 12.5
+/** The bounce's stretch at `t` (s) from `from` (rows) at `speed` (rows a second), eased to half a row. */
+const bounceAt = (from: number, speed: number, t: number) =>
+  stretchReach *
+  Math.tanh(((from + bounceAmplitude * speed * t) * Math.exp(-bounceRate * t)) / stretchReach)
 /** What Motion's frame loop tells a step: the time since the last frame, in ms. */
 type FrameStep = { delta: number }
 
@@ -451,7 +475,7 @@ export class PickerWheels {
   private syncScroller(key: WheelKey) {
     const scroller = this.attached?.elements.scrollers[key]
     if (!scroller?.clientHeight || !this.shown || this.turning.has(key)) return
-    const top = Math.max(0, this.shown[key]) * scroller.clientHeight
+    const top = Math.max(0, this.shown[key]) * rowScroll(scroller)
     // Kept even when it's there already: a list that shrank had the browser clamp its scroll.
     this.synced.set(key, top)
     if (Math.abs(scroller.scrollTop - top) >= 1) scroller.scrollTop = top
@@ -862,56 +886,73 @@ export class PickerWheels {
       const scroller = elements.scrollers[key]
       if (!scroller) continue
       let quiet = 0
-      // Which end a push is stretching the wheel past (1 the last row, -1 the first), that end's
-      // row, how far it has pushed (`stretched`), the most it has, when it last pushed, and
-      // whether it is wearing off; where the stretch is shown from (the end row, or where a
-      // scroll back has taken the wheel); the end a push is over at, whose scroll's tail is
-      // ignored, and when that tail last came; and whether the scroller is still.
+      // Which end the wheel is stretched past (1 the last row, -1 the first) and that end's row;
+      // where the stretch is shown from (the end row, or where a scroll back has taken the wheel);
+      // the stretch, as a push (`pushed`, through the rubber band) or a bounce (from `from` at
+      // `speed`, `elapsed` s in); and whether a frame loop is running it.
       let side = 0
       let end = 0
-      let pushed = 0
-      let peak = 0
-      let pushedAt = 0
-      let wearing = false
       let base = 0
-      let over = 0
-      let overAt = 0
+      let mode: 'push' | 'bounce' | null = null
+      let pushed = 0
+      let pushedAt = 0
+      let from = 0
+      let speed = 0
+      let elapsed = 0
+      let running = false
       let still = true
-      const show = () => values.position.set(base + side * stretched(pushed))
-      const stopWearing = () => {
-        if (wearing) cancelFrame(wear)
-        wearing = false
+      // The wheel stream: which way, when its last event came, its last three sizes, its biggest,
+      // and whether it has bounced, after which the rest of it is ignored.
+      let streamWay = 0
+      let streamAt = -Infinity
+      let sizes: number[] = []
+      let biggest = 0
+      let bounced = false
+      const stretch = () =>
+        mode === 'push' ? stretched(pushed) : mode === 'bounce' ? bounceAt(from, speed, elapsed) : 0
+      const show = () => values.position.set(base + side * stretch())
+      const stop = () => {
+        if (running) cancelFrame(step)
+        running = false
       }
-      // The push has worn off. At the end row its turn is over, and the rest of its scroll, the
-      // tail of a trackpad's momentum above all, pushes no further; scrolled back, the wheel just
+      // The stretch is over. At the end row its turn is over; scrolled back, the wheel just
       // follows the scroll on.
-      const wornOff = () => {
-        stopWearing()
+      const settle = () => {
+        stop()
         const atEnd = base === end
+        mode = null
         pushed = 0
-        peak = 0
-        values.position.set(base)
-        if (atEnd) {
-          over = side
-          overAt = performance.now()
-        }
         side = 0
+        values.position.set(base)
         if (!this.turning.has(key) || !(atEnd || still)) return
         this.stopTurning(key, atEnd ? end : Math.round(base))
       }
-      // The push wears off every frame, and is over once it's worn down to nothing, after a real
-      // push or once no push has come for a moment.
-      const wear = ({ delta }: FrameStep) => {
-        const idle = performance.now() - pushedAt > pushIdle
-        pushed *= Math.exp(-delta / 1000 / (idle ? wearOffIdle : wearOff))
-        if (pushed < pushOver && (peak > 2 * pushOver || idle)) wornOff()
+      const bounce = (rowsPerSecond: number) => {
+        from = stretch()
+        speed = rowsPerSecond
+        elapsed = 0
+        mode = 'bounce'
+      }
+      const step = ({ delta }: FrameStep) => {
+        const seconds = delta / 1000
+        if (mode === 'push') {
+          pushed *= Math.exp(-seconds / wearOff)
+          // No push for a stream's gap: the fingers have stopped, and it springs back.
+          if (performance.now() - pushedAt > streamGap) bounce(0)
+        } else if (mode === 'bounce') elapsed += seconds
+        if (stretch() < pushOver && (mode === 'push' || elapsed > 0.1)) settle()
         else show()
+      }
+      const run = () => {
+        show()
+        if (!running) frame.update(step, true)
+        running = true
       }
       const ended = () => {
         window.clearTimeout(quiet)
         still = true
-        if (!this.turning.has(key) || wearing) return
-        const row = Math.round(scroller.scrollTop / scroller.clientHeight)
+        if (!this.turning.has(key) || mode) return
+        const row = Math.round(scroller.scrollTop / rowScroll(scroller))
         this.stopTurning(key, Math.min(Math.max(row, 0), this.lastRow(key)))
       }
       const scrolled = () => {
@@ -927,11 +968,10 @@ export class PickerWheels {
           quiet = window.setTimeout(ended, scrollQuiet)
         }
         if (!this.turning.has(key)) this.startTurning(key)
-        const raw = top / scroller.clientHeight
+        const raw = top / rowScroll(scroller)
         // Scrolled back while stretched, the wheel follows the scroll and the stretch goes on
-        // wearing off over it, so nothing jumps; within a fiftieth of a row of the end it's still
-        // at the end.
-        if (side !== 0) {
+        // over it, so nothing jumps; within a fiftieth of a row of the end it's still at the end.
+        if (mode) {
           base = Math.abs(raw - end) < 0.02 ? end : raw
           show()
           return
@@ -939,52 +979,75 @@ export class PickerWheels {
         values.position.set(raw)
       }
       // The browser stops a scroll at the wheel's ends (`overscroll-none`). A wheel event there,
-      // the way the scroller can't go, pushes the wheel past the end instead, as far as it would
-      // have scrolled, up to `pushMost`. Once a push has worn off at an end, the rest of its
-      // scroll pushes no more, until it stops for a moment or turns back.
+      // the way the scroller can't go, stretches the wheel past the end instead.
       const wheeled = (event: WheelEvent) => {
         const way = Math.sign(event.deltaY)
-        const height = scroller.clientHeight
-        if (way === 0 || !height || this.reduceMotion) return
-        const last = this.lastRow(key)
-        const at = scroller.scrollTop / height
-        if (way > 0 ? at < last - 0.01 : at > 0.01) {
-          over = 0
-          return
-        }
-        const now = performance.now()
-        if (over === way && now - overAt < pushIdle) {
-          overAt = now
-          return
-        }
-        over = 0
-        const pixels =
+        const pitch = rowScroll(scroller)
+        if (way === 0 || !pitch) return
+        const pixels = Math.abs(
           event.deltaMode === WheelEvent.DOM_DELTA_LINE
             ? event.deltaY * 16
             : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
-              ? event.deltaY * height
-              : event.deltaY
+              ? event.deltaY * scroller.clientHeight
+              : event.deltaY,
+        )
+        const gap = event.timeStamp - streamAt
+        // A momentum's tail can stall for a moment but never comes back bigger: a stream that has
+        // bounced carries on through a pause, unless the scroll pushes harder than its last event.
+        const carriesOn = bounced && gap < 1000 && pixels <= (sizes.at(-1) ?? 0) * 1.1
+        const lone = way !== streamWay || (gap > streamGap && !carriesOn)
+        if (lone) {
+          streamWay = way
+          sizes = []
+          biggest = 0
+          bounced = false
+        }
+        streamAt = event.timeStamp
+        sizes = [...sizes.slice(-2), pixels]
+        biggest = Math.max(biggest, pixels)
+        if (this.reduceMotion) return
+        const range = scroller.scrollHeight - scroller.clientHeight
+        if (way > 0 ? scroller.scrollTop < range - 1 : scroller.scrollTop > 1) return
+        if (bounced) return
+        const rows = pixels / pitch
+        // Rows a second: a lone event's delta over `loneSpan`, otherwise over the gap since the
+        // stream's last event.
+        const rate = rows / (lone ? loneSpan : Math.max(gap, 4) / 1000)
+        // Fading: three events, each no bigger than the one before, well under the stream's
+        // biggest.
+        const fading =
+          sizes.length === 3 &&
+          sizes[2] <= sizes[1] &&
+          sizes[1] <= sizes[0] &&
+          pixels < 0.85 * biggest
         if (side !== way) {
           side = way
+          mode = null
           pushed = 0
-          peak = 0
         }
         if (!this.turning.has(key)) this.startTurning(key)
-        end = way > 0 ? last : 0
+        end = way > 0 ? this.lastRow(key) : 0
         base = end
-        pushed += Math.min(Math.abs(pixels) / height, pushMost)
-        peak = Math.max(peak, pushed)
-        pushedAt = now
-        show()
-        if (!wearing) frame.update(wear, true)
-        wearing = true
+        // Momentum bounces, and the rest of its stream is ignored. A lone event, a notch, bounces
+        // too, but fingers that go on pushing take over from it.
+        if (fading) {
+          bounce(rate)
+          bounced = true
+        } else if (lone) bounce(rate)
+        else {
+          if (mode !== 'push') pushed = pushedFor(stretch())
+          mode = 'push'
+          pushed += Math.min(rows, pushMost)
+          pushedAt = performance.now()
+        }
+        run()
       }
       scroller.addEventListener('scroll', scrolled, { passive: true })
       scroller.addEventListener('wheel', wheeled, { passive: true })
       scroller.addEventListener('scrollend', ended)
       unsubscribe.push(() => {
         window.clearTimeout(quiet)
-        stopWearing()
+        stop()
         scroller.removeEventListener('scroll', scrolled)
         scroller.removeEventListener('wheel', wheeled)
         scroller.removeEventListener('scrollend', ended)
