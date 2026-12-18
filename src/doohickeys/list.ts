@@ -12,6 +12,16 @@ import { tw } from '#/lib/tw'
  */
 export const cardFill = tw('bg-black/4 dark:bg-white/4')
 
+/**
+ * The cards' fill laid over the wall as one opaque colour (`cardFill` over `--surface-1`), for what
+ * has to be opaque where the open card shows: the code block's sticky header, which code scrolls
+ * under, and what a hero's glass frosts, since the open card's clip makes it the frost's backdrop
+ * root and its translucent fill alone leaves the frost next to nothing to blur.
+ */
+export const cardOnWall = tw(
+  'bg-[color-mix(in_srgb,var(--surface-1),black_4%)] dark:bg-[color-mix(in_srgb,var(--surface-1),white_4%)]',
+)
+
 export type Doohickey = {
   /** Its address: /doohickeys/<id>. */
   id: string
