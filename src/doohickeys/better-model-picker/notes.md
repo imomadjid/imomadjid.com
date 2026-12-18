@@ -339,6 +339,29 @@ feel physical: real springs and elasticity.
   a real phone.
 - **Not HTML-in-Canvas:** only Chrome has it.
 - **It draws only while something moves**, at the device's pixel ratio.
+- **Drawing less each frame** (Imo: "can you spawn a reviewer to check if theres anything else in
+  this model picker that can be improved performance wise", then "can you take action now?"). A
+  reviewer found four things in the drum, all changed, each checked against the old drum pixel by
+  pixel on every frame of an open, a slow scroll and two flicks (no pixel off):
+  - A still wheel isn't drawn again. Each wheel paints its lines onto its own canvas, kept while
+    its row, width, reveal and the band's bend are the same, so while one wheel turns the others
+    are only copied in. The canvas they all shared was cleared whole for each one.
+  - Clears cover only what the last frame drew, not the whole canvas, three times over.
+  - The glass draws only the parts that bend something: the straight edges only when a row reaches
+    as deep as the bevel shows from, each round end only when a row reaches its rim, checked line
+    by line through the perspective. The reviewer thought the picked row alone never reaches the
+    ends, but the ends' corner rings show from inside the band, and rows showing above and below
+    reach them in almost every moving frame. So this saves less than hoped: per frame of a scroll,
+    3.4 million pixels drawn against 4.6 million, and about 640 calls against 730.
+  - The draw ran a frame late: it was scheduled with `requestAnimationFrame` from Motion's update
+    step, which lands on the next frame. It's now in Motion's own render step (`frame.render`), the
+    same frame its values change in.
+  - Found on the way: a spring's undershoot could squash a line by less than 1, which picked an
+    atlas level of -1, and `drawImage` threw on it. The level is clamped now.
+- **Nothing behind it draws while it's open.** The reviewer also found the Sunlit scene's WebGPU
+  still rendering every frame under an open doohickey, and the homepage's endless animations still
+  running. Now both stop while a doohickey covers the page, landed open, and start again as it
+  closes (`src/lib/page-cover.ts`). This is the site's, not the picker's alone.
 - **Real text stays in the page.** The DOM keeps the picked model as real text under the canvas,
   for screen readers and layout. Its text fill goes clear once the drum draws. In the homepage card,
   which is only a picture, there's no canvas and the DOM draws it.
