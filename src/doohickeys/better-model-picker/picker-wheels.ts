@@ -2,12 +2,14 @@ import { play } from 'cuelume'
 import { animate, cancelFrame, frame, motionValue } from 'motion/react'
 import type { AnimationPlaybackControls, MotionValue } from 'motion/react'
 
+import { subscribeSceneTone } from '#/components/about/shared/scene-dark'
 import { Drum } from '#/doohickeys/better-model-picker/drum'
 import type { DrumWheel, DrumWheelFrame } from '#/doohickeys/better-model-picker/drum'
 import { markPaths } from '#/doohickeys/better-model-picker/marks'
 import { firstPick, itemsOf, labs, turn } from '#/doohickeys/better-model-picker/models'
 import type { LabId, Pick } from '#/doohickeys/better-model-picker/models'
 import { picker, popover, popoverContent, wheelRow } from '#/doohickeys/better-model-picker/scene'
+import { watchCanvasPixels } from '#/lib/gallery-gpu'
 import { spring, swiftui, toMotion } from '#/lib/transition'
 
 // The Better Model Picker's wheels (src/doohickeys/better-model-picker/hero.tsx): what each one
@@ -18,6 +20,7 @@ import { spring, swiftui, toMotion } from '#/lib/transition'
 export type WheelKey = 'lab' | 'tier' | 'version' | 'effort'
 const wheelKeys: readonly WheelKey[] = ['lab', 'tier', 'version', 'effort']
 type TextKey = Exclude<WheelKey, 'lab'>
+const textKeys: readonly TextKey[] = ['tier', 'version', 'effort']
 
 /** Where a wheel sits across the open content and how wide it is, in points. */
 type Place = { x: number; width: number }
@@ -174,11 +177,31 @@ async function markImage(lab: LabId, openaiFill: string) {
   return image
 }
 
-/** Gemini's mark, which is a file of its own; a failed fetch leaves the DOM drawing the picker. */
-async function geminiSvg() {
-  const response = await fetch('/images/labs/gemini.svg')
-  if (!response.ok) throw new Error(`Gemini's mark failed to load: ${response.status}`)
-  return response.text()
+/**
+ * Gemini's mark, which is a file of its own, fetched once; a failed fetch leaves the DOM drawing
+ * the picker, and the next attach tries again.
+ */
+let gemini: Promise<string> | null = null
+function geminiSvg() {
+  gemini ??= fetch('/images/labs/gemini.svg').then((response) => {
+    if (!response.ok) throw new Error(`Gemini's mark failed to load: ${response.status}`)
+    return response.text()
+  })
+  gemini.catch(() => {
+    gemini = null
+  })
+  return gemini
+}
+
+/** One context to measure rows' widths with, made the first time it's needed. */
+let measuring: CanvasRenderingContext2D | null = null
+/** The widths of `rows` set in `font`, in CSS px. */
+function widthsIn(font: string, rows: readonly string[]) {
+  measuring ??= document.createElement('canvas').getContext('2d')
+  if (!measuring) return rows.map(() => 0)
+  measuring.font = font
+  const context = measuring
+  return rows.map((row) => context.measureText(row).width)
 }
 
 /** A text wheel's rows' widths, before any are measured. */
@@ -241,6 +264,7 @@ export class PickerWheels {
     elements: Elements
     drum: Drum
     pt: number
+    dpr: number
     ready: boolean
     logos: Partial<Record<LabId, HTMLImageElement>>
     inks: string
@@ -272,18 +296,6 @@ export class PickerWheels {
     else animate(this.bend, bent ? 1 : 0, follow)
   }
 
-  /** The width a row of `key` takes, in points, measured in its own font. */
-  private measurer() {
-    const context = document.createElement('canvas').getContext('2d')
-    return (key: TextKey, text: string) => {
-      const attached = this.attached
-      const font = attached && this.fontOf(key)
-      if (!context || !attached || !font) return 0
-      context.font = font
-      return context.measureText(text).width / attached.pt
-    }
-  }
-
   /** A wheel's font, from its DOM row, at the size it shows open. */
   private fontOf(key: TextKey) {
     const attached = this.attached
@@ -302,6 +314,11 @@ export class PickerWheels {
       colour(elements.wheels.effort, 'color'),
       colour(elements.openaiMark, 'fill'),
     ].join(' ')
+  }
+
+  /** The last row of `key`'s list as shown. */
+  private lastRow(key: WheelKey) {
+    return Math.max(0, itemsOf(this.shown ?? firstPick)[key].length - 1)
   }
 
   /** A wheel's rows for the drum, for `pick`. */
@@ -328,10 +345,10 @@ export class PickerWheels {
     const font = this.fontOf(key)
     if (!element || !font) return null
     const colour = getComputedStyle(element).color
-    const measure = document.createElement('canvas').getContext('2d')
-    if (!measure) return null
-    measure.font = font
-    const metrics = measure.measureText('Hg')
+    measuring ??= document.createElement('canvas').getContext('2d')
+    if (!measuring) return null
+    measuring.font = font
+    const metrics = measuring.measureText('Hg')
     // The DOM sets each row on a line as tall as the font (`leading-none`), centred in the row: the
     // baseline sits half the ascent less the descent below the middle.
     const baseline =
@@ -340,7 +357,7 @@ export class PickerWheels {
       rows,
       rowHeight,
       gap: wheelRow.gap * pt,
-      widths: rows.map((row) => measure.measureText(row).width),
+      widths: widthsIn(font, rows),
       paint: (context, index, top) => {
         context.font = font
         context.fillStyle = colour
@@ -390,8 +407,8 @@ export class PickerWheels {
       const index = Math.max(0, pick[key])
       const changed = this.shownRows.get(key) !== rows.join('\n')
       const from = values.position.get()
-      const wheel = attached?.ready ? this.wheelOf(key, pick) : null
-      if (wheel && attached && changed) {
+      const wheel = attached?.ready && changed ? this.wheelOf(key, pick) : null
+      if (wheel && attached) {
         attached.drum.setWheel(key, wheel, from)
         this.shownRows.set(key, rows.join('\n'))
       }
@@ -496,12 +513,13 @@ export class PickerWheels {
    * one's widths, at the row it stayed at, for its width to go from on the spring.
    */
   private measureLists(pick: Pick, moving: boolean) {
-    if (!this.attached?.ready) return
-    const measure = this.measurer()
+    const attached = this.attached
+    if (!attached?.ready) return
     const items = itemsOf(pick)
-    for (const key of ['tier', 'version', 'effort'] as const) {
+    for (const key of textKeys) {
       const list = this.lists[key]
-      const rows = items[key].map((row) => measure(key, row))
+      const font = this.fontOf(key)
+      const rows = font ? widthsIn(font, items[key]).map((width) => width / attached.pt) : []
       const same = rows.length === list.rows.length && rows.every((w, i) => w === list.rows[i])
       if (same) continue
       if (moving && !this.reduceMotion) {
@@ -672,18 +690,11 @@ export class PickerWheels {
   private wheelAt(x: number) {
     const wheels = this.attached?.elements.wheels
     if (!wheels) return null
-    let found: WheelKey | null = null
-    let distance = Infinity
-    for (const key of wheelKeys) {
+    const found = wheelKeys.find((key) => {
       const rect = wheels[key]?.getBoundingClientRect()
-      if (!rect || rect.width === 0) continue
-      const away = x < rect.left ? rect.left - x : x > rect.right ? x - rect.right : 0
-      if (away < distance) {
-        distance = away
-        found = key
-      }
-    }
-    return distance === 0 ? found : null
+      return rect && rect.width > 0 && x >= rect.left && x <= rect.right
+    })
+    return found ?? null
   }
 
   /**
@@ -693,14 +704,13 @@ export class PickerWheels {
   attach(elements: Elements) {
     const { grown } = this.options
     const drum = new Drum(elements.canvas)
+    const hasScrollEnd = 'onscrollend' in window
     const logos: Partial<Record<LabId, HTMLImageElement>> = {}
-    const attached = { elements, drum, pt: 0, ready: false, logos, inks: '' }
+    const attached = { elements, drum, pt: 0, dpr: 0, ready: false, logos, inks: '' }
     this.attached = attached
     this.shownRows.clear()
     this.placed = false
-    let scheduled = false
     const draw = () => {
-      scheduled = false
       if (!attached.ready) return
       const frames = new Map<string, DrumWheelFrame>()
       for (const key of wheelKeys) {
@@ -732,23 +742,22 @@ export class PickerWheels {
     }
     // Drawn in Motion's render step: a change from a spring comes in Motion's update step, so the
     // drum draws in that same frame, with the glass the springs move. On a frame of its own it drew
-    // a frame behind the popover's box, and one more frame after each spring had ended.
-    const schedule = () => {
-      if (scheduled) return
-      scheduled = true
-      frame.render(draw)
-    }
+    // a frame behind the popover's box, and one more frame after each spring had ended. Motion
+    // runs a callback queued twice in a frame once.
+    const schedule = () => frame.render(draw)
 
     // The drum's size follows the point size and the screen's density.
     const size = () => {
       const pt = parseFloat(getComputedStyle(elements.content).fontSize) / popoverContent.fontSize
       if (!(pt > 0)) return false
-      const changed = pt !== attached.pt
+      const dpr = window.devicePixelRatio || 1
+      const changed = pt !== attached.pt || dpr !== attached.dpr
       attached.pt = pt
+      attached.dpr = dpr
       drum.setMetrics({
         width: wheelRow.canvasWidth * pt,
         height: popover.height * pt,
-        dpr: window.devicePixelRatio || 1,
+        dpr,
         band: wheelRow.band * pt,
         fade: wheelRow.fade * popoverContent.fontSize * pt,
         pt,
@@ -772,26 +781,30 @@ export class PickerWheels {
       schedule()
     }
     size()
-    // Only a new size of point draws everything again: the content also resizes as its DOM rows
-    // change to a new pick, and drawing again then would cut the pick's springs short (the name's
-    // columns swapping, a new list's width) by jumping them to where they end.
-    const resized = new ResizeObserver(() => {
-      if (size()) redraw()
-    })
-    resized.observe(elements.content)
-    const density = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`)
-    density.addEventListener('change', redraw)
+    // Only a new point size or screen density draws everything again. The canvas is sized in
+    // points, so its device pixels change with exactly those; the content also resizes as its DOM
+    // rows change to a new pick, and drawing again then would cut the pick's springs short (the
+    // name's columns swapping, a new list's width) by jumping them to where they end.
+    const watching = new AbortController()
+    watchCanvasPixels(
+      elements.canvas,
+      () => {
+        if (size()) redraw()
+      },
+      watching.signal,
+    )
 
     // Draw once the font and the marks have loaded, then hide the DOM's rows.
     let live = true
+    const openaiFill = () =>
+      elements.openaiMark ? getComputedStyle(elements.openaiMark).fill : '#000'
     const load = async () => {
       attached.inks = this.inksOf(elements)
-      const fill = elements.openaiMark ? getComputedStyle(elements.openaiMark).fill : '#000'
       const fonts = (['tier', 'effort'] as const).map((key) => this.fontOf(key))
-      await Promise.all(
-        fonts.map((font) => (font ? document.fonts.load(font) : Promise.resolve([]))),
-      )
-      const marks = await Promise.all(labs.map((lab) => markImage(lab.id, fill)))
+      const [marks] = await Promise.all([
+        Promise.all(labs.map((lab) => markImage(lab.id, openaiFill()))),
+        ...fonts.map((font) => (font ? document.fonts.load(font) : [])),
+      ])
       if (!live) return
       for (const [index, lab] of labs.entries()) attached.logos[lab.id] = marks[index]
       attached.ready = true
@@ -800,22 +813,24 @@ export class PickerWheels {
     }
     void load().catch(() => {})
 
-    // The theme turned: draw again in its colours.
+    // The theme turned: draw again in its colours, of which only OpenAI's mark is an image. A
+    // moment later, once the page's colours have settled.
     let inkCheck = 0
     const checkInks = () => {
       inkCheck = 0
       const inks = this.inksOf(elements)
       if (inks === attached.inks || !attached.ready) return
       attached.inks = inks
-      void load().catch(() => {})
+      void markImage('openai', openaiFill())
+        .then((mark) => {
+          if (!live) return
+          attached.logos.openai = mark
+          redraw()
+        })
+        .catch(() => {})
     }
-    const themed = new MutationObserver(() => {
+    const unsubscribeTone = subscribeSceneTone(() => {
       if (!inkCheck) inkCheck = window.setTimeout(checkInks, 50)
-    })
-    themed.observe(document.documentElement, {
-      attributes: true,
-      subtree: true,
-      attributeFilter: ['class', 'data-scene-tone'],
     })
 
     // Every move redraws, and a row passing the middle under a scroll ticks.
@@ -826,7 +841,7 @@ export class PickerWheels {
       this.versionFirst.on('change', relayout),
       this.options.contentWidth.on('change', schedule),
     ]
-    for (const key of ['tier', 'version', 'effort'] as const) {
+    for (const key of textKeys) {
       unsubscribe.push(this.values[key].position.on('change', relayout))
       unsubscribe.push(this.morph[key].on('change', relayout))
     }
@@ -838,8 +853,7 @@ export class PickerWheels {
       let row = Math.round(values.position.get())
       unsubscribe.push(
         values.position.on('change', (position) => {
-          const count = itemsOf(this.shown ?? firstPick)[key].length
-          const now = Math.min(Math.max(Math.round(position), 0), Math.max(0, count - 1))
+          const now = Math.min(Math.max(Math.round(position), 0), this.lastRow(key))
           if (now === row) return
           const forward = now > row
           row = now
@@ -936,9 +950,8 @@ export class PickerWheels {
         // The scroll is over and the snap has brought the scroller back: a new one may push.
         over = 0
         if (!this.turning.has(key) || wearing) return
-        const count = itemsOf(this.shown ?? firstPick)[key].length
         const row = Math.round(scroller.scrollTop / scroller.clientHeight - endSlack)
-        this.stopTurning(key, Math.min(Math.max(row, 0), Math.max(0, count - 1)))
+        this.stopTurning(key, Math.min(Math.max(row, 0), this.lastRow(key)))
       }
       const scrolled = () => {
         const top = scroller.scrollTop
@@ -948,12 +961,11 @@ export class PickerWheels {
         this.synced.delete(key)
         if (!scroller.clientHeight) return
         still = false
-        if (!Reflect.has(window, 'onscrollend')) {
+        if (!hasScrollEnd) {
           window.clearTimeout(quiet)
           quiet = window.setTimeout(ended, scrollQuiet)
         }
-        const count = itemsOf(this.shown ?? firstPick)[key].length
-        const last = Math.max(0, count - 1)
+        const last = this.lastRow(key)
         const raw = top / scroller.clientHeight - endSlack
         // Once a push is over, the rest of its scroll past the end is none of the wheel's: it
         // follows again once a scroll comes back in among the rows.
@@ -1049,9 +1061,8 @@ export class PickerWheels {
       live = false
       cancelFrame(draw)
       window.clearTimeout(inkCheck)
-      resized.disconnect()
-      themed.disconnect()
-      density.removeEventListener('change', redraw)
+      watching.abort()
+      unsubscribeTone()
       for (const stop of unsubscribe) stop()
       for (const motion of this.rollMotions.values()) motion.stop()
       this.rollMotions.clear()

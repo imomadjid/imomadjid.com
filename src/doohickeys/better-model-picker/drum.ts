@@ -226,6 +226,9 @@ type Drawn = { flat: Span | null; seen: Span | null; target: Span | null }
 const widen = (span: Span | null, from: number, to: number): Span =>
   span ? { from: Math.min(span.from, from), to: Math.max(span.to, to) } : { from, to }
 
+/** How wide each round-end ring's clip is, in device px (`refract`). */
+const ringBand = 3
+
 /**
  * Draws the wheels onto the drum, into `target`, a canvas the popover's size.
  *
@@ -236,8 +239,9 @@ const widen = (span: Span | null, from: number, to: number): Span =>
  * the columns drawn into it, the last frame's and this one's (`Span`), not its whole width; and
  * the glass refracts only where it has something to bend: the straight edges only while a row
  * reaches as deep as the bevel shows from, and a round end only while a row reaches its rim, line
- * by line through the perspective (each end redraws a clipped ring a device pixel for each of some
- * 72 pixels of radius, over half the pixels a frame touches). Rows above and below the band reach
+ * by line through the perspective (each end redraws a ring a device pixel for each of some 72
+ * pixels of radius, each but the last clipped to a band `ringBand` wide rather than its whole
+ * half-disc, which was over half the pixels a frame touched). Rows above and below the band reach
  * the ends' corners in almost every moving frame, so that last saves little; each change was
  * checked against the drum before it pixel by pixel.
  */
@@ -342,14 +346,9 @@ export class Drum {
     this.inks = []
     this.inked.fill(0)
     this.bentKey = `${grown} ${bend}`
-    let least = 1
-    let most = 1
     for (let line = 0; line < this.bent.length; line++) {
       this.bent[line] = grown * (1 + (bend - 1) * this.inBand[line])
-      const scale = 1 + (lines.scale[line] - 1) * this.bent[line]
-      this.lineScale[line] = scale
-      least = Math.min(least, scale)
-      most = Math.max(most, scale)
+      this.lineScale[line] = 1 + (lines.scale[line] - 1) * this.bent[line]
     }
     for (const [key, frame] of frames) {
       const slot = this.atlases.get(key)
@@ -375,19 +374,15 @@ export class Drum {
     // Read back: the wheels have set it since it was cleared above.
     const drawnFlat = this.spanDrawn('flat')
     if (drawnFlat) {
-      const from = 0
       const across = flat.width
-      const at = (scale: number) => middle + (from - middle) * scale
       for (let line = 0; line < flat.height; line++) {
         if (!this.inked[line]) continue
-        const scale = 1 + (lines.scale[line] - 1) * this.bent[line]
-        target.drawImage(flat, from, line, across, 1, at(scale), line, across * scale, 1)
+        const scale = this.lineScale[line]
+        target.drawImage(flat, 0, line, across, 1, middle * (1 - scale), line, across * scale, 1)
       }
-      const edges = [at(least), at(most), at(least) + across * least, at(most) + across * most]
-      this.drawn.seen = {
-        from: Math.max(Math.floor(Math.min(...edges)) - 1, 0),
-        to: Math.min(Math.ceil(Math.max(...edges)) + 1, seen.width),
-      }
+      // No line is scaled past 1 (the drum's scale is at most 1, and the bend no-bounce), so the
+      // lines fill at most the whole width, about the middle.
+      this.drawn.seen = { from: 0, to: seen.width }
     }
     this.refract(glassWidth, grown)
   }
@@ -487,12 +482,24 @@ export class Drum {
       for (let outer = radius; outer > 0; outer--) {
         const ring = outer - 0.5
         const d = radius - ring
+        const last = d >= reach || outer === 1
         const shownFrom = Math.max(ring - pulled(d), 0.5)
         const zoom = ring / shownFrom
         target.save()
         target.beginPath()
         target.arc(centre, radius, outer, Math.PI / 2, -Math.PI / 2, side > 0)
         target.lineTo(inside, radius - outer)
+        // Each ring but the last clips to a band `ringBand` px wide: the rings inside it replace
+        // everything further in, so drawing it there was thrown away (the half-disc each time was
+        // over half the pixels a frame touched). The band's soft inner edge is under the next
+        // ring's band, whole.
+        const hole = last ? 0 : Math.max(outer - ringBand, 0)
+        if (hole > 0) {
+          target.lineTo(inside, radius - hole)
+          target.lineTo(centre, radius - hole)
+          target.arc(centre, radius, hole, -Math.PI / 2, Math.PI / 2, side < 0)
+          target.lineTo(inside, radius + hole)
+        }
         target.lineTo(inside, radius + outer)
         target.closePath()
         target.clip()
@@ -510,7 +517,7 @@ export class Drum {
           2 * size,
         )
         target.restore()
-        if (d >= reach) break
+        if (last) break
       }
     }
     // The drum dims toward the rim, and the bevel shows it from further in, where it is brighter,

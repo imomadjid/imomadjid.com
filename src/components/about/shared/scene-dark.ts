@@ -35,6 +35,12 @@ function subscribe(listener: () => void) {
   }
 }
 
+/**
+ * Calls `listener` whenever the theme or the Sunlit scene's tone may have turned, on the same pair
+ * of observers: for a treatment that reads its colours from the page itself. Returns the unsubscribe.
+ */
+export const subscribeSceneTone = subscribe
+
 /** Whether `element` (or, without one, the homepage's scene) is drawn dark. */
 function isDark(element: Element | null) {
   const from = element ?? document.querySelector('[data-scene-tone]') ?? document.documentElement
