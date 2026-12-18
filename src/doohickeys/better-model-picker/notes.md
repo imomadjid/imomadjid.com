@@ -239,6 +239,14 @@ feel physical: real springs and elasticity.
   edges fringe as they would through glass. A canvas has one alpha for all three colours, so a
   true per-channel split can't be composited over the glass; drawing tinted copies under the row
   reads the same. It costs about two more draws per line in the band, about 620 a frame in all.
+- **The bend, from Imo's sketch.** Imo then drew how the refraction should look: a cross-section of
+  the popover with a straight upright stroke that stays straight through the middle, bends
+  sideways as it nears each rim and curls part of the way back right at the edge. So in the rim's
+  band each line is also squeezed toward the popover's middle, by up to 3% of its width (further
+  from the middle bends more, as through a lens), on a sin² curve: nothing at the band's inner side,
+  its most two thirds of the way out, half at the edge. It adds to the lean the drum's perspective
+  already gives the rows near the edges, and the curl back sits where they've dimmed, so it reads
+  as a slight bend.
 
 ## When a list changes
 
