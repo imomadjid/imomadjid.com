@@ -1,4 +1,3 @@
-import { play } from 'cuelume'
 import {
   LazyMotion,
   animate,
@@ -132,14 +131,14 @@ function Outlines({ described }: { described: boolean }) {
   )
 }
 
-// How the picker opens, in two moves that overlap and land together. It grows on SwiftUI's
-// `.smooth` (0.5 s, no bounce) from its own bottom edge, wider either side and taller upward; 33%
-// of the way through it starts sliding down until its middle is the closed pill's middle, on a
-// spring 67% as long, so the two end at once. Closing runs it back: the slide home over the first
-// 67%, the shrink over all of it. The overlap and its timing are our own
-// choice, not Apple's.
-const response = 0.5
-const slideDelay = response * 0.33
+// How the picker opens, in two moves that overlap and land together. It grows on a spring with no
+// bounce, as SwiftUI's `.smooth` but quicker (0.35 s rather than 0.5 s), from its own bottom edge,
+// wider either side and taller upward; 30% of the way through it starts sliding down until its
+// middle is the closed pill's middle, on a spring 70% as long, so the two end at once. Closing runs
+// it back: the slide home over the first 70%, the shrink over all of it. The overlap and its timing
+// are our own choice, not Apple's.
+const response = 0.35
+const slideDelay = response * 0.3
 const grow = toMotion(spring(response))
 const slide = toMotion(spring(response - slideDelay))
 
@@ -166,7 +165,8 @@ function useBox(grown: MotionValue<number>, slid: MotionValue<number>) {
  * The model picker. Closed, a pill of the lab's logo, the model and its thinking level; open, a
  * popover over the composer with the same three at twice the size, each a shared element of the one
  * box (laid out at the open size and scaled down by half closed, so they're sharp once open). In the
- * open card a click toggles it, and a click outside or Escape closes it; elsewhere it stays closed.
+ * open card a mouse over it opens it and leaving closes it; a tap (no hover) or a key toggles it, and
+ * a tap outside or Escape closes it; elsewhere it stays closed. It makes no sound.
  * Open, each part (logo, tier, version, effort) is a `Wheel` that shows its neighbours on hover.
  */
 function Picker({ interactive }: { interactive: boolean }) {
@@ -179,6 +179,7 @@ function Picker({ interactive }: { interactive: boolean }) {
   const pillFill = useTransform(grown, (g) => 1 - g)
   const surface = normalizeSurfaceLevel(useSurface() + 2)
   const ref = useRef<HTMLButtonElement>(null)
+  const hovered = useRef(false)
 
   useEffect(() => {
     if (!interactive) return
@@ -198,7 +199,7 @@ function Picker({ interactive }: { interactive: boolean }) {
     }
   }, [open, interactive, reduceMotion, grown, slid])
 
-  // Open, a click outside closes it, and so does Escape, before the open doohickey sees the key
+  // Open, a tap outside closes it, and so does Escape, before the open doohickey sees the key
   // (its listener skips a key already handled).
   useEffect(() => {
     if (!open) return
@@ -209,7 +210,6 @@ function Picker({ interactive }: { interactive: boolean }) {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
       event.preventDefault()
-      play('close')
       setOpen(false)
     }
     document.addEventListener('pointerdown', onPointer)
@@ -271,9 +271,22 @@ function Picker({ interactive }: { interactive: boolean }) {
         type="button"
         aria-expanded={open}
         aria-label="Model: Opus 5.5, thinking High"
-        data-cuelume-open={open ? undefined : ''}
-        data-cuelume-close={open ? '' : undefined}
-        onClick={() => setOpen((value) => !value)}
+        // A mouse or pen opens it by hovering; a touch, which can't hover, or a key toggles it
+        // through the click.
+        onPointerEnter={(event) => {
+          if (event.pointerType !== 'touch') setOpen(true)
+        }}
+        onPointerLeave={(event) => {
+          if (event.pointerType !== 'touch') setOpen(false)
+        }}
+        onPointerDown={(event) => {
+          hovered.current = event.pointerType !== 'touch'
+        }}
+        onClick={(event) => {
+          // A click from a hovering pointer leaves it as the hover set it.
+          if (event.detail > 0 && hovered.current) return
+          setOpen((value) => !value)
+        }}
         className={`${className} cursor-pointer outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring`}
         style={box}
       >
