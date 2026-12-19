@@ -797,6 +797,16 @@ feel physical: real springs and elasticity.
   the old in 0.15 s. At 0.2 s the old and new lists overlapped too long.
 - The wheel also rolls into its new row the way the turned wheel went. If the row reads the same in
   both lists, it doesn't roll.
+- **When the other wheels move.** They used to wait for the turned wheel's scroll to end
+  (`scrollend`), so after the click on to a row there was a dead gap, longer with fingers resting
+  on the trackpad. Starting them at every click would make a flick across several rows churn them
+  at each one. Imo chose the middle ground ("start them on the click when slow"): when the detent
+  is holding (`hold` at least `liveHold`, 0.5, so under about 6.5 rows a second), the click on to a
+  row picks it there and then, and the others roll at once; a fast flick picks only where it
+  settles, which is usually the slowed end of the flick. Measured: a 1 row a second drag from Opus
+  picked Sonnet at the click, 0.6 s in, and Haiku a second later, with the scroll ending after
+  2.2 s; a 15 row a second flick from Mythos passed Fable, Opus and Sonnet without a pick and
+  picked Haiku once, as it slowed.
 - **Cut off.** Imo asked whether switching labs was cut off. Recorded frame by frame, it was: the
   wheels a pick changes aren't hovered or turning, so only the middle band showed for them, and a
   row rolling in through the band's edge (soft over only 1.6 pt) was sliced flat until it landed
