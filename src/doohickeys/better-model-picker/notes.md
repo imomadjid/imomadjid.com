@@ -586,6 +586,24 @@ feel physical: real springs and elasticity.
     gestures the wheel never turned back on itself bar the snap's own 0.001 row past its row, and
     the popover went past its place once, the lean's one bounce (0.8 pt after a click on), and
     then 0.08 pt back, out of sight.
+  - _The end lean follows how far, not how fast_ (Imo, recording long scrolls at the top end and
+    calling each start and stop: "see if there's any jittering or there's any, you know,
+    shivering in the popover lean"). Tracked frame by frame, the popover's edges moved together,
+    so it was the lean, and on every long scroll it rose to about 6 pt in 0.2 s and was back to
+    nothing in another 0.4 s while the fingers were still pushing, and on the longest it pulsed,
+    6, 1, 6, 0, 2 pt, with the fingers' speed. The push wore off as it came in (0.25 s), so the
+    lean showed the fingers' speed; and a slow scroll's events more than 120 ms apart each
+    bounced on their own, as a notch does. Now the push adds up for the whole stream, through the
+    rubber band up to 10 pt (`endReach`, 0.25 row), and leans the popover on the in-list lean's
+    spring (`lean`), which springs back with its one bounce when the stream stops (120 ms with no
+    event, as a web page can't see fingers resting on the trackpad) or turns to momentum (which is
+    then ignored, as before). So the wheel's own stretch, push and bounce curves (`stretched`,
+    `bounceAt`, `wearOff`) and their frame loop went: since the wheel no longer stretches, the lean
+    is all that moves. The edges also moved in whole 1 pt steps, the popover's `top` being rounded
+    to pixels; the lean is now a transform (`y`), which moves by fractions. Measured in Chromium
+    with wheel events: an uneven 1.6 s push at Mythos rose steadily to 6.9 pt and held to the
+    end, a steady slow one at Haiku to 5.2 pt, then each sprang back past its place by about
+    1 pt and settled; a flick leaned 6 pt and sprang back as its momentum began; a notch, 2.6 pt.
 
 ## The drum
 
