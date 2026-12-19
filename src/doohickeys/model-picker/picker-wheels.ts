@@ -1069,10 +1069,14 @@ export class PickerWheels {
       let scrollSpeed = 0
       // How strong the hold was at the last scroll event, so a change in it goes through the snap.
       let lastHold = 1
+      // Whether the wheel clicked on to the row it's locked on held (a slow turn, not a flick).
+      let lockHeld = false
       // How far a flick leans the popover, the way it went, and when: it lingers (`lingerFor`).
       let linger = 0
       let lingerAt = 0
       let lingerWay = 0
+      // Whether this turn has been a flick, its momentum leaning the popover.
+      let flicked = false
       unsubscribe.push(
         // The snap moves the wheel whether or not it's still turning: a turn can end mid-snap, and
         // the snap lands it. Not while it rolls to a pick, which moves it itself.
@@ -1094,6 +1098,7 @@ export class PickerWheels {
       const begin = () => {
         if (this.turning.has(key)) return
         linger = 0
+        flicked = false
         const velocity = values.position.getVelocity()
         const was = values.position.get()
         this.startTurning(key)
@@ -1101,6 +1106,7 @@ export class PickerWheels {
         held = { row: Math.round(raw), lock: 0 }
         target = heldOn(raw, held, 1)
         lastHold = 1
+        lockHeld = false
         scrollSpeed = 0
         scrollAt = 0
         snapping?.stop()
@@ -1193,7 +1199,17 @@ export class PickerWheels {
         const returning = !held.lock && (raw - held.row) * (raw - scrollWas) < 0
         scrollAt = at
         scrollWas = raw
-        const hold = this.reduceMotion ? 0 : returning ? 1 : holdAt(scrollSpeed)
+        // A wheel a slow turn clicked on to a row stays right on its middle until the scroll has come
+        // up to the row, however fast it comes: the browser's snap carries it there once the fingers
+        // lift, quickly, and the hold wearing away with that speed let the wheel slip back toward
+        // the scroll, half way to the row it had left, and spring back on to its row as the snap
+        // slowed (Imo: "why does it do this slow twitch after a slow scroll near the settle end").
+        // A flick's clicks aren't held, so it still rolls on through.
+        const hold = this.reduceMotion
+          ? 0
+          : returning || (held.lock && lockHeld)
+            ? 1
+            : holdAt(scrollSpeed)
         const next = detent(raw, held, hold)
         // Where the wheel would show at this scroll as it was held at the last event: anything
         // between that and where it shows now the scroll didn't make, and it goes through the snap.
@@ -1221,6 +1237,7 @@ export class PickerWheels {
           // row.
           if (hold >= liveHold)
             this.settle(key, Math.min(Math.max(next.held.row, 0), this.lastRow(key)))
+          lockHeld = hold >= liveHold
         }
         target = next.shown
         held = next.held
@@ -1230,20 +1247,31 @@ export class PickerWheels {
         // momentum slows the lean eases off with it, and the hold's strain and clicks take over
         // until it lands, when it springs back.
         const strain = held.lock ? 0 : strained(raw - held.row) * hold
-        let leanRows = strain + (1 - hold) * flungBy(scrollWay * scrollSpeed)
-        // A flick's lean lingers, easing off as it goes, so as its momentum slows and the hold takes
-        // over, the wheel clicking on to a row on the way doesn't drop the lean to nothing and lean
-        // it again for the last row's strain.
+        // The flick's lean, while it's still a flick (the hold under half there). Once its momentum
+        // has slowed to where the hold takes over, it's gone at once and the popover springs back
+        // on the quicker spring: easing off with the momentum's long tail, over a second and more,
+        // it crept home (Imo: "wayyy to like mushy and not snappy at all near the end of a flick").
+        const flinging = hold < liveHold
+        let leanRows = strain + (flinging ? (1 - hold) * flungBy(scrollWay * scrollSpeed) : 0)
+        // While it's a flick its lean lingers, easing off as it goes, so a row clicked on to on the
+        // way doesn't drop the lean to nothing and lean it again.
         const lingering =
-          lingerWay === scrollWay ? linger * Math.exp(-(at - lingerAt) / lingerFor) : 0
+          flinging && lingerWay === scrollWay ? linger * Math.exp(-(at - lingerAt) / lingerFor) : 0
         if (leanRows * scrollWay < lingering) leanRows = scrollWay * lingering
-        if (hold < 0.5) {
+        if (flinging) {
           linger = leanRows * scrollWay
           lingerAt = at
           lingerWay = scrollWay
+          if (Math.abs(leanRows - strain) > Math.abs(strain)) flicked = true
+        } else {
+          linger = 0
+          // The rest of a flick's momentum clicks the wheel on over its last rows, and leaned the
+          // popover again at each, a wobble once it had sprung back: it stays home until the
+          // momentum has died (the stall, below).
+          if (flicked) leanRows = 0
         }
-        // Mostly momentum (the flick's lean, or its linger), it follows on the quicker spring.
-        let flung = Math.abs(leanRows - strain) > Math.abs(strain)
+        // A flick's lean goes on the quicker spring, and so does its spring back.
+        let flung = flicked
         if (over !== 0) {
           leanRows = rubberBand(over * 0.55, endReach)
           linger = 0
@@ -1256,6 +1284,7 @@ export class PickerWheels {
         window.clearTimeout(stalled)
         stalled = window.setTimeout(() => {
           linger = 0
+          flicked = false
           // A finger resting on a stretch past an end sends nothing more: the lean holds, and
           // follows the stretch back as it springs back.
           if (over !== 0) return

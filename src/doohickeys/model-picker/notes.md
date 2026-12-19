@@ -687,6 +687,27 @@ feel physical: real springs and elasticity.
     the peak at about 200 ms rather than 295, and down to 30% of it in about 0.55 s rather than
     up to 1 s. A 250 ms linger with it made the mid-flick dip come back (to 0.9 pt), so the linger
     stays at 400 ms, holding it at about 2 pt; slow drags lean as they did.
+  - _No mushy tail, and no twitch on the settle_ (Imo, with two recordings: "the momentum lean
+    here still looks wayyy to like mushy and not snappy at all near the end of a flick", and "why
+    does it do this slow twitch after a slow scroll near the settle end. might happen in a fast
+    scroll too").
+    - _The tail._ Measured off the recording, a flick leaned the popover out in 0.2 s and took 1.2
+      s to come home: the lean followed the momentum's speed, and a trackpad's momentum takes
+      over a second to die, so it crept home. The flick's lean now lasts only while the turn is a
+      flick (the hold under half there, over 6.5 rows a second); once the momentum has slowed to
+      where the hold takes over, it springs straight home on the quicker spring, and the rest of
+      the momentum's clicks don't lean it again (they wobbled it) until the scroll stalls. With a
+      momentum-like decay in Chromium: from the peak down to 30% in 200 to 320 ms rather than 520
+      to 620, then to 5% in 55 to 80 ms rather than 150 to 300. The mid-flick floor is gone with
+      it; slow drags lean as they did (5.0, 4.0 and 2.9 pt at 1, 2 and 3 rows a second).
+    - _The twitch._ Frame by frame, 0.4 s after a slow scroll clicked on to Opus, the wheel
+      jumped back toward Sonnet by about a sixth of a row in one frame and sprang back over 0.15
+      s. Once the fingers lift, the browser's snap carries the scroll the rest of the way to the
+      row, quickly, and its speed wore the hold away, so the locked wheel slipped back toward the
+      scroll and came back as the snap slowed. A wheel that a slow turn clicked on to a row now
+      stays right on its middle until the scroll reaches it, however fast it comes; a flick's
+      clicks aren't held, so it still rolls on through. Simulated with snaps of 300, 150 and 90
+      ms: the wheel strayed up to 0.04 of a row after the click; now 0.001.
 
 ## The drum
 
