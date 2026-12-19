@@ -491,7 +491,7 @@ type WheelScrollerProps = {
 
 /**
  * A wheel's own scroller, unseen, over its column: a snap point a row, each `scrollPerRow` rows'
- * pitch apart (two; at one, a light trackpad flick ran on a row too easily), so a row takes that
+ * pitch apart (six; at one, a light trackpad flick ran on a row too easily), so a row takes that
  * much scroll. It is one snap point tall, so its scroll in snap points is the wheel's position, which
  * `PickerWheels` follows. The browser does the rest: the trackpad's momentum, a mouse wheel's
  * notches, the snap once a scroll ends, and keeping a scroll on the wheel it started on. At its ends
