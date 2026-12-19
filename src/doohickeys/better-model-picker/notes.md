@@ -604,6 +604,22 @@ feel physical: real springs and elasticity.
     with wheel events: an uneven 1.6 s push at Mythos rose steadily to 6.9 pt and held to the
     end, a steady slow one at Haiku to 5.2 pt, then each sprang back past its place by about
     1 pt and settled; a flick leaned 6 pt and sprang back as its momentum began; a notch, 2.6 pt.
+  - _The lean follows momentum_ (Imo: "say its momentuming like we scroll several rows. should
+    the popover lean sort of be true to the physics like initially a quick lean with the first
+    scroll then it doesnt immediately snap back but sort of lingers as the momentum slows and it
+    settles on a row?"). A flick wore the hold away, and with it the lean, so a scroll across
+    several rows didn't lean at all, and one into an end sprang back as its momentum began. Now
+    the popover also leans with the wheel's speed, through the same rubber band up to 10 pt
+    (`flungBy`, `momentumLean`, 0.04 row of strain a row a second, about 6 pt at 10 rows a
+    second), in as much as the hold has worn away: a flick leans it at once, the lean eases off as
+    the momentum slows, and as the hold comes back the wheel strains and clicks on to its last
+    rows with the lean's bounce, then lands. At an end, momentum leans it by its speed too, from
+    the wheel events (`streamSpeed`), so it eases back as the momentum dies rather than at once;
+    fingers still lean it by how far they push. A scroll that stops without ending (fingers
+    resting) drops the speed's part after 80 ms (`scrollStall`). Measured in Chromium with a
+    decaying scroll: from Mythos at 12 rows a second, out to 6 pt at once, easing to under 1 pt,
+    then two strain-and-click cycles as it slowed on to Haiku; a fading flick of wheel events at
+    Haiku, out to 5.6 pt and back over about 1.5 s with its tail.
 
 ## The drum
 

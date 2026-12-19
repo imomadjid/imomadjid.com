@@ -127,12 +127,25 @@ const rowScroll = (
  */
 const endReach = 0.25
 const rubberBand = (pushed: number) => endReach * (1 - 1 / ((pushed * 0.55) / endReach + 1))
+/**
+ * The popover's lean, in rows of strain, with a wheel turning at `speed` rows a second, through the
+ * same rubber band to the same `endReach`: `detentTuning.momentumLean` rows a row a second at
+ * first, less and less as it goes.
+ */
+const flungBy = (speed: number) => {
+  const pushed = Math.abs(speed) * detentTuning.momentumLean
+  return Math.sign(speed) * endReach * (1 - 1 / (pushed / endReach + 1))
+}
 /** Wheel events further apart than this, in ms, are separate scrolls (WebKit and Chrome 100). */
 const streamGap = 120
 /** The longest stall, in ms, a stream that has let go carries on through. */
 const tailStall = 1000
 /** An event this much bigger than the one before has grown: fingers, not momentum. */
 const grownBy = 1.1
+/** A scroll with no event for this long, in ms, has stopped moving, ended or not. */
+const scrollStall = 80
+/** How quickly a stream's measured speed follows its events, a time constant in ms. */
+const streamEase = 50
 /** A stream is momentum once this many events in a row haven't grown, to under `fadeTo` of its biggest. */
 const fadeRun = 5
 const fadeTo = 0.75
@@ -183,6 +196,13 @@ export const detentTuning = {
   lean: 40,
   /** The popover's spring as it follows the lean, and back as the wheel clicks on: one bounce. */
   leanSpring: toMotion(spring(0.35, 0.5)),
+  /**
+   * How far the popover leans with a wheel's momentum, in rows of strain a row a second (through
+   * `flungBy`'s rubber band): about 6 pt at 10 rows a second (Imo: "initially a quick lean with
+   * the first scroll then it doesnt immediately snap back but sort of lingers as the momentum slows
+   * and it settles on a row"). Our own, by eye.
+   */
+  momentumLean: 0.04,
 }
 /** How quickly a scroll's measured speed falls back, a time constant in ms. */
 const speedFalls = 80
@@ -1004,6 +1024,8 @@ export class PickerWheels {
       let snapping: AnimationPlaybackControls | undefined
       let scrollAt = 0
       let scrollWas = 0
+      let scrollWay = 0
+      let stalled = 0
       let scrollSpeed = 0
       // How strong the hold was at the last scroll event, so a change in it goes through the snap.
       let lastHold = 1
@@ -1040,17 +1062,23 @@ export class PickerWheels {
         snap.jump(0)
         snapBy(was - target, velocity)
       }
-      // A turn lands on `row`: the popover stops leaning, unless a push past the end leans it
-      // (the scroll ends as it reaches the end, under fingers still pushing), and a snap still
-      // going carries on to it.
+      // A turn lands on `row`, and a snap still going carries on to it. The popover stops leaning,
+      // unless a wheel stream is still coming: the scroll ends as it reaches an end, under fingers
+      // or momentum still going, which lean it on past the end until the stream stops.
       const land = (row: number) => {
-        if (!pushed) this.lean(0)
+        window.clearTimeout(stalled)
+        if (performance.now() - streamAt < streamGap) {
+          endLean = true
+          window.clearTimeout(pushing)
+          pushing = window.setTimeout(release, streamGap)
+        } else if (!endLean) this.lean(0)
         target = row
         this.stopTurning(key, row, !snap.isAnimating())
       }
       // The wheel stream: which way, when its last event came, its last event's size, how many
       // events in a row have been no bigger than the one before, its biggest, whether it has let
-      // go (momentum, the rest of it ignored), and how far it has pushed past the end, in rows.
+      // go (momentum), its speed (rows a second, eased over `streamEase`), how far fingers have
+      // pushed past the end, in rows, and whether the popover is leaning past the end.
       let streamWay = 0
       let streamAt = -Infinity
       let last = 0
@@ -1058,12 +1086,15 @@ export class PickerWheels {
       let growing = 0
       let biggest = 0
       let letGo = false
+      let streamSpeed = 0
       let pushed = 0
       let pushing = 0
-      // The push is over: the popover springs back.
+      let endLean = false
+      // The stream past the end is over: the popover springs back.
       const release = () => {
         window.clearTimeout(pushing)
-        if (pushed) this.lean(0)
+        if (endLean) this.lean(0)
+        endLean = false
         pushed = 0
       }
       const ended = () => {
@@ -1090,6 +1121,7 @@ export class PickerWheels {
         // move lets go straight away, and down over about 80 ms, so a slowing one is held again
         // gradually rather than flickering between held and let go from one event to the next.
         const at = performance.now()
+        if (raw !== scrollWas) scrollWay = Math.sign(raw - scrollWas)
         if (scrollAt) {
           const gap = Math.max(at - scrollAt, 1)
           const now = (Math.abs(raw - scrollWas) * 1000) / gap
@@ -1120,8 +1152,18 @@ export class PickerWheels {
         target = next.shown
         held = next.held
         lastHold = hold
-        // The popover leans with the strain, none while the wheel is clicked on to its row.
-        this.lean(held.lock ? 0 : strained(raw - held.row) * hold)
+        // The popover leans with the strain, none while the wheel is clicked on to its row, and with
+        // the wheel's speed as the hold wears away with it: a flick leans it at once, and as its
+        // momentum slows the lean eases off with it, and the hold's strain and clicks take over
+        // until it lands, when it springs back.
+        const strain = held.lock ? 0 : strained(raw - held.row) * hold
+        this.lean(strain + (1 - hold) * flungBy(scrollWay * scrollSpeed))
+        // A scroll that stops without ending (fingers resting, or at an end, where the scroller
+        // can't go) sends no more events: its speed goes, and the strain stays.
+        window.clearTimeout(stalled)
+        stalled = window.setTimeout(() => {
+          if (!endLean) this.lean(strain)
+        }, scrollStall)
         snapBy(stayed - target)
         values.position.set(target + snap.get())
       }
@@ -1142,6 +1184,7 @@ export class PickerWheels {
           last = 0
           biggest = 0
           letGo = false
+          streamSpeed = 0
           release()
         }
         streamAt = event.timeStamp
@@ -1154,23 +1197,30 @@ export class PickerWheels {
         if (letGo && growing >= 2) {
           letGo = false
           biggest = 0
+          pushed = 0
         }
         last = pixels
         biggest = Math.max(biggest, pixels)
-        if (this.reduceMotion || letGo) return
         const range = scroller.scrollHeight - scroller.clientHeight
-        if (way > 0 ? scroller.scrollTop < range - 1 : scroller.scrollTop > 1) return
+        const rows = pixels / rowScroll(scroller, range)
+        // (A lone event's gap is the pause before it, so it counts for next to nothing.)
+        const rate = rows / (Math.max(gap, 4) / 1000)
+        streamSpeed += (rate - streamSpeed) * (1 - Math.exp(-gap / streamEase))
         // Fading: `fadeRun` events in a row, each no bigger than the one before, down to under
         // `fadeTo` of the stream's biggest. Momentum fades like that, smoothly, event after event;
         // fingers wobble (three in a row under 0.85 of the biggest took a push for momentum
         // within 50 ms and dropped it).
-        if (shrinking >= fadeRun && pixels < fadeTo * biggest) {
-          letGo = true
-          release()
-          return
+        if (shrinking >= fadeRun && pixels < fadeTo * biggest) letGo = true
+        if (this.reduceMotion) return
+        if (way > 0 ? scroller.scrollTop < range - 1 : scroller.scrollTop > 1) return
+        // Fingers lean it by how far they've pushed; momentum, by how fast it's still going, so a
+        // flick into the end leans and eases back as its momentum dies, rather than at once.
+        endLean = true
+        if (letGo) this.lean(way * Math.abs(flungBy(streamSpeed)))
+        else {
+          pushed += rows
+          this.lean(way * rubberBand(pushed))
         }
-        pushed += pixels / rowScroll(scroller, range)
-        this.lean(way * rubberBand(pushed))
         window.clearTimeout(pushing)
         pushing = window.setTimeout(release, streamGap)
       }
@@ -1180,6 +1230,7 @@ export class PickerWheels {
       unsubscribe.push(() => {
         window.clearTimeout(quiet)
         window.clearTimeout(pushing)
+        window.clearTimeout(stalled)
         snapping?.stop()
         scroller.removeEventListener('scroll', scrolled)
         scroller.removeEventListener('wheel', wheeled)
