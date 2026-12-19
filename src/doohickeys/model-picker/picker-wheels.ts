@@ -8,6 +8,7 @@ import type { DrumWheel, DrumWheelFrame } from '#/doohickeys/model-picker/drum'
 import { markPaths } from '#/doohickeys/model-picker/marks'
 import { firstPick, itemsOf, labs, turn } from '#/doohickeys/model-picker/models'
 import type { LabId, Pick } from '#/doohickeys/model-picker/models'
+import { emitTrace, tracing } from '#/doohickeys/model-picker/picker-trace'
 import { picker, popover, popoverContent, wheelRow } from '#/doohickeys/model-picker/scene'
 import {
   advance,
@@ -468,12 +469,25 @@ export class PickerWheels {
     const to = this.reduceMotion || !this.open ? 0 : -strain * detentTuning.lean
     if (to === this.leanTo) return
     this.leanTo = to
-    this.leaning?.stop()
-    this.leaning = animate(
-      this.options.leaned,
-      to,
-      flung ? detentTuning.momentumSpring : detentTuning.leanSpring,
-    )
+    if (tracing()) {
+      const { leaned } = this.options
+      const [from, velocity] = [leaned.get(), leaned.getVelocity()]
+      emitTrace({ kind: 'lean', at: performance.now(), key, to, quick: flung, from, velocity })
+    }
+    // Started once Motion's frame has run, not in it: lean is called from the wheels' motion, which
+    // runs in the frame's update step, and a spring on the lean restarted there every frame or two
+    // ran away from its target, about 1.5 times further each restart (a push asking for 1 pt threw
+    // the popover 150 pt, out from under the pointer, which closed it; /dev/model-picker-trace).
+    // Only the last lean asked for in a frame starts.
+    queueMicrotask(() => {
+      if (to !== this.leanTo) return
+      this.leaning?.stop()
+      this.leaning = animate(
+        this.options.leaned,
+        to,
+        flung ? detentTuning.momentumSpring : detentTuning.leanSpring,
+      )
+    })
   }
 
   /**
@@ -634,6 +648,7 @@ export class PickerWheels {
 
   /** The picker opened or closed (rows above and below only show open), or the motion setting. */
   setState(open: boolean, reduceMotion: boolean) {
+    if (tracing() && open !== this.open) emitTrace({ kind: 'open', at: performance.now(), open })
     this.open = open
     if (!open) {
       this.anchor = null
@@ -953,10 +968,44 @@ export class PickerWheels {
             input.shown = values.position.get()
             input.velocity = values.position.getVelocity()
           }
-          carryOut(advance(motion, input, context), input.at)
+          const out = advance(motion, input, context)
+          if (tracing())
+            emitTrace({
+              kind: 'input',
+              at: input.at,
+              key,
+              input: { ...input },
+              out,
+              letGo: motion.stream.letGo,
+              end: motion.end,
+            })
+          carryOut(out, input.at)
         }
         const at = performance.now()
-        carryOut(advance(motion, { kind: 'frame', at }, context), at)
+        const out = advance(motion, { kind: 'frame', at }, context)
+        carryOut(out, at)
+        if (tracing())
+          emitTrace({
+            kind: 'frame',
+            at,
+            key,
+            // At rest the motion's scroll and hold are from its last turn: the wheel is where it shows.
+            raw: motion.turning ? motion.raw : values.position.get(),
+            shown: values.position.get(),
+            target: motion.turning ? target : values.position.get(),
+            snap: snap.get(),
+            row: motion.held.row,
+            hold: motion.lastHold,
+            speed: motion.speed,
+            turning: motion.turning,
+            over: motion.over,
+            flicked: motion.flicked,
+            end: motion.end,
+            letGo: motion.stream.letGo,
+            pushed: motion.stream.pushed,
+            leaned: this.options.leaned.get(),
+            out,
+          })
         if (!isActive(motion) && inputs.length === 0) {
           cancelFrame(process)
           running = false
@@ -986,6 +1035,10 @@ export class PickerWheels {
         queue({ kind: 'scrollend', at: performance.now(), top })
       }
       const wheeled = (event: WheelEvent) => {
+        if (tracing()) {
+          const { deltaX, deltaY, deltaMode, timeStamp: at } = event
+          emitTrace({ kind: 'wheel-event', at, key, deltaX, deltaY, deltaMode })
+        }
         const way = Math.sign(event.deltaY)
         if (way === 0 || !scroller.clientHeight) return
         const pixels = Math.abs(event.deltaY * wheelUnit(event, scroller.clientHeight))

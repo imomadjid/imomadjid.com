@@ -49,6 +49,14 @@ const frameStyle: CSSProperties & { '--pt': string } = {
   height: pt(frame.height),
 }
 
+// The picker alone (`bare`, the dev tools' trace page): its middle the box's middle both ways, a
+// point the box's width over the composer's fitted width, as wide a box as the open card's.
+const bareFrameStyle: CSSProperties & { '--pt': string } = {
+  ...frameStyle,
+  '--pt': `calc(100cqw / ${fitted.width})`,
+  top: `calc(50cqh - ${pt(pickerMiddle.y)})`,
+}
+
 /**
  * The Model Picker doohickey's hero: the model picker, the one real control, beside the send
  * button of an AI chat composer drawn in faint outline, as the Pseudo Glass hero draws its phone.
@@ -56,7 +64,13 @@ const frameStyle: CSSProperties & { '--pt': string } = {
  * card and the open card both show it, and it flies between them as a shared element; in the card
  * it is only a picture, the card being the link, and in the open card it opens (`Picker`).
  */
-export function ModelPickerScene({ place: shownIn }: { place: HeroPlace }) {
+export function ModelPickerScene({
+  place: shownIn,
+  bare = false,
+}: {
+  place: HeroPlace
+  bare?: boolean
+}) {
   const inCard = shownIn !== 'view'
   // How far open the picker is (0 to 1), which the wall behind it follows too.
   const grown = useMotionValue(0)
@@ -74,7 +88,7 @@ export function ModelPickerScene({ place: shownIn }: { place: HeroPlace }) {
           wall to blur them into, as the Photos figure's glass has the photo. It comes in as the
           picker opens, matching the landed card exactly, since mid-flight the card is still
           translucent over the page. */}
-        {inCard ? null : (
+        {inCard || bare ? null : (
           <m.div
             aria-hidden
             className={`absolute inset-0 rounded-[inherit] ${cardOnWall}`}
@@ -85,9 +99,9 @@ export function ModelPickerScene({ place: shownIn }: { place: HeroPlace }) {
           data-doohickey-shared="model-picker"
           aria-hidden={inCard || undefined}
           className="absolute"
-          style={frameStyle}
+          style={bare ? bareFrameStyle : frameStyle}
         >
-          <Outlines described={!inCard} />
+          {bare ? null : <Outlines described={!inCard} />}
           <Picker interactive={!inCard} grown={grown} />
         </div>
       </div>

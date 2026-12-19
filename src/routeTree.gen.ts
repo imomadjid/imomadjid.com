@@ -20,6 +20,7 @@ import { Route as DevGalleryWarpRouteImport } from './routes/dev/gallery-warp'
 import { Route as DevGlassRouteImport } from './routes/dev/glass'
 import { Route as DevInlineRouteImport } from './routes/dev/inline'
 import { Route as DevLiveGlassRouteImport } from './routes/dev/live-glass'
+import { Route as DevModelPickerTraceRouteImport } from './routes/dev/model-picker-trace'
 import { Route as DevOgRouteImport } from './routes/dev/og'
 import { Route as DevOgDoohickeyRouteImport } from './routes/dev/og-doohickey'
 import { Route as DevPostmarkFooterRouteImport } from './routes/dev/postmark-footer'
@@ -84,6 +85,11 @@ const DevLiveGlassRoute = DevLiveGlassRouteImport.update({
   path: '/live-glass',
   getParentRoute: () => DevRouteRoute,
 } as any)
+const DevModelPickerTraceRoute = DevModelPickerTraceRouteImport.update({
+  id: '/model-picker-trace',
+  path: '/model-picker-trace',
+  getParentRoute: () => DevRouteRoute,
+} as any)
 const DevOgRoute = DevOgRouteImport.update({
   id: '/og',
   path: '/og',
@@ -140,6 +146,7 @@ export interface FileRoutesByFullPath {
   '/dev/glass': typeof DevGlassRoute
   '/dev/inline': typeof DevInlineRoute
   '/dev/live-glass': typeof DevLiveGlassRoute
+  '/dev/model-picker-trace': typeof DevModelPickerTraceRoute
   '/dev/og': typeof DevOgRoute
   '/dev/og-doohickey': typeof DevOgDoohickeyRoute
   '/dev/postmark-footer': typeof DevPostmarkFooterRoute
@@ -159,6 +166,7 @@ export interface FileRoutesByTo {
   '/dev/glass': typeof DevGlassRoute
   '/dev/inline': typeof DevInlineRoute
   '/dev/live-glass': typeof DevLiveGlassRoute
+  '/dev/model-picker-trace': typeof DevModelPickerTraceRoute
   '/dev/og': typeof DevOgRoute
   '/dev/og-doohickey': typeof DevOgDoohickeyRoute
   '/dev/postmark-footer': typeof DevPostmarkFooterRoute
@@ -182,6 +190,7 @@ export interface FileRoutesById {
   '/dev/glass': typeof DevGlassRoute
   '/dev/inline': typeof DevInlineRoute
   '/dev/live-glass': typeof DevLiveGlassRoute
+  '/dev/model-picker-trace': typeof DevModelPickerTraceRoute
   '/dev/og': typeof DevOgRoute
   '/dev/og-doohickey': typeof DevOgDoohickeyRoute
   '/dev/postmark-footer': typeof DevPostmarkFooterRoute
@@ -206,6 +215,7 @@ export interface FileRouteTypes {
     | '/dev/glass'
     | '/dev/inline'
     | '/dev/live-glass'
+    | '/dev/model-picker-trace'
     | '/dev/og'
     | '/dev/og-doohickey'
     | '/dev/postmark-footer'
@@ -225,6 +235,7 @@ export interface FileRouteTypes {
     | '/dev/glass'
     | '/dev/inline'
     | '/dev/live-glass'
+    | '/dev/model-picker-trace'
     | '/dev/og'
     | '/dev/og-doohickey'
     | '/dev/postmark-footer'
@@ -247,6 +258,7 @@ export interface FileRouteTypes {
     | '/dev/glass'
     | '/dev/inline'
     | '/dev/live-glass'
+    | '/dev/model-picker-trace'
     | '/dev/og'
     | '/dev/og-doohickey'
     | '/dev/postmark-footer'
@@ -345,6 +357,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DevLiveGlassRouteImport
       parentRoute: typeof DevRouteRoute
     }
+    '/dev/model-picker-trace': {
+      id: '/dev/model-picker-trace'
+      path: '/model-picker-trace'
+      fullPath: '/dev/model-picker-trace'
+      preLoaderRoute: typeof DevModelPickerTraceRouteImport
+      parentRoute: typeof DevRouteRoute
+    }
     '/dev/og': {
       id: '/dev/og'
       path: '/og'
@@ -418,6 +437,7 @@ interface DevRouteRouteChildren {
   DevGlassRoute: typeof DevGlassRoute
   DevInlineRoute: typeof DevInlineRoute
   DevLiveGlassRoute: typeof DevLiveGlassRoute
+  DevModelPickerTraceRoute: typeof DevModelPickerTraceRoute
   DevOgRoute: typeof DevOgRoute
   DevOgDoohickeyRoute: typeof DevOgDoohickeyRoute
   DevPostmarkFooterRoute: typeof DevPostmarkFooterRoute
@@ -436,6 +456,7 @@ const DevRouteRouteChildren: DevRouteRouteChildren = {
   DevGlassRoute: DevGlassRoute,
   DevInlineRoute: DevInlineRoute,
   DevLiveGlassRoute: DevLiveGlassRoute,
+  DevModelPickerTraceRoute: DevModelPickerTraceRoute,
   DevOgRoute: DevOgRoute,
   DevOgDoohickeyRoute: DevOgDoohickeyRoute,
   DevPostmarkFooterRoute: DevPostmarkFooterRoute,

@@ -10,6 +10,7 @@ import {
   Layers,
   LayoutGrid,
   MapPin,
+  MousePointer2,
   Moon,
   Sparkles,
   Stamp,
@@ -65,6 +66,13 @@ export const devPages = [
     label: 'Live glass',
     icon: Aperture,
     description: 'WebGPU liquid glass that refracts its backdrop, fitted to iOS 27 captures.',
+  },
+  {
+    to: '/dev/model-picker-trace',
+    label: 'Model picker trace',
+    icon: MousePointer2,
+    description:
+      "The model picker with live graphs of the trackpad's wheel events and what its wheels made of them.",
   },
   {
     to: '/dev/og',
