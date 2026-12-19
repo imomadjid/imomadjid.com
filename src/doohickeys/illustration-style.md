@@ -32,7 +32,7 @@ These rules came out of the Pseudo Glass hero. They aren't about glass: whatever
 
 - **It flies as one shared element** (`data-doohickey-shared`) from the card into the open card. Only the card and the cover clip it: clipping it in the open view cut it off mid-flight.
 - **In the card it's only a picture:** `aria-hidden`, nothing focusable, since the card is a link. Describe it in the doohickey's `cardAlt` in `list.ts`.
-- **Small motion only where the real thing moves,** and none with reduced motion (the caret blinks; nothing else does).
+- **Small motion only where the real thing moves,** and none with reduced motion (the caret blinks; nothing else does). A card may also play its subject's own interaction by itself while it's on screen, with no cursor, as the Model Picker's does (`model-picker/demo.ts`); it stops the moment the doohickey opens, so what flies is at rest.
 - **Stacking:** a subject with a `-z-10` layer (as Button's glass is) needs an `isolate` parent, or the layer drops behind the whole page and the context shows through it sharp.
 
 ## Worked example: Pseudo Glass

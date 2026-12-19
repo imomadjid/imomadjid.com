@@ -62,3 +62,12 @@ export function setLastPick(pick: Pick) {
   }
   for (const listener of listeners) listener()
 }
+
+/**
+ * Shows `pick` everywhere for this visit without keeping it: the homepage card's demo picks, which
+ * the open doohickey starts from as the card flies open, but a reload forgets for the visitor's own.
+ */
+export function showPick(pick: Pick) {
+  last = pick
+  for (const listener of listeners) listener()
+}

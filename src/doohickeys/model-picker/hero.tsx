@@ -1,10 +1,17 @@
+import { useRouterState } from '@tanstack/react-router'
 import { LazyMotion, animate, domAnimation, m, useMotionValue, useTransform } from 'motion/react'
 import type { MotionStyle, MotionValue } from 'motion/react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 
 import { cardOnWall, type HeroPlace } from '#/doohickeys/list'
-import { setLastPick, useHydrated, useLastPick } from '#/doohickeys/model-picker/last-pick'
+import { runDemo } from '#/doohickeys/model-picker/demo'
+import {
+  setLastPick,
+  showPick,
+  useHydrated,
+  useLastPick,
+} from '#/doohickeys/model-picker/last-pick'
 import { ClaudeMark, GeminiMark, OpenAIMark } from '#/doohickeys/model-picker/marks'
 import {
   describe,
@@ -102,7 +109,7 @@ export function ModelPickerScene({
           style={bare ? bareFrameStyle : frameStyle}
         >
           {bare ? null : <Outlines described={!inCard} />}
-          <Picker interactive={!inCard} grown={grown} />
+          <Picker interactive={!inCard} demo={shownIn === 'card'} grown={grown} />
         </div>
       </div>
     </LazyMotion>
@@ -234,7 +241,15 @@ function useBox(
  * keeps the picked model as text under the canvas, unseen, and draws it itself until the drum can
  * (and in the card, which is only a picture).
  */
-function Picker({ interactive, grown }: { interactive: boolean; grown: MotionValue<number> }) {
+function Picker({
+  interactive,
+  demo,
+  grown,
+}: {
+  interactive: boolean
+  demo: boolean
+  grown: MotionValue<number>
+}) {
   const [open, setOpen] = useState(false)
   // The last pick, shared with the card (`last-pick.ts`).
   const pick = useLastPick()
@@ -252,6 +267,8 @@ function Picker({ interactive, grown }: { interactive: boolean; grown: MotionVal
   // SAFETY: motion sets a CSS variable given a motion value; its types only list CSS properties.
   const glassStyle = { '--open': grown } as MotionStyle
   const ref = useRef<HTMLButtonElement>(null)
+  // The card's picture of it, which its demo drives (`useCardDemo`).
+  const picture = useRef<HTMLSpanElement>(null)
   const content = useRef<HTMLSpanElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const labRow = useRef<HTMLSpanElement>(null)
@@ -265,9 +282,21 @@ function Picker({ interactive, grown }: { interactive: boolean; grown: MotionVal
     effort: null,
   })
   const hovered = useRef(false)
+  // The card's demo shows its picks for this visit only, and makes no sound.
   const [wheels] = useState(
-    () => new PickerWheels({ grown, contentWidth, shift, leaned, onPick: setLastPick }),
+    () =>
+      new PickerWheels({
+        grown,
+        contentWidth,
+        shift,
+        leaned,
+        onPick: interactive ? setLastPick : showPick,
+        silent: !interactive,
+      }),
   )
+  const woken = useCardDemo(demo, picture, wheels, setOpen, reduceMotion)
+  // Drawn as a drum in the open card, and in the card once its demo has first run.
+  const live = interactive || woken
 
   useEffect(() => {
     wheels.setState(open, reduceMotion)
@@ -279,8 +308,12 @@ function Picker({ interactive, grown }: { interactive: boolean; grown: MotionVal
   }, [pick, wheels])
 
   useEffect(() => {
-    const [button, inner, target] = [ref.current, content.current, canvas.current]
-    if (!interactive || !button || !inner || !target) return
+    const [button, inner, target] = [
+      ref.current ?? picture.current,
+      content.current,
+      canvas.current,
+    ]
+    if (!live || !button || !inner || !target) return
     return wheels.attach({
       button,
       content: inner,
@@ -294,25 +327,25 @@ function Picker({ interactive, grown }: { interactive: boolean; grown: MotionVal
       scrollers: scrollers.current,
       openaiMark: inner.querySelector('[data-mark="openai"] svg'),
     })
-  }, [interactive, wheels])
+  }, [live, wheels])
 
   // In the card, which nothing picks in, the pill fits its content (the last pick) as the DOM lays
   // it out once the font has loaded.
   useEffect(() => {
-    if (interactive) return
-    let live = true
+    if (live) return
+    let fitting = true
     void document.fonts.ready.then(() => {
       const inner = content.current
       const pt = inner && parseFloat(getComputedStyle(inner).fontSize) / popoverContent.fontSize
-      if (live && inner && pt) contentWidth.jump(inner.offsetWidth / pt)
+      if (fitting && inner && pt) contentWidth.jump(inner.offsetWidth / pt)
     })
     return () => {
-      live = false
+      fitting = false
     }
-  }, [interactive, contentWidth, pick])
+  }, [live, contentWidth, pick])
 
   useEffect(() => {
-    if (!interactive) return
+    if (!live) return
     const to = open ? 1 : 0
     // With reduced motion it jumps (DESIGN.md: nothing slides or scales).
     // The popover slides back over the pill as it shrinks, from wherever turning a wheel left it,
@@ -331,12 +364,12 @@ function Picker({ interactive, grown }: { interactive: boolean; grown: MotionVal
     return () => {
       for (const move of moves) move.stop()
     }
-  }, [open, interactive, reduceMotion, grown, slid, shift])
+  }, [open, live, reduceMotion, grown, slid, shift])
 
   // Open, a tap outside closes it, and so does Escape, before the open doohickey sees the key
   // (its listener skips a key already handled).
   useEffect(() => {
-    if (!open) return
+    if (!open || !interactive) return
     const onPointer = (event: PointerEvent) => {
       const target = event.target
       if (!(target instanceof Node) || !ref.current?.contains(target)) setOpen(false)
@@ -352,7 +385,7 @@ function Picker({ interactive, grown }: { interactive: boolean; grown: MotionVal
       document.removeEventListener('pointerdown', onPointer)
       window.removeEventListener('keydown', onKey, { capture: true })
     }
-  }, [open])
+  }, [open, interactive])
 
   const lab = labs[pick.lab]
   const effort = effortOf(pick)
@@ -420,7 +453,7 @@ function Picker({ interactive, grown }: { interactive: boolean; grown: MotionVal
           {scrollerOf('effort')}
         </span>
       </m.span>
-      {interactive ? (
+      {live ? (
         <span
           aria-hidden
           className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
@@ -443,7 +476,7 @@ function Picker({ interactive, grown }: { interactive: boolean; grown: MotionVal
   const className = `absolute flex items-center justify-center text-neutral-900 transition-opacity duration-150 dark:text-neutral-100 ${hydrated ? '' : '[:root[data-model-pick=kept]_&]:opacity-0'}`
   if (!interactive)
     return (
-      <m.span className={className} style={box}>
+      <m.span ref={picture} className={className} style={box}>
         {contentNode}
       </m.span>
     )
@@ -475,6 +508,44 @@ function Picker({ interactive, grown }: { interactive: boolean; grown: MotionVal
       {contentNode}
     </m.button>
   )
+}
+
+/**
+ * The homepage card's demo (`demo.ts`): it runs while the card is mostly on screen and no
+ * doohickey is open, never with reduced motion, and opening one stops it, so the picker closes on
+ * its last pick as the card flies open. Returns whether it has run, so the card draws the drum only
+ * once it's needed.
+ */
+function useCardDemo(
+  demo: boolean,
+  picture: { current: HTMLElement | null },
+  wheels: PickerWheels,
+  setOpen: (open: boolean) => void,
+  reduceMotion: boolean,
+) {
+  const [seen, setSeen] = useState(false)
+  const [woken, setWoken] = useState(false)
+  const opened = useRouterState({
+    select: (state) => state.location.pathname.startsWith('/doohickeys/'),
+  })
+  useEffect(() => {
+    const element = picture.current
+    if (!demo || !element) return
+    const watch = new IntersectionObserver(([entry]) => setSeen(entry.isIntersecting), {
+      threshold: 0.6,
+    })
+    watch.observe(element)
+    return () => watch.disconnect()
+  }, [demo, picture])
+  const running = demo && seen && !opened && !reduceMotion
+  // Adjusted while rendering, not in an effect, so the drum is drawn on the same render.
+  if (running && !woken) setWoken(true)
+  // The demo's first move waits a moment, by which time the picker's effects have attached the drum.
+  useEffect(() => {
+    if (!running || !woken) return
+    return runDemo(wheels, setOpen)
+  }, [running, woken, wheels, setOpen])
+  return woken
 }
 
 // The open popover's glass, the site's static glass (src/lib/glass.ts), as the Pseudo Glass hero's
