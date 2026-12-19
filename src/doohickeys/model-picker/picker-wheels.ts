@@ -131,7 +131,13 @@ type Options = {
 }
 
 /** Turns a wheel without its scroller (`drive`): to `top` rows, then ended there. */
-type WheelDrive = { scroll: (top: number) => void; end: (top: number) => void }
+/** A wheel turned without its scroller: a scroll to rows, its end, and dropping the turn. */
+type WheelDrive = {
+  scroll: (top: number) => void
+  end: (top: number) => void
+  /** Drops a turn under way, picking nothing (`halt`). */
+  cancel: () => void
+}
 
 type Elements = {
   /** The picker, which keeps a scroll between its wheels from scrolling the page. */
@@ -216,8 +222,6 @@ export class PickerWheels {
   private hovered: WheelKey | null = null
   /** Each wheel's drive, without its scroller (`drive`). */
   private drives = new Map<WheelKey, WheelDrive>()
-  /** Each wheel's way to drop a turn under way, picking nothing (`halt`). */
-  private halts = new Map<WheelKey, () => void>()
   private turning = new Set<WheelKey>()
   /** Wheels rolling to a pick on their own, as a wheel before them changes what they show. */
   private rolling = new Set<WheelKey>()
@@ -364,9 +368,11 @@ export class PickerWheels {
   /**
    * Shows `pick`: each wheel's list and row, and each wheel's place. A wheel a scroll turned is
    * landing already; a wheel whose list changed fades the new one in over the old and rolls in to
-   * its row the way the turned wheel went, unless its row reads the same.
+   * its row the way the turned wheel went, unless its row reads the same. `still`: it jumps there,
+   * as the card's picker does while hidden under the open doohickey, so its picks there cost it no
+   * motion.
    */
-  show(pick: Pick) {
+  show(pick: Pick, still = false) {
     const before = this.shown
     this.shown = pick
     this.pick = pick
@@ -375,7 +381,7 @@ export class PickerWheels {
     const direction = this.turned?.direction ?? 1
     this.turned = null
     const attached = this.attached
-    const moving = Boolean(attached?.ready && before && this.placed)
+    const moving = !still && Boolean(attached?.ready && before && this.placed)
     const items = itemsOf(pick)
     this.measureLists(pick, moving)
     const versionFirst = labs[pick.lab].versionFirst ? 1 : 0
@@ -669,7 +675,7 @@ export class PickerWheels {
    */
   halt() {
     this.turned = null
-    for (const halt of this.halts.values()) halt()
+    for (const drive of this.drives.values()) drive.cancel()
     const pick = this.pick
     if (!pick) return
     for (const key of wheelKeys) {
@@ -692,9 +698,15 @@ export class PickerWheels {
   point(key: WheelKey | null) {
     const rect = key ? this.attached?.elements.wheels[key]?.getBoundingClientRect() : undefined
     if (rect) this.pointerX = rect.left + rect.width / 2
+    this.hover(key)
+  }
+
+  /** Hovers `key` (or nothing): its rows above and below show open, the last one's hide. */
+  private hover(key: WheelKey | null) {
     const was = this.hovered
+    if (key === was) return
     this.hovered = key
-    if (was && was !== key) this.reveal(was)
+    if (was) this.reveal(was)
     if (key) this.reveal(key)
   }
 
@@ -1081,34 +1093,33 @@ export class PickerWheels {
             velocity: 0,
           }),
         end: (top) => queue({ kind: 'scrollend', at: performance.now(), top }),
-      })
-      this.halts.set(key, () => {
-        inputs.length = 0
-        cancelFrame(process)
-        running = false
-        Object.assign(motion, wheelMotion())
-        snapping?.stop()
-        snap.jump(0)
-        this.turning.delete(key)
-        this.reveal(key)
+        cancel: () => {
+          inputs.length = 0
+          cancelFrame(process)
+          running = false
+          Object.assign(motion, wheelMotion())
+          snapping?.stop()
+          snap.jump(0)
+          this.turning.delete(key)
+          this.reveal(key)
+        },
       })
       unsubscribe.push(() => {
         cancelFrame(process)
         snapping?.stop()
         this.drives.delete(key)
-        this.halts.delete(key)
       })
       if (scroller) {
+        // A closed picker can't be turned, unless it closed mid-turn: as it closed, Chrome snapped a
+        // wheel back to the row it had last snapped to before a turn, and that landed as a pick,
+        // undoing the turn (back on the homepage, the card showed the pick before the last).
+        const idle = () => !this.open && !this.turning.has(key)
         const scrolled = () => {
           const top = scroller.scrollTop
           // Scroll events at the place a pick put the scroller are the pick's, not a turn.
           const synced = this.synced.get(key)
           if (synced !== undefined && Math.abs(top - synced) < 1) return
-          // Nor is a scroll of a closed picker, which no one can turn, unless it closed mid-turn:
-          // as it closed, Chrome snapped a wheel back to the row it had last snapped to before a
-          // turn, and that landed as a pick, undoing the turn (back on the homepage, the card
-          // showed the pick before the last).
-          if (!this.open && !this.turning.has(key)) return
+          if (idle()) return
           this.synced.delete(key)
           if (!scroller.clientHeight) return
           const unit = rowScroll(scroller)
@@ -1117,7 +1128,7 @@ export class PickerWheels {
           queue({ kind: 'scroll', at, top: top / unit, endRow, shown: 0, velocity: 0 })
         }
         const ended = () => {
-          if (!scroller.clientHeight || (!this.open && !this.turning.has(key))) return
+          if (!scroller.clientHeight || idle()) return
           const top = scroller.scrollTop / rowScroll(scroller)
           queue({ kind: 'scrollend', at: performance.now(), top })
         }
@@ -1155,18 +1166,9 @@ export class PickerWheels {
     }
     const onMove = (event: PointerEvent) => {
       this.pointerX = event.clientX
-      const key = this.open ? this.wheelAt(event.clientX) : null
-      if (key === this.hovered) return
-      const was = this.hovered
-      this.hovered = key
-      if (was) this.reveal(was)
-      if (key) this.reveal(key)
+      this.hover(this.open ? this.wheelAt(event.clientX) : null)
     }
-    const onLeave = () => {
-      const was = this.hovered
-      this.hovered = null
-      if (was) this.reveal(was)
-    }
+    const onLeave = () => this.hover(null)
     for (const key of wheelKeys) this.syncScroller(key)
     // Only a picker with scrollers takes the pointer: the card's is a picture its demo drives.
     const pointable = wheelKeys.some((key) => elements.scrollers[key])

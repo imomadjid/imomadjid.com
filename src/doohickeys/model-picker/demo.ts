@@ -1,4 +1,6 @@
 import type { PickerWheels, WheelKey } from '#/doohickeys/model-picker/picker-wheels'
+import { randomBetween } from '#/lib/seeded-random'
+import type { Random } from '#/lib/seeded-random'
 
 /**
  * The homepage card's demo: while the card is on screen, the picker opens and turns its wheels by
@@ -9,15 +11,11 @@ import type { PickerWheels, WheelKey } from '#/doohickeys/model-picker/picker-wh
  * on and leans as a hand's does, and stopping drops a turn under way and closes.
  */
 
-export type Random = () => number
-
 /** A turn of one wheel: a drag at `speed` rows a second, first straining `feint` of a row the
  * same way and backing off if it isn't 0, or a flick whose momentum decays over `tau` seconds. */
 export type Gesture =
   | { key: WheelKey; kind: 'drag'; rows: number; speed: number; feint: number }
   | { key: WheelKey; kind: 'flick'; rows: number; tau: number }
-
-const between = (random: Random, low: number, high: number) => low + (high - low) * random()
 
 // How often each wheel turns: the tier and effort most, the lab least, as it changes everything.
 const weights: readonly (readonly [WheelKey, number])[] = [
@@ -52,14 +50,14 @@ export function planGesture(
       key,
       kind: 'flick',
       rows: way * Math.min(room, 2 + Math.floor(random() * 3)),
-      tau: between(random, 0.22, 0.38),
+      tau: randomBetween(0.22, 0.38, random),
     }
   return {
     key,
     kind: 'drag',
     rows: way * (room >= 2 && random() < 0.25 ? 2 : 1),
-    speed: between(random, 0.8, 2.4),
-    feint: random() < 0.25 ? between(random, 0.25, 0.45) : 0,
+    speed: randomBetween(0.8, 2.4, random),
+    feint: random() < 0.25 ? randomBetween(0.25, 0.45, random) : 0,
   }
 }
 
@@ -77,7 +75,7 @@ export function gesturePath(gesture: Gesture, from: number) {
     const span = Math.abs(gesture.rows)
     // Until it's a fiftieth of a row off, where the browser's snap would take it the rest.
     const end = tau * Math.log(span / 0.02)
-    const reach = 1 - Math.exp(-end / tau)
+    const reach = 1 - 0.02 / span
     return (t: number) =>
       t >= end
         ? { top: target, done: true }
@@ -142,18 +140,10 @@ export function runDemo(
   }
 
   const loop = async () => {
-    let first = true
+    await wait(returned ? randomBetween(2100, 3100, random) : randomBetween(700, 1300, random))
     while (live) {
-      const rest = first
-        ? returned
-          ? between(random, 2600, 3600)
-          : between(random, 700, 1300)
-        : between(random, 1600, 3400)
-      await wait(rest)
-      first = false
-      if (!live) return
       setOpen(true)
-      await wait(between(random, 650, 950))
+      await wait(randomBetween(650, 950, random))
       const turns = 2 + Math.floor(random() * 4)
       for (let turn = 0; turn < turns && live; turn++) {
         const gesture = planGesture(
@@ -163,14 +153,15 @@ export function runDemo(
         )
         if (!gesture) break
         wheels.point(gesture.key)
-        await wait(between(random, 150, 380))
+        await wait(randomBetween(150, 380, random))
         if (!live) return
         await perform(gesture)
-        await wait(between(random, 300, 1200))
+        await wait(randomBetween(300, 1200, random))
       }
       if (!live) return
       wheels.point(null)
       setOpen(false)
+      await wait(randomBetween(1600, 3400, random))
     }
   }
   void loop()

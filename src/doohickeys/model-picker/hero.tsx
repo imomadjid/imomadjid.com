@@ -227,6 +227,18 @@ function useBox(
 }
 
 /**
+ * The card's picker's open state, for the open card's to take over: a click on the card closes
+ * its demo's picker, but the flight hides the card a tenth of a second later, so the open card's
+ * picker starts where the card's has got to, at its speed, and finishes the close in flight.
+ */
+type PickerOpening = {
+  grown: MotionValue<number>
+  slid: MotionValue<number>
+  shift: MotionValue<number>
+}
+let cardOpening: PickerOpening | null = null
+
+/**
  * The model picker. Closed, a pill of the lab's logo, the model and its effort; open, a popover in
  * static glass over the composer with the same at twice the size, laid out at the open size and
  * scaled down by half closed, so they're sharp once open. In the open card a mouse over it opens it
@@ -241,17 +253,6 @@ function useBox(
  * keeps the picked model as text under the canvas, unseen, and draws it itself until the drum can
  * (and in the card, which is only a picture).
  */
-/**
- * The card's picker's open state, for the open card's to take over: a click on the card closes
- * its demo's picker, but the flight hides the card a tenth of a second later, so the open card's
- * picker starts where the card's has got to, at its speed, and finishes the close in flight.
- */
-type PickerOpening = {
-  grown: MotionValue<number>
-  slid: MotionValue<number>
-  shift: MotionValue<number>
-}
-let cardOpening: PickerOpening | null = null
 
 function Picker({
   interactive,
@@ -306,7 +307,7 @@ function Picker({
         silent: !interactive,
       }),
   )
-  const woken = useCardDemo(demo, picture, wheels, setOpen, reduceMotion)
+  const { woken, hidden } = useCardDemo(demo, picture, wheels, setOpen, reduceMotion)
   // Drawn as a drum in the open card, and in the card once its demo has first run.
   const live = interactive || woken
   useLayoutEffect(() => {
@@ -320,10 +321,9 @@ function Picker({
   // Taken before the first paint and the close below, so the open card's picker never shows closed
   // first, and its close carries on at the card's speed.
   const carried = useRef<Record<keyof PickerOpening, number> | null>(null)
-  const [takenOver] = useState(() => interactive && (cardOpening?.grown.get() ?? 0) > 0.001)
   useLayoutEffect(() => {
     const from = cardOpening
-    if (!takenOver || !from) return
+    if (!interactive || !from || from.grown.get() <= 0.001) return
     grown.jump(from.grown.get())
     slid.jump(from.slid.get())
     shift.jump(from.shift.get())
@@ -332,16 +332,18 @@ function Picker({
       slid: from.slid.getVelocity(),
       shift: from.shift.getVelocity(),
     }
-  }, [takenOver, grown, slid, shift])
+  }, [interactive, grown, slid, shift])
 
   useEffect(() => {
     wheels.setState(open, reduceMotion)
   }, [open, reduceMotion, wheels])
 
-  // Show the pick on the wheels, before the frame paints.
+  // Show the pick on the wheels, before the frame paints; the card, hidden under the open doohickey,
+  // jumps to each pick made there rather than playing it unseen.
+  const still = !interactive && hidden
   useLayoutEffect(() => {
-    wheels.show(pick)
-  }, [pick, wheels])
+    wheels.show(pick, still)
+  }, [pick, still, wheels])
 
   useEffect(() => {
     const [button, inner, target] = [
@@ -553,10 +555,11 @@ function Picker({
 }
 
 /**
- * The homepage card's demo (`demo.ts`): it runs while the card is mostly on screen and no
- * doohickey is open, never with reduced motion, and opening one stops it, so the picker closes on
- * its last pick as the card flies open. Returns whether it has run, so the card draws the drum only
- * once it's needed.
+ * The homepage card's demo (`demo.ts`): it runs while the card is mostly on screen and shown, no
+ * doohickey is open, and motion isn't reduced. A click on the card stops it at once, so the picker
+ * closes in full before the card flies; back home, it first rests on what was picked in the
+ * doohickey. Returns whether it has run, so the card draws the drum only once it's needed, and
+ * whether the card is hidden under the open doohickey.
  */
 function useCardDemo(
   demo: boolean,
@@ -568,48 +571,53 @@ function useCardDemo(
   const [seen, setSeen] = useState(false)
   const [woken, setWoken] = useState(false)
   // Clicked, so the picker starts closing with the click, not a moment later once the doohickey's
-  // address has changed, and has its whole close before the card flies.
+  // address has changed; spent once it has.
   const [clicked, setClicked] = useState(false)
+  // Lifted by the flight (data-lifted on the card's link), from takeoff until it lands back.
+  const [lifted, setLifted] = useState(false)
+  const landedAt = useRef(-Infinity)
   const opened = useRouterState({
     select: (state) => state.location.pathname.startsWith('/doohickeys/'),
   })
-  // Back on the homepage, it plays again, after a rest on what was picked in the doohickey.
-  const [wasOpened, setWasOpened] = useState(opened)
-  const [returned, setReturned] = useState(false)
-  if (opened !== wasOpened) {
-    setWasOpened(opened)
-    if (!opened) {
-      setClicked(false)
-      setReturned(true)
-    }
-  }
+  if (clicked && opened) setClicked(false)
   useEffect(() => {
     const element = picture.current
-    if (!demo || !element) return
+    const link = element?.closest('a')
+    if (!demo || !element || !link) return
     const watch = new IntersectionObserver(([entry]) => setSeen(entry.isIntersecting), {
       threshold: 0.6,
     })
     watch.observe(element)
     // A click that opens the doohickey here, not one into a new tab or window.
-    const link = element.closest('a')
     const onClick = (event: MouseEvent) => {
       if (!(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) setClicked(true)
     }
-    link?.addEventListener('click', onClick)
+    link.addEventListener('click', onClick)
+    let was = link.hasAttribute('data-lifted')
+    const lift = new MutationObserver(() => {
+      const now = link.hasAttribute('data-lifted')
+      if (now === was) return
+      if (was) landedAt.current = performance.now()
+      was = now
+      setLifted(now)
+    })
+    lift.observe(link, { attributes: true, attributeFilter: ['data-lifted'] })
     return () => {
       watch.disconnect()
-      link?.removeEventListener('click', onClick)
+      lift.disconnect()
+      link.removeEventListener('click', onClick)
     }
   }, [demo, picture])
-  const running = demo && seen && !opened && !clicked && !reduceMotion
-  // Adjusted while rendering, not in an effect, so the drum is drawn on the same render.
+  const running = demo && seen && !opened && !clicked && !lifted && !reduceMotion
+  // Adjusted while rendering, not in an effect, so the drum is drawn on the same render. The
+  // demo's first move waits a moment, by which time the picker's effects have attached it.
   if (running && !woken) setWoken(true)
-  // The demo's first move waits a moment, by which time the picker's effects have attached the drum.
   useEffect(() => {
-    if (!running || !woken) return
-    return runDemo(wheels, setOpen, { returned })
-  }, [running, woken, wheels, setOpen, returned])
-  return woken
+    if (!running) return
+    // Just landed back from the doohickey ("it preserves whatever I was playing with").
+    return runDemo(wheels, setOpen, { returned: performance.now() - landedAt.current < 1000 })
+  }, [running, wheels, setOpen])
+  return { woken, hidden: opened || lifted }
 }
 
 // The open popover's glass, the site's static glass (src/lib/glass.ts), as the Pseudo Glass hero's

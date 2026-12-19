@@ -1,4 +1,6 @@
 import { smoothStep } from '#/lib/ambient-transition'
+import { randomBetween } from '#/lib/seeded-random'
+import type { Random } from '#/lib/seeded-random'
 
 // The sleep Z's: a steady stream, as the familiar sleeping "zzz" is. One Z leaves the head every
 // 1.6 to 1.9 s and floats up and to the right along the sleep's one path, drifting a little slower
@@ -7,13 +9,6 @@ import { smoothStep } from '#/lib/ambient-transition'
 // older ones higher and larger: the stream itself reads zzZ. Measured against sleeping animations
 // on LottieFiles (steady streams 0.5 to 1.2 s apart, paths 0 to 27° off vertical, near-even speed,
 // growth over the whole life). Positions are px from the avatar's centre, y down.
-
-/** A source of uniform numbers in [0, 1), as `Math.random` is; tests pass a seeded one. */
-export type Random = () => number
-
-export function randomBetween(min: number, max: number, random: Random = Math.random) {
-  return min + random() * (max - min)
-}
 
 export type SleepFlight = {
   /** When it leaves the head (performance.now() ms) and how long it floats. */

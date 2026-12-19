@@ -22,3 +22,10 @@ export function generator(seed: number) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296
   }
 }
+
+/** A source of uniform numbers in [0, 1), as `Math.random` is; tests pass a seeded one. */
+export type Random = () => number
+
+export function randomBetween(min: number, max: number, random: Random = Math.random) {
+  return min + random() * (max - min)
+}

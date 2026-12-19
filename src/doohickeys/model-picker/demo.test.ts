@@ -3,17 +3,12 @@ import { test } from 'node:test'
 
 import { gesturePath, planGesture } from '#/doohickeys/model-picker/demo'
 import type { WheelKey } from '#/doohickeys/model-picker/picker-wheels'
-
-// A seeded generator, so each run plans the same gestures.
-const seeded = (seed: number) => () => {
-  seed = (seed * 1664525 + 1013904223) % 2 ** 32
-  return seed / 2 ** 32
-}
+import { generator } from '#/lib/seeded-random'
 
 const lastRows = { lab: 2, tier: 4, version: 7, effort: 4 } satisfies Record<WheelKey, number>
 
 void test('the demo turns only wheels with room, within their rows', () => {
-  const random = seeded(7)
+  const random = generator(7)
   for (let run = 0; run < 2000; run++) {
     const rows = {
       lab: Math.floor(random() * 3),
@@ -40,7 +35,7 @@ void test('the demo plans nothing when every wheel has one row', () => {
     planGesture(
       () => 0,
       () => 0,
-      seeded(1),
+      generator(1),
     ),
     null,
   )

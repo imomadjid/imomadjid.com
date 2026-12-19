@@ -53,14 +53,13 @@ const subscribe = (listener: () => void) => {
 export const useLastPick = () => useSyncExternalStore(subscribe, snapshot, serverSnapshot)
 
 export function setLastPick(pick: Pick) {
-  last = pick
   try {
     if (kept(pick)) localStorage.setItem(key, JSON.stringify(pick))
     else localStorage.removeItem(key)
   } catch {
     // Storage off (a private window's quota, a blocked site): the pick still holds for the page.
   }
-  for (const listener of listeners) listener()
+  showPick(pick)
 }
 
 /**

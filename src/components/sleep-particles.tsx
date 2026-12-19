@@ -3,9 +3,10 @@ import type { AnimationPlaybackControls } from 'motion/react'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 
+import { randomBetween } from '#/lib/seeded-random'
 import { wallColor } from '#/lib/sunlit-scene'
 
-import { createFlight, createStream, emitEvery, flightPose, randomBetween } from './sleep-flight'
+import { createFlight, createStream, emitEvery, flightPose } from './sleep-flight'
 import type { SleepFlight } from './sleep-flight'
 
 // Each Z wears a ring in the wall's colour, so where it crosses the photo it seems to cut the photo

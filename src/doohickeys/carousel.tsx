@@ -32,28 +32,6 @@ function snapPoints(scroller: HTMLElement) {
   return cards.map((card) => Math.min(max, Math.max(0, card.offsetLeft - first)))
 }
 
-// From lg the cards fade out before the table of contents, 10rem to 12rem from the row's left. The
-// fade is a mask on each card that reaches it, positioned by `--x` (its left edge from the row's),
-// not one on the row: a masked ancestor cuts a card's own glass off from what's behind it (the
-// Model Picker's popover stopped blurring its composer), so a card clear of it has no mask at all.
-const cardSlot = tw(
-  'w-[min(22rem,calc(100vw-6rem))] snap-start lg:data-faded:[mask-image:linear-gradient(to_right,transparent_calc(10rem-var(--x)),black_calc(12rem-var(--x)))]',
-)
-const fadeEnd = 12 * 16
-
-function fadeCards(scroller: HTMLElement) {
-  for (const card of scroller.querySelectorAll<HTMLElement>('[data-snap]')) {
-    const x = card.offsetLeft - scroller.scrollLeft
-    if (x < fadeEnd) {
-      card.dataset.faded = ''
-      card.style.setProperty('--x', `${x}px`)
-    } else if ('faded' in card.dataset) {
-      delete card.dataset.faded
-      card.style.removeProperty('--x')
-    }
-  }
-}
-
 function nearest(points: number[], position: number) {
   return points.reduce((best, point) =>
     Math.abs(point - position) < Math.abs(best - position) ? point : best,
@@ -178,7 +156,6 @@ export function DoohickeyCarousel({
     const max = scroller.scrollWidth - scroller.clientWidth
     const next = { start: at <= 1, end: at >= max - 1 }
     setEdges((last) => (last.start === next.start && last.end === next.end ? last : next))
-    fadeCards(scroller)
   }, [])
 
   const stop = useCallback(() => {
@@ -348,7 +325,7 @@ export function DoohickeyCarousel({
         >
           <ul className="flex w-max gap-4 px-(--gutter) py-4">
             {items.map((item) => (
-              <li key={item.id} data-snap className={cardSlot}>
+              <li key={item.id} data-snap className="w-[min(22rem,calc(100vw-6rem))] snap-start">
                 {/* Opens the doohickey full screen at its own address, over the page
                     (src/doohickeys/view.tsx), which flies it out of the card and hides
                     the card (data-lifted) until it lands back. Not draggable, so a
@@ -384,6 +361,15 @@ export function DoohickeyCarousel({
             ))}
           </ul>
         </section>
+        {/* From lg the cards fade out before the table of contents, 10rem to 12rem: the wall's
+            colour laid over them, not a mask on the row, as a masked ancestor cuts a card's own
+            glass off from what's behind it (the Model Picker's popover stopped blurring its
+            composer). The cards' fills are translucent over that same wall, so it composites as
+            the mask did. */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-0 hidden w-48 bg-[linear-gradient(to_right,var(--wall,var(--color-surface-1))_10rem,transparent_12rem)] lg:block"
+        />
         <ProgressiveBlur toward="left" className={leftEdge} />
         <ProgressiveBlur toward="right" className={rightEdge} />
       </div>
