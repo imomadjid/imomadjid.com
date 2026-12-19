@@ -491,6 +491,21 @@ feel physical: real springs and elasticity.
     `clientHeight` reads 96, so the last row's 382 px of scroll came to 3.98 rows and a push at
     the end never counted as one. A row's scroll is now the scroll between the first row and the
     last over the rows between (`rowScroll`), exact at the ends.
+  - _A heavy detent_ (Imo: "trying to get it off of the selected row for a wheel, it seems
+    heavier, like it takes more effort ... the more it's closer to the threshold, the more it'll
+    like quickly snap back, but after going past the threshold of the heavy threshold, then it
+    should have a satisfying snap to the next row then"). The wheel no longer shows the scroll as
+    it is: leaving a row it follows one for one at first and less and less, an ease-out, so by the
+    threshold, halfway to the next snap point, the scroll has gone half a row and the wheel a
+    quarter (`held`, `holdReach`). Let go short of it and the browser's snap brings the scroll
+    back, the wheel dropping into its row quickest at the end. Past it the next row holds the
+    wheel, so it jumps the half row between on a spring with a little bounce (`catchSpring`, 0.28
+    s, bounce 0.2), ticking as it crosses, and the snap brings it home. The browser's mandatory
+    snap goes to the nearest snap point, the same threshold, so the two never disagree. The
+    spring is Motion's `followValue`, steered to each new target: `animate` started again on every
+    frame of a stretch at an end flew off to -1806 rows, each new spring taking up the velocity
+    the last had misread. While it runs, every move goes through it, so a fast scroll across rows
+    is followed smoothly and a stretch at an end starts from where it has got to.
 
 ## The drum
 
