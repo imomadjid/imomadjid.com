@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 
 import { cardOnWall, type HeroPlace } from '#/doohickeys/list'
-import { setLastPick, useLastPick } from '#/doohickeys/model-picker/last-pick'
+import { setLastPick, useHydrated, useLastPick } from '#/doohickeys/model-picker/last-pick'
 import { ClaudeMark, GeminiMark, OpenAIMark } from '#/doohickeys/model-picker/marks'
 import {
   describe,
@@ -224,6 +224,7 @@ function Picker({ interactive, grown }: { interactive: boolean; grown: MotionVal
   const [open, setOpen] = useState(false)
   // The last pick, shared with the card (`last-pick.ts`).
   const pick = useLastPick()
+  const hydrated = useHydrated()
   // Followed live: Motion's hook reads the setting once, so turning Reduce Motion on with the page
   // open left the wheels leaning.
   const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
@@ -423,8 +424,9 @@ function Picker({ interactive, grown }: { interactive: boolean; grown: MotionVal
       ) : null}
     </>
   )
-  const className =
-    'absolute flex items-center justify-center text-neutral-900 dark:text-neutral-100'
+  // Until hydration, a visitor with a kept pick (`PICK_SCRIPT`) sees the prerendered pill hidden,
+  // not `firstPick` flashing before theirs; it fades in once React has rendered the kept pick.
+  const className = `absolute flex items-center justify-center text-neutral-900 transition-opacity duration-150 dark:text-neutral-100 ${hydrated ? '' : '[:root[data-model-pick=kept]_&]:opacity-0'}`
   if (!interactive)
     return (
       <m.span className={className} style={box}>
