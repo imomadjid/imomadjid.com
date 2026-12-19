@@ -111,8 +111,8 @@ const rowScroll = (
  * first or last item there should also be a lean instead of the elastic that we made for the
  * wheel"), by how far the scroll has pushed past the end, through UIScrollView's rubber band,
  * (1 - 1 / (x c / d + 1)) d with c 0.55 and d `endReach` (rows): it holds while the fingers keep
- * pushing and goes no further than `endReach`. It springs back on `leanSpring`, with the in-list
- * lean's one bounce, once the push stops.
+ * pushing and goes no further than `endReach`. It springs back on `leanSpring`, as the in-list
+ * lean does, once the push stops.
  *
  * A wheel event has no phase, so the wheel reads one from the stream of them: a stream ends after
  * `streamGap` without an event, or turned back, and its push with it (a web page can't tell fingers
@@ -199,8 +199,13 @@ export const detentTuning = {
    * "make the popover lean 2x as far" than the first 20).
    */
   lean: 40,
-  /** The popover's spring as it follows the lean, and back as the wheel clicks on: one bounce. */
-  leanSpring: toMotion(spring(0.35, 0.5)),
+  /**
+   * The popover's spring as it follows the lean, and back as the wheel clicks on or a push lets
+   * go: no bounce, the springing back is the bounce (Imo: "the snap to the return position is
+   * already the bounce, so there shouldn't be another bounce on top"). It was 0.5, past its place
+   * by about 1 pt and back.
+   */
+  leanSpring: toMotion(spring(0.35, 0)),
   /**
    * How far the popover leans with a wheel's momentum, in rows of strain a row a second (through
    * `flungBy`'s rubber band): about 6 pt at 10 rows a second (Imo: "initially a quick lean with
@@ -600,7 +605,7 @@ export class PickerWheels {
   /**
    * Leans the popover with a wheel strained `strain` rows off its row, the way its rows go (up
    * as the strain grows, the list's later rows being lower), on `leanSpring`, so as the wheel
-   * clicks on to its next row and the strain goes, the popover springs back with a bounce.
+   * clicks on to its next row and the strain goes, the popover springs back.
    */
   private lean(strain: number) {
     const to = this.reduceMotion ? 0 : -strain * detentTuning.lean
