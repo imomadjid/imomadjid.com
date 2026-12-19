@@ -179,7 +179,9 @@ type FrameStep = { delta: number }
  * hand resting there doesn't flicker between rows, the hold lets go and the wheel snaps on to the
  * next row on `snap`, which holds it from that side. A fast scroll (`fastFrom` to `fastTo`, rows a
  * second) wears the hold away, so a flick rolls through smoothly rather than row by row. Our own,
- * by eye: no app's wheel does this.
+ * by eye: no app's wheel does this. On the dev tools DialKit's "Model picker wheels" panel changes
+ * these live (`src/dev/detent-dials.tsx`); they're read on every use, so a change takes at the next
+ * scroll.
  */
 export const detentTuning = {
   give: 0.45,
@@ -190,12 +192,6 @@ export const detentTuning = {
   /** The snap on to the next row: quick, with a touch of give (the ratchet's, notes.md). */
   snap: toMotion(spring(0.18, 0.1)),
 }
-/**
- * The hold's settings as they stand: the defaults above, which on the dev tools DialKit's "Model
- * picker wheels" panel changes live (`src/dev/detent-dials.tsx`). Read on every use, so a change
- * takes at the next scroll.
- */
-export type DetentTuning = typeof detentTuning
 /** How quickly a scroll's measured speed falls back, a time constant in ms. */
 const speedFalls = 80
 /** How far a wheel held on its row shows `off` rows of scroll off it. */
