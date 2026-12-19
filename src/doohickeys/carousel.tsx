@@ -32,6 +32,28 @@ function snapPoints(scroller: HTMLElement) {
   return cards.map((card) => Math.min(max, Math.max(0, card.offsetLeft - first)))
 }
 
+// From lg the cards fade out before the table of contents, 10rem to 12rem from the row's left. The
+// fade is a mask on each card that reaches it, positioned by `--x` (its left edge from the row's),
+// not one on the row: a masked ancestor cuts a card's own glass off from what's behind it (the
+// Model Picker's popover stopped blurring its composer), so a card clear of it has no mask at all.
+const cardSlot = tw(
+  'w-[min(22rem,calc(100vw-6rem))] snap-start lg:data-faded:[mask-image:linear-gradient(to_right,transparent_calc(10rem-var(--x)),black_calc(12rem-var(--x)))]',
+)
+const fadeEnd = 12 * 16
+
+function fadeCards(scroller: HTMLElement) {
+  for (const card of scroller.querySelectorAll<HTMLElement>('[data-snap]')) {
+    const x = card.offsetLeft - scroller.scrollLeft
+    if (x < fadeEnd) {
+      card.dataset.faded = ''
+      card.style.setProperty('--x', `${x}px`)
+    } else if ('faded' in card.dataset) {
+      delete card.dataset.faded
+      card.style.removeProperty('--x')
+    }
+  }
+}
+
 function nearest(points: number[], position: number) {
   return points.reduce((best, point) =>
     Math.abs(point - position) < Math.abs(best - position) ? point : best,
@@ -156,6 +178,7 @@ export function DoohickeyCarousel({
     const max = scroller.scrollWidth - scroller.clientWidth
     const next = { start: at <= 1, end: at >= max - 1 }
     setEdges((last) => (last.start === next.start && last.end === next.end ? last : next))
+    fadeCards(scroller)
   }, [])
 
   const stop = useCallback(() => {
@@ -319,14 +342,13 @@ export function DoohickeyCarousel({
             // Positioned, so it paints over the walls under the blurs at every width.
             'relative snap-x snap-mandatory scroll-px-(--gutter) overflow-x-auto overscroll-x-contain',
             '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
-            'lg:[mask-image:linear-gradient(to_right,transparent_10rem,black_12rem)]',
             'outline-none focus-visible:ring-1 focus-visible:ring-focus-ring focus-visible:ring-inset',
             'data-dragging:cursor-grabbing data-dragging:select-none pointer-fine:cursor-grab',
           )}
         >
           <ul className="flex w-max gap-4 px-(--gutter) py-4">
             {items.map((item) => (
-              <li key={item.id} data-snap className="w-[min(22rem,calc(100vw-6rem))] snap-start">
+              <li key={item.id} data-snap className={cardSlot}>
                 {/* Opens the doohickey full screen at its own address, over the page
                     (src/doohickeys/view.tsx), which flies it out of the card and hides
                     the card (data-lifted) until it lands back. Not draggable, so a

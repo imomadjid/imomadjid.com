@@ -525,9 +525,18 @@ function useCardDemo(
 ) {
   const [seen, setSeen] = useState(false)
   const [woken, setWoken] = useState(false)
+  // Clicked, so the picker starts closing with the click, not a moment later once the doohickey's
+  // address has changed, and has its whole close before the card flies.
+  const [clicked, setClicked] = useState(false)
   const opened = useRouterState({
     select: (state) => state.location.pathname.startsWith('/doohickeys/'),
   })
+  // Back on the homepage, it plays again.
+  const [wasOpened, setWasOpened] = useState(opened)
+  if (opened !== wasOpened) {
+    setWasOpened(opened)
+    if (!opened) setClicked(false)
+  }
   useEffect(() => {
     const element = picture.current
     if (!demo || !element) return
@@ -535,9 +544,18 @@ function useCardDemo(
       threshold: 0.6,
     })
     watch.observe(element)
-    return () => watch.disconnect()
+    // A click that opens the doohickey here, not one into a new tab or window.
+    const link = element.closest('a')
+    const onClick = (event: MouseEvent) => {
+      if (!(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) setClicked(true)
+    }
+    link?.addEventListener('click', onClick)
+    return () => {
+      watch.disconnect()
+      link?.removeEventListener('click', onClick)
+    }
   }, [demo, picture])
-  const running = demo && seen && !opened && !reduceMotion
+  const running = demo && seen && !opened && !clicked && !reduceMotion
   // Adjusted while rendering, not in an effect, so the drum is drawn on the same render.
   if (running && !woken) setWoken(true)
   // The demo's first move waits a moment, by which time the picker's effects have attached the drum.
