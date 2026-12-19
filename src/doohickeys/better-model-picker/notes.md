@@ -555,13 +555,37 @@ feel physical: real springs and elasticity.
     of scrolling up or down, the whole glass popover should slightly go in that direction, up or
     down, and then when it goes to the next position, it should bounce back"; and of a bounce on
     the wheel's own snap, "maybe with that dont need the wheel bounce"). While a wheel strains
-    off its row the whole popover goes the way its rows go, 20 pt a row of strain (`lean`), so
+    off its row the whole popover goes the way its rows go, 20 pt a row of strain (`lean`; then 40, Imo: "make the popover lean 2x as far"), so
     about 3 pt by the breakaway, following on a spring (`leanSpring`, 0.35 s, bounce 0.5); as the
     wheel clicks on to its next row the strain goes and the popover springs back with one bounce.
     None while clicked on, on a flick (the hold has worn away) or with reduced motion. Measured in
     Chromium with the tier scroller stepped slowly: out to 2.7 pt up by the breakaway, and back
     over about 150 ms past its place by 0.2 pt at the spring's 0.35 bounce, which looked too
     little to read as a bounce, so 0.5.
+  - _At the ends, the popover leans instead_ (Imo: "if its like the first or last item there
+    should also be a lean instead of the elastic that we made for the wheel"). The stretch past an
+    end keeps its push and its bounce (`wheeled`), but the wheel stays on its end row and the
+    popover leans with it at once, at the same 40 pt a row (`leanWith`). Measured in Chromium with
+    synthetic gestures at Haiku and Mythos: 4.3 to 4.8 pt for a slow 400 px push and 9.1 pt for
+    a 900 px flick, back over about 0.5 s with nothing past its place but 0.02 pt.
+  - _A review of the motion_, by a second agent measuring frame by frame in Chromium, found five
+    things fixed here without changing the feel:
+    - The hold came and went with the scroll's speed in a single frame: a slow drag that sped up
+      jumped the wheel 0.29 row, and one that paused and went on, 0.2. Now anything the wheel
+      shows that the scroll didn't make, the click on to a row and the hold changing alike, goes
+      through the snap's spring (`snapBy`, with `lastHold`). The same drags now move it at most
+      0.03 row a frame before the click.
+    - A lab landing while the tier was being dragged rolled the tier back a row under the drag;
+      now a wheel being turned keeps its place and only fades its new list in (`show`).
+    - A drag that caught a wheel rolling to a pick started from the row it was leaving and broke
+      away at once; now it starts from where the roll had it, at the roll's speed (`begin`).
+    - A turn ending mid-snap waited for the snap and came back to end; now the snap lands the
+      wheel on its own, a turn ending leaves it to (`land`, `stopTurning`'s `place`).
+    - The end of a stretch dropped a snap still going; it now carries it (`settle`).
+  - _No shiver as it settles_ (Imo: "also check if theres a shiver on settle"): through the same
+    gestures the wheel never turned back on itself bar the snap's own 0.001 row past its row, and
+    the popover went past its place once, the lean's one bounce (0.8 pt after a click on), and
+    then 0.08 pt back, out of sight.
 
 ## The drum
 
