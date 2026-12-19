@@ -131,6 +131,11 @@ const rubberBand = (x: number, d: number) => Math.sign(x) * d * (1 - 1 / (Math.a
  */
 const endReach = 0.25
 /**
+ * How long a flick's momentum leans the popover past an end before it springs back, in ms: a bump
+ * out on the quicker spring and straight home. Our own, by eye.
+ */
+const endBounce = 150
+/**
  * The popover's lean, in rows of strain, with a wheel turning at `speed` rows a second, through the
  * rubber band to the same `endReach`: `detentTuning.momentumLean` rows a row a second at first,
  * less and less as it goes.
@@ -1144,13 +1149,16 @@ export class PickerWheels {
         window.clearTimeout(endLean)
         endLean = window.setTimeout(release, streamGap)
       }
-      // The stream past the end is over: the popover springs back.
-      const release = () => {
+      // The stream past the end is over: the popover springs back, on the quicker spring after a
+      // flick's bounce.
+      const release = (flung = false) => {
         window.clearTimeout(endLean)
-        if (endLean) this.lean(0, key)
+        if (endLean) this.lean(0, key, flung)
         endLean = 0
         pushed = 0
       }
+      // Whether this stream's momentum has bounced off the end already.
+      let bounced = false
       const ended = () => {
         window.clearTimeout(quiet)
         if (!this.turning.has(key)) return
@@ -1320,6 +1328,7 @@ export class PickerWheels {
           biggest = 0
           letGo = false
           streamSpeed = 0
+          bounced = false
           release()
         }
         streamAt = event.timeStamp
@@ -1333,6 +1342,7 @@ export class PickerWheels {
           letGo = false
           biggest = 0
           pushed = 0
+          bounced = false
         }
         last = pixels
         biggest = Math.max(biggest, pixels)
@@ -1348,13 +1358,22 @@ export class PickerWheels {
         if (shrinking >= fadeRun && pixels < fadeTo * biggest) letGo = true
         if (this.reduceMotion) return
         if (way > 0 ? scroller.scrollTop < range - 1 : scroller.scrollTop > 1) return
-        // Fingers lean it by how far they've pushed; momentum, by how fast it's still going, so a
-        // flick into the end leans and eases back as its momentum dies, rather than at once.
-        if (letGo) this.lean(way * Math.abs(flungBy(streamSpeed)), key, true)
-        else {
-          pushed += rows
-          this.lean(way * rubberBand(pushed * 0.55, endReach), key)
+        // Fingers lean it by how far they've pushed, and it holds while they push. Momentum bounces
+        // it once, as far as it was going fast, and springs straight back (`endBounce`), the rest
+        // of the momentum let go by: leaning with the momentum's speed as it died, it took over a
+        // second to come home (Imo: "the momentum of the popover lean is still too mushy ... should
+        // we add a cap or something?").
+        if (letGo) {
+          if (bounced) return
+          bounced = true
+          const out = Math.max(Math.abs(flungBy(streamSpeed)), rubberBand(pushed * 0.55, endReach))
+          this.lean(way * out, key, true)
+          window.clearTimeout(endLean)
+          endLean = window.setTimeout(() => release(true), endBounce)
+          return
         }
+        pushed += rows
+        this.lean(way * rubberBand(pushed * 0.55, endReach), key)
         leanPastEnd()
       }
       scroller.addEventListener('scroll', scrolled, { passive: true })
