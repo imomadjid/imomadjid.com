@@ -24,7 +24,11 @@ const detentControls = {
   fastFrom: [defaults.fastFrom, 0, 20, 0.5],
   fastTo: [defaults.fastTo, 1, 40, 0.5],
   /** How much scroll a row takes, in rows' height: the distance a hand goes to change rows. */
-  scrollPerRow: [defaults.scrollPerRow, 1, 6, 0.1],
+  scrollPerRow: [defaults.scrollPerRow, 1, 8, 0.1],
+  /** How far the popover leans with a strained wheel, in points a row of strain. */
+  lean: [defaults.lean, 0, 60, 1],
+  /** The popover's spring as it leans and springs back. */
+  leanSpring: defaults.leanSpring,
 } satisfies DialConfig
 
 /** DialKit's spring control can switch to an easing; the snap stays a spring. */
@@ -39,14 +43,20 @@ const asSpring = (motion: TransitionConfig) =>
  * Persisted, so a tuning survives a reload.
  */
 export function DetentDials() {
-  const { give, reach, breakaway, snap, fastFrom, fastTo, scrollPerRow } = useDialKit(
-    'Model picker wheels',
-    detentControls,
-    { persist: true },
-  )
+  const { give, reach, breakaway, snap, fastFrom, fastTo, scrollPerRow, lean, leanSpring } =
+    useDialKit('Model picker wheels', detentControls, { persist: true })
   useLayoutEffect(() => {
-    Object.assign(detentTuning, { give, reach, breakaway, fastFrom, fastTo, snap: asSpring(snap) })
-  }, [give, reach, breakaway, snap, fastFrom, fastTo])
+    Object.assign(detentTuning, {
+      give,
+      reach,
+      breakaway,
+      fastFrom,
+      fastTo,
+      snap: asSpring(snap),
+      lean,
+      leanSpring: asSpring(leanSpring),
+    })
+  }, [give, reach, breakaway, snap, fastFrom, fastTo, lean, leanSpring])
   // The scrollers' spacing is layout, so it goes through a CSS variable rather than the object.
   useLayoutEffect(() => {
     const root = document.documentElement.style

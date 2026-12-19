@@ -201,6 +201,15 @@ export const detentTuning = {
    * far a hand has to go. Six, Imo's by feel ("6 feels nice"); it was two.
    */
   scrollPerRow: 6,
+  /**
+   * How far the whole popover leans with a wheel strained off its row, in points a row of strain
+   * (Imo: "when we are attempting to scroll with the effort ... the whole glass popover should
+   * slightly go in that direction, up or down, and then when it goes to the next position, it
+   * should bounce back"): about 3 pt by the breakaway, where the strain is 0.14 row.
+   */
+  lean: 20,
+  /** The popover's spring as it follows the lean, and back as the wheel clicks on: one bounce. */
+  leanSpring: toMotion(spring(0.35, 0.5)),
 }
 /** How quickly a scroll's measured speed falls back, a time constant in ms. */
 const speedFalls = 80
@@ -264,6 +273,8 @@ type Options = {
   shift: MotionValue<number>
   /** A scroll has picked `pick`: the picker shows it (`show`). */
   onPick: (pick: Pick) => void
+  /** How far the popover leans with a wheel strained off its row, in points down (`lean`). */
+  leaned: MotionValue<number>
 }
 
 type Elements = {
@@ -363,6 +374,9 @@ export class PickerWheels {
   private anchor: { key: WheelKey; share: number; at: number } | null = null
   /** Where the pointer was across the window last, in CSS px. */
   private pointerX = 0
+  /** Where the popover's lean is going, and the spring taking it there. */
+  private leanTo = 0
+  private leaning: AnimationPlaybackControls | undefined
   /**
    * Each text wheel's rows' widths, in points (`rows`), and, from the list before it, the width it
    * showed and whether it had any rows: `morph` (0 to 1) goes from that width to this list's.
@@ -576,6 +590,19 @@ export class PickerWheels {
   }
 
   /**
+   * Leans the popover with a wheel strained `strain` rows off its row, the way its rows go (up
+   * as the strain grows, the list's later rows being lower), on `leanSpring`, so as the wheel
+   * clicks on to its next row and the strain goes, the popover springs back with a bounce.
+   */
+  private lean(strain: number) {
+    const to = this.reduceMotion ? 0 : -strain * detentTuning.lean
+    if (to === this.leanTo) return
+    this.leanTo = to
+    this.leaning?.stop()
+    this.leaning = animate(this.options.leaned, to, detentTuning.leanSpring)
+  }
+
+  /**
    * Puts `key`'s scroller on its picked row at once, unless a scroll is turning it, so the next
    * scroll starts from the row the wheel shows or is rolling to.
    */
@@ -735,6 +762,7 @@ export class PickerWheels {
   setState(open: boolean, reduceMotion: boolean) {
     this.open = open
     if (!open) this.anchor = null
+    if (!open) this.lean(0)
     this.reduceMotion = reduceMotion
     for (const key of wheelKeys) this.reveal(key)
     this.bendTo()
@@ -1038,6 +1066,7 @@ export class PickerWheels {
         snapping = undefined
         going?.stop()
         snap.jump(0)
+        this.lean(0)
       }
       // The wheel stream: which way, when its last event came, its last event's size, how many
       // events in a row have been no bigger than the one before, its biggest, and whether it has
@@ -1139,6 +1168,8 @@ export class PickerWheels {
         target = next.shown
         const snapped = next.held.row !== held.row
         held = next.held
+        // The popover leans with the strain, none while the wheel is clicked on to its row.
+        this.lean(held.lock ? 0 : strained(raw - held.row) * hold)
         if (snapped) {
           // The hold let go: the wheel snaps from where it showed on to the next row's middle.
           // A snap caught by the next goes on at the speed it had, so a quick run of them rolls on
