@@ -631,6 +631,38 @@ feel physical: real springs and elasticity.
     had a bounce of 0.5, so the popover went past its place by about 1 pt and came back; it's 0
     now (`leanSpring`), so it springs straight home, the wheel's click and the springing back
     being the bounce.
+  - _The final motion review_ (Imo: "fire up a team of motion reviewers to do the final checks
+    ... and then checking if there's anything we can simplify", and later, "I am fine and okay
+    with having to do big rewrites for the motion again, as long as all of the cases and all of
+    the little intricacies of the motion are still preserved"). Three reviewers measured it frame
+    by frame; none found a rewrite that beat local fixes. What changed:
+    - _A flick's lean lingers._ As a flick slowed from about 6 to 3 rows a second, its momentum
+      lean faded before the hold's strain came in, and a click on to a row on the way left nothing:
+      the lean dipped to 0.1 to 0.8 pt, then leaned again. It now keeps a floor that eases off
+      over 0.4 s (`lingerFor`), fed only while the hold is under half there, so slow drags'
+      strain and click are as they were. Measured: the dip now stays at 1.7 to 2.5 pt, the peaks
+      unchanged; 1, 2 and 3 rows a second drags still lean 5.0, 4.0 and 2.8 pt before the click.
+    - _Resting after a fast drag holds again._ With no more scroll events the speed never fell,
+      so the wheel was left a third of the way to its next row, barely held. Once the scroll
+      stalls (`scrollStall`) it's held again through the snap's spring: resting at 1.46 rows the
+      wheel shows 1.12 and the popover leans 4.9 pt, as a slow drag there would.
+    - _No lurch as the fingers lift._ The browser's snap brings the scroll back at up to 4 rows a
+      second, which wore the hold away, so the wheel jerked away from its row by up to a sixth of
+      a row for a frame. A scroll coming back to the row it's held on is now held fully
+      (`returning`): no backward frames.
+    - _The lean belongs to the wheel that made it_ (`leanBy`): one wheel's turn landing no longer
+      drops another's lean, and closed, the popover never leans, so closing mid-strain springs it
+      home even while the scroll is still ending.
+    - _Reduce Motion is followed live_: Motion's hook read it once, so turning it on with the page
+      open left the wheels leaning.
+    - Simpler, frame for frame the same: one `rubberBand(x, d)` for the strain, the push past an
+      end and the momentum lean; the end lean's flag and its release timer are one; the tick and
+      the live pick share the click's one condition.
+  - _Scroll Per Row back to three_ (Imo: "Remember when we had that row things, the row animation
+    to make it heavy set to 6? Let's set it to 3"). A row now takes three rows' height of scroll,
+    half what it did, so the heavy hold and the click come twice as soon under the fingers. The
+    speeds that wear the hold away are in the wheel's rows a second, so they hold as they were,
+    but a flick now covers twice the rows for the same hand.
 
 ## The drum
 

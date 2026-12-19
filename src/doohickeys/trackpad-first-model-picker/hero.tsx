@@ -1,12 +1,4 @@
-import {
-  LazyMotion,
-  animate,
-  domAnimation,
-  m,
-  useMotionValue,
-  useReducedMotion,
-  useTransform,
-} from 'motion/react'
+import { LazyMotion, animate, domAnimation, m, useMotionValue, useTransform } from 'motion/react'
 import type { MotionStyle, MotionValue } from 'motion/react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
@@ -39,6 +31,7 @@ import {
   wheelRow,
 } from '#/doohickeys/trackpad-first-model-picker/scene'
 import { glassSurface } from '#/lib/glass'
+import { useMediaQuery } from '#/lib/media-query'
 import { spring, toMotion } from '#/lib/transition'
 import { tw } from '#/lib/tw'
 
@@ -233,7 +226,9 @@ function useBox(
 function Picker({ interactive, grown }: { interactive: boolean; grown: MotionValue<number> }) {
   const [open, setOpen] = useState(false)
   const [pick, setPick] = useState(firstPick)
-  const reduceMotion = useReducedMotion() ?? false
+  // Followed live: Motion's hook reads the setting once, so turning Reduce Motion on with the page
+  // open left the wheels leaning.
+  const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
   const slid = useMotionValue(0)
   const contentWidth = useMotionValue<number>(popoverContent.width)
   const shift = useMotionValue(0)
@@ -502,8 +497,8 @@ type WheelScrollerProps = {
  * much scroll. It is one snap point tall, so its scroll in snap points is the wheel's position, which
  * `PickerWheels` follows. The browser does the rest: the trackpad's momentum, a mouse wheel's
  * notches, the snap once a scroll ends, and keeping a scroll on the wheel it started on. At its ends
- * it stops dead and scrolls nothing else (`overscroll-none`), and `PickerWheels` stretches the
- * wheel by the wheel events that push on; a touch, which sends none, gets the platform's own
+ * it stops dead and scrolls nothing else (`overscroll-none`), and `PickerWheels` leans the
+ * popover by the wheel events that push on; a touch, which sends none, gets the platform's own
  * overscroll there instead (`overscroll-contain` for a coarse pointer).
  * It takes no pointer while the picker is closed, so a scroll over the pill scrolls the page. Its
  * reach stays two rows' pitch tall whatever the spacing (clipped, which clips the pointer too), so
