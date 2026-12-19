@@ -207,9 +207,10 @@ function useBox(
     width: useTransform(width, pt),
     height: useTransform(height, pt),
     left: useTransform([width, middle], ([w, x]: number[]) => pt(x - w / 2)),
-    top: useTransform([height, slid, leaned], ([h, s, l]: number[]) =>
-      pt(pillBottom - h + s * slideBy + l),
-    ),
+    top: useTransform([height, slid], ([h, s]: number[]) => pt(pillBottom - h + s * slideBy)),
+    // The lean moves it, not its layout: a transform moves by fractions of a pixel, where the
+    // top was rounded to whole ones, 1 pt steps in Imo's recording of a lean.
+    y: useTransform(leaned, pt),
     borderRadius: useTransform(grown, (g) => pt(mix(picker.height / 2, popover.radius, g))),
   }
 }
