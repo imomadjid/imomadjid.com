@@ -6,7 +6,7 @@ import type { PickerWheels, WheelKey } from '#/doohickeys/model-picker/picker-wh
  * and go through randomly ... randomized in whether it's slow or fast, so it seems super organic and
  * natural"). No cursor: the wheels' own hold, click and lean show the scroll. Each gesture is fed
  * into the wheel's real motion as a scroll would be (`PickerWheels.drive`), so it strains, clicks
- * on and leans as a hand's does, and stopping lands the wheel on its nearest row and closes.
+ * on and leans as a hand's does, and stopping drops a turn under way and closes.
  */
 
 export type Random = () => number
@@ -100,7 +100,8 @@ export function gesturePath(gesture: Gesture, from: number) {
 
 /**
  * Runs the demo on `wheels`, opening and closing the picker through `setOpen`, until stopped:
- * stopping closes it at once and lands a wheel mid-turn on its nearest row. `returned`: back from
+ * stopping closes it at once, and a wheel mid-turn rolls back to its row, picking nothing, so the
+ * pick it leaves is the last one shown. `returned`: back from
  * the open doohickey, it first rests a while on what the visitor picked there ("it preserves
  * whatever I was playing with ... But naturally it starts the looping animation").
  */
@@ -121,36 +122,23 @@ export function runDemo(
     })
   const nextFrame = () => new Promise<number>((done) => requestAnimationFrame(done))
 
-  // Feeds a gesture to its wheel a frame at a time; stopped, it eases to the nearest row and ends.
+  // Feeds a gesture to its wheel a frame at a time; stopped, `wheels.halt` drops it.
   const perform = async (gesture: Gesture) => {
     const drive = wheels.drive(gesture.key)
     if (!drive) return
     const from = Math.round(wheels.rowOf(gesture.key))
     const path = gesturePath(gesture, from)
     const start = performance.now()
-    let top = from
     for (;;) {
       const now = await nextFrame()
-      if (!live) break
+      if (!live) return
       const at = path(now - start)
-      top = at.top
-      drive.scroll(top)
+      drive.scroll(at.top)
       if (at.done) {
-        drive.end(top)
+        drive.end(at.top)
         return
       }
     }
-    const landing = Math.round(top)
-    const leaving = top
-    const windStart = performance.now()
-    for (;;) {
-      const u = (performance.now() - windStart) / 140
-      top = u >= 1 ? landing : leaving + (landing - leaving) * easeInOut(u)
-      drive.scroll(top)
-      if (u >= 1) break
-      await nextFrame()
-    }
-    drive.end(landing)
   }
 
   const loop = async () => {
@@ -191,6 +179,7 @@ export function runDemo(
     live = false
     for (const timer of timers) window.clearTimeout(timer)
     timers.clear()
+    wheels.halt()
     wheels.point(null)
     setOpen(false)
   }
