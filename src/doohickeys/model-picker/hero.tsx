@@ -4,11 +4,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 
 import { cardOnWall, type HeroPlace } from '#/doohickeys/list'
+import { setLastPick, useLastPick } from '#/doohickeys/model-picker/last-pick'
 import { ClaudeMark, GeminiMark, OpenAIMark } from '#/doohickeys/model-picker/marks'
 import {
   describe,
   effortOf,
-  firstPick,
   itemsOf,
   labs,
   tierOf,
@@ -221,7 +221,8 @@ function useBox(
  */
 function Picker({ interactive, grown }: { interactive: boolean; grown: MotionValue<number> }) {
   const [open, setOpen] = useState(false)
-  const [pick, setPick] = useState(firstPick)
+  // The last pick, shared with the card (`last-pick.ts`).
+  const pick = useLastPick()
   // Followed live: Motion's hook reads the setting once, so turning Reduce Motion on with the page
   // open left the wheels leaning.
   const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
@@ -249,7 +250,7 @@ function Picker({ interactive, grown }: { interactive: boolean; grown: MotionVal
   })
   const hovered = useRef(false)
   const [wheels] = useState(
-    () => new PickerWheels({ grown, contentWidth, shift, leaned, onPick: setPick }),
+    () => new PickerWheels({ grown, contentWidth, shift, leaned, onPick: setLastPick }),
   )
 
   useEffect(() => {
@@ -279,8 +280,8 @@ function Picker({ interactive, grown }: { interactive: boolean; grown: MotionVal
     })
   }, [interactive, wheels])
 
-  // In the card, which nothing picks in, the pill fits its content as the DOM lays it out once the
-  // font has loaded.
+  // In the card, which nothing picks in, the pill fits its content (the last pick) as the DOM lays
+  // it out once the font has loaded.
   useEffect(() => {
     if (interactive) return
     let live = true
@@ -292,7 +293,7 @@ function Picker({ interactive, grown }: { interactive: boolean; grown: MotionVal
     return () => {
       live = false
     }
-  }, [interactive, contentWidth])
+  }, [interactive, contentWidth, pick])
 
   useEffect(() => {
     if (!interactive) return
