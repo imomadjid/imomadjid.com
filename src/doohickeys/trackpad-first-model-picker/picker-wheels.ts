@@ -1158,7 +1158,18 @@ export class PickerWheels {
           quiet = window.setTimeout(ended, scrollQuiet)
         }
         begin()
-        const raw = top / rowScroll(scroller)
+        // A touch past an end: iOS Safari rubber-bands the scroller itself (`overscroll-contain` for
+        // a coarse pointer) and reports a scroll before its start or past its end while it's
+        // stretched. Read as rows, that broke the hold away on to a row before the first, a click
+        // and a blank row halfway through the stretch and another click as it sprang back, and its
+        // quick spring back read as a flick, throwing the lean the other way (Imo, on his iPhone: "I
+        // hear 2 clicks ... whenever I scroll down like 50% down ... I hear a click, and then when I
+        // release my finger I hear another click"). The wheel reads the scroll held to its ends,
+        // and what's past them leans the popover, as a trackpad's push past an end does.
+        const unit = rowScroll(scroller)
+        const endRow = Math.max(scroller.scrollHeight - scroller.clientHeight, 0) / unit
+        const raw = Math.min(Math.max(top / unit, 0), endRow)
+        const over = top / unit - raw
         // The scroll's speed, rows a second: up at once with a quicker event, so a sudden fast
         // move lets go straight away, and down over about 80 ms, so a slowing one is held again
         // gradually rather than flickering between held and let go from one event to the next.
@@ -1225,6 +1236,10 @@ export class PickerWheels {
           lingerAt = at
           lingerWay = scrollWay
         }
+        if (over !== 0) {
+          leanRows = rubberBand(over * 0.55, endReach)
+          linger = 0
+        }
         this.lean(leanRows, key)
         // A scroll that stops without ending (fingers resting, or at an end, where the scroller
         // can't go) sends no more events: its speed goes, and the strain stays, held again: after a
@@ -1232,6 +1247,9 @@ export class PickerWheels {
         window.clearTimeout(stalled)
         stalled = window.setTimeout(() => {
           linger = 0
+          // A finger resting on a stretch past an end sends nothing more: the lean holds, and
+          // follows the stretch back as it springs back.
+          if (over !== 0) return
           if (lastHold < 1 && !this.reduceMotion && this.turning.has(key)) {
             const now = scroller.scrollTop / rowScroll(scroller)
             const was = heldOn(now, held, lastHold)

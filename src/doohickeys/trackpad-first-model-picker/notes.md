@@ -667,6 +667,18 @@ feel physical: real springs and elasticity.
     hold's settings were tuned live in DialKit's "Model picker wheels" panel; they're now plain
     values in `detentTuning`, and the panel, its CSS variable for the scroll a row takes and
     `src/dev/detent-dials.tsx` are gone. Values saved in a browser from the panel no longer apply.
+  - _A touch past an end_ (Imo, on his iPhone, dragging the first row a long way down: "I hear 2
+    clicks ... whenever I scroll down like 50% down ... I hear a click, and then when I release my
+    finger I hear another click"). Recorded, the wheel went to a blank row above the first halfway
+    through the drag and back as he let go, and the popover jumped. iOS Safari rubber-bands the
+    scroller itself and reports a scroll before its start while it's stretched, which the wheel
+    read as rows: the hold broke away on to a row that isn't there, clicked, and clicked again as
+    the stretch sprang back, whose speed read as a flick and threw the lean the other way. The
+    wheel now reads the scroll held to its ends, and the stretch past them leans the popover
+    through the same rubber band as a trackpad's push (`rubberBand`, up to `endReach`), holding
+    while the finger rests and following the stretch back. Simulated in Chromium with a scroll
+    taken 1.2 rows before the start and back: no click, the wheel on its first row throughout, the
+    lean out to 7.2 pt and back to 0.
 
 ## The drum
 
