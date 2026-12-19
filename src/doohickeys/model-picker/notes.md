@@ -1025,3 +1025,7 @@ feel physical: real springs and elasticity.
 - The first tick in Safari.
 - Whether the drum should bend in on hover, before any scroll (a one-line change).
 - A keyboard way to turn the wheels, if that decision changes.
+
+## No flash of the default pick on reload
+
+Imo: "it seems when i reload, it briefly flashes the opus 5.5 one if i have it on another model". The page is prerendered with `firstPick`, so a returning visitor saw Opus 5.5 · Medium until React hydrated and swapped in their kept pick. Now the pick is kept in storage only while it differs from `firstPick`, and a tiny script in the head (`PICK_SCRIPT`, `pick-script.ts`) marks the document when it's there. The pill stays hidden until hydration renders the kept pick, then fades in over 150 ms. A first visit, or a visitor on the default, sees the prerendered pill straight away.

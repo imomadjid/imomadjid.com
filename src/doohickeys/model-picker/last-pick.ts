@@ -2,14 +2,15 @@ import { useSyncExternalStore } from 'react'
 
 import { firstPick, labs } from '#/doohickeys/model-picker/models'
 import type { Pick } from '#/doohickeys/model-picker/models'
+import { pickKey as key } from '#/doohickeys/model-picker/pick-script'
 
 /**
  * The model last picked, shared by every picker on the page and kept in this browser, so the
  * homepage card shows what was picked in the open doohickey, and the two match as it flies between
  * them (Imo: "Make whatever the last selection is basically the same thing that's in the landing
- * thumbnail"). The prerendered page, and a first visit, show `firstPick`.
+ * thumbnail"). The prerendered page, and a first visit, show `firstPick`. A pick other than that is
+ * kept under `pickKey`, which the head's `PICK_SCRIPT` checks to hide the pill until hydration.
  */
-const key = 'model-picker:pick'
 const listeners = new Set<() => void>()
 let last: Pick | undefined
 
@@ -30,6 +31,18 @@ function read(): Pick {
 
 const snapshot = () => (last ??= read())
 const serverSnapshot = () => firstPick
+/** Whether a pick should hide the prerendered pill until hydration: anything but `firstPick`. */
+const kept = (pick: Pick) =>
+  pick.lab !== firstPick.lab ||
+  pick.tier !== firstPick.tier ||
+  pick.version !== firstPick.version ||
+  pick.effort !== firstPick.effort
+
+/** False on the server and through hydration, true once the client has rendered its own pick. */
+export const useHydrated = () => useSyncExternalStore(subscribe, hydrated, unhydrated)
+const hydrated = () => true
+const unhydrated = () => false
+
 const subscribe = (listener: () => void) => {
   listeners.add(listener)
   return () => {
@@ -42,7 +55,8 @@ export const useLastPick = () => useSyncExternalStore(subscribe, snapshot, serve
 export function setLastPick(pick: Pick) {
   last = pick
   try {
-    localStorage.setItem(key, JSON.stringify(pick))
+    if (kept(pick)) localStorage.setItem(key, JSON.stringify(pick))
+    else localStorage.removeItem(key)
   } catch {
     // Storage off (a private window's quota, a blocked site): the pick still holds for the page.
   }

@@ -5,6 +5,7 @@ import { useEffect } from 'react'
 import type { ReactNode } from 'react'
 
 import { BrowserEscape } from '#/components/browser-escape'
+import { PICK_SCRIPT } from '#/doohickeys/model-picker/pick-script'
 import { overlayLayerId } from '#/lib/dialog-layer'
 import { ShapeProvider } from '#/lib/shape-context'
 import { startSounds } from '#/lib/sound'
@@ -63,6 +64,8 @@ function RootDocument({ children }: { children: ReactNode }) {
         {/* Sets the theme before the first paint. Rendered on the server only, it removes itself
             once it has run, so the client has nothing to hydrate against. */}
         <ScriptOnce>{THEME_SCRIPT}</ScriptOnce>
+        {/* Hides the model picker's prerendered pill until hydration when a pick is kept. */}
+        <ScriptOnce>{PICK_SCRIPT}</ScriptOnce>
         <HeadContent />
       </head>
       <body className="bg-surface-1 text-neutral-950 dark:text-neutral-50">
