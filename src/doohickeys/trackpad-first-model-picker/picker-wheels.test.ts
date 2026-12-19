@@ -1,7 +1,12 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 
-import { detent, heldOn, holdAt, widthAt } from '#/doohickeys/better-model-picker/picker-wheels'
+import {
+  detent,
+  heldOn,
+  holdAt,
+  widthAt,
+} from '#/doohickeys/trackpad-first-model-picker/picker-wheels'
 
 void test('a wheel is as wide as its row at rest, and goes between two rows as it turns', () => {
   const rows = [40, 100, 60]

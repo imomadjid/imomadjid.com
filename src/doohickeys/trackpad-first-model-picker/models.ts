@@ -1,5 +1,5 @@
 /**
- * What the Better Model Picker picks from (src/doohickeys/better-model-picker/hero.tsx): each lab's
+ * What the Trackpad-first Model Picker picks from (src/doohickeys/trackpad-first-model-picker/hero.tsx): each lab's
  * tiers, each tier's versions (newest first), and each version's effort levels (most at the top)
  * and its default, read from the labs' own docs in December 2026. Deprecated models are left out,
  * and so are models with no tier to file them under. Every list is top to bottom as a wheel shows

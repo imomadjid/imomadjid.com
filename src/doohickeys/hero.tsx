@@ -1,6 +1,6 @@
-import { ModelPickerScene } from '#/doohickeys/better-model-picker/hero'
 import type { Doohickey, HeroPlace } from '#/doohickeys/list'
 import { ComposerScene } from '#/doohickeys/pseudo-glass/composer'
+import { ModelPickerScene } from '#/doohickeys/trackpad-first-model-picker/hero'
 
 /**
  * A doohickey's hero, the picture its card, its open card, a direct visit's cover and its social

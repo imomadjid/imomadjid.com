@@ -12,7 +12,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 
 import { DetentDials } from '#/dev/detent-dials'
-import { ClaudeMark, GeminiMark, OpenAIMark } from '#/doohickeys/better-model-picker/marks'
+import { cardOnWall, type HeroPlace } from '#/doohickeys/list'
+import { ClaudeMark, GeminiMark, OpenAIMark } from '#/doohickeys/trackpad-first-model-picker/marks'
 import {
   describe,
   effortOf,
@@ -21,10 +22,10 @@ import {
   labs,
   tierOf,
   versionOf,
-} from '#/doohickeys/better-model-picker/models'
-import type { LabId } from '#/doohickeys/better-model-picker/models'
-import { detentTuning, PickerWheels } from '#/doohickeys/better-model-picker/picker-wheels'
-import type { WheelKey } from '#/doohickeys/better-model-picker/picker-wheels'
+} from '#/doohickeys/trackpad-first-model-picker/models'
+import type { LabId } from '#/doohickeys/trackpad-first-model-picker/models'
+import { detentTuning, PickerWheels } from '#/doohickeys/trackpad-first-model-picker/picker-wheels'
+import type { WheelKey } from '#/doohickeys/trackpad-first-model-picker/picker-wheels'
 import {
   attach,
   fitted,
@@ -36,8 +37,7 @@ import {
   prompt,
   send,
   wheelRow,
-} from '#/doohickeys/better-model-picker/scene'
-import { cardOnWall, type HeroPlace } from '#/doohickeys/list'
+} from '#/doohickeys/trackpad-first-model-picker/scene'
 import { glassSurface } from '#/lib/glass'
 import { spring, toMotion } from '#/lib/transition'
 import { tw } from '#/lib/tw'
@@ -45,7 +45,7 @@ import { tw } from '#/lib/tw'
 // The hold on a row is tuned in DialKit on the dev tools; production keeps its defaults.
 const DetentTuning = import.meta.env.DEV_TOOLS ? DetentDials : () => null
 
-// One point of the drawing (src/doohickeys/better-model-picker/scene.ts): the composer's right side
+// One point of the drawing (src/doohickeys/trackpad-first-model-picker/scene.ts): the composer's right side
 // across the middle of its box, or smaller where a short box couldn't hold the composer's height.
 const pointSize = `min(calc(100cqw / ${fitted.width}), calc(100cqh / ${fitted.height}))`
 const pt = (value: number) => `calc(${value} * var(--pt))`
@@ -60,7 +60,7 @@ const frameStyle: CSSProperties & { '--pt': string } = {
 }
 
 /**
- * The Better Model Picker doohickey's hero: the model picker, the one real control, beside the send
+ * The Trackpad-first Model Picker doohickey's hero: the model picker, the one real control, beside the send
  * button of an AI chat composer drawn in faint outline, as the Pseudo Glass hero draws its phone.
  * The picker stands in the middle of the box and the composer runs off to the left, fading out. The
  * card and the open card both show it, and it flies between them as a shared element; in the card

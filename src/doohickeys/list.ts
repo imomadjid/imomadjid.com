@@ -68,12 +68,12 @@ const drafts: readonly Doohickey[] = [
   // A model picker for an AI composer; for now its card holds the closed picker (the lab's logo,
   // the model and its thinking level) in a composer drawn in outline (ModelPickerScene).
   {
-    id: 'better-model-picker',
-    name: 'Better Model Picker',
+    id: 'trackpad-first-model-picker',
+    name: 'Trackpad-first Model Picker',
     description:
       'A model picker for AI chat composers, showing the lab, the model and its thinking level in one control.',
     cardAlt:
-      'An AI chat composer whose model picker shows Claude’s logo, Opus 5.5 and High, with the name Better Model Picker',
+      'An AI chat composer whose model picker shows Claude’s logo, Opus 5.5 and Medium, with the name Trackpad-first Model Picker',
     made: { year: 2026, month: 12 },
     sample: 'model-picker',
     draft: true,

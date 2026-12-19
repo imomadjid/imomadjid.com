@@ -10,7 +10,7 @@ import {
   glassPull,
   glassReach,
   scanlines,
-} from '#/doohickeys/better-model-picker/drum'
+} from '#/doohickeys/trackpad-first-model-picker/drum'
 
 const close = (actual: number, expected: number, within = 1e-9) =>
   assert.ok(Math.abs(actual - expected) <= within, `${actual} is not ${expected}`)
