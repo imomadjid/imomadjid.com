@@ -131,7 +131,7 @@ type Options = {
 }
 
 /** Turns a wheel without its scroller (`drive`): to `top` rows, then ended there. */
-export type WheelDrive = { scroll: (top: number) => void; end: (top: number) => void }
+type WheelDrive = { scroll: (top: number) => void; end: (top: number) => void }
 
 type Elements = {
   /** The picker, which keeps a scroll between its wheels from scrolling the page. */
