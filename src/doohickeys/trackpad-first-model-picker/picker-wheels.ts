@@ -213,6 +213,13 @@ export const detentTuning = {
    * and it settles on a row"). Our own, by eye.
    */
   momentumLean: 0.04,
+  /**
+   * The spring the popover follows a wheel's momentum on, quicker than `leanSpring`, so a flick
+   * leans it at once and the lean comes off as the momentum does, rather than trailing it (Imo:
+   * "please make the momentum lean snappier"); the strain's lean and the spring back after a click
+   * keep `leanSpring`. Our own, by eye.
+   */
+  momentumSpring: toMotion(spring(0.2, 0)),
 }
 /** How quickly a scroll's measured speed falls back, a time constant in ms. */
 const speedFalls = 80
@@ -621,7 +628,7 @@ export class PickerWheels {
    * lower), on `leanSpring`, so as the wheel clicks on to its next row and the strain goes, the
    * popover springs back.
    */
-  private lean(strain: number, key?: WheelKey) {
+  private lean(strain: number, key?: WheelKey, flung = false) {
     // Only the wheel that last leaned it lets it go, so one wheel's turn landing doesn't drop the
     // lean of another strained since.
     if (key) {
@@ -634,7 +641,11 @@ export class PickerWheels {
     if (to === this.leanTo) return
     this.leanTo = to
     this.leaning?.stop()
-    this.leaning = animate(this.options.leaned, to, detentTuning.leanSpring)
+    this.leaning = animate(
+      this.options.leaned,
+      to,
+      flung ? detentTuning.momentumSpring : detentTuning.leanSpring,
+    )
   }
 
   /**
@@ -1236,11 +1247,14 @@ export class PickerWheels {
           lingerAt = at
           lingerWay = scrollWay
         }
+        // Mostly momentum (the flick's lean, or its linger), it follows on the quicker spring.
+        let flung = Math.abs(leanRows - strain) > Math.abs(strain)
         if (over !== 0) {
           leanRows = rubberBand(over * 0.55, endReach)
           linger = 0
+          flung = false
         }
-        this.lean(leanRows, key)
+        this.lean(leanRows, key, flung)
         // A scroll that stops without ending (fingers resting, or at an end, where the scroller
         // can't go) sends no more events: its speed goes, and the strain stays, held again: after a
         // fast drag the wheel was left a third of the way to its next row, barely held.
@@ -1312,7 +1326,7 @@ export class PickerWheels {
         if (way > 0 ? scroller.scrollTop < range - 1 : scroller.scrollTop > 1) return
         // Fingers lean it by how far they've pushed; momentum, by how fast it's still going, so a
         // flick into the end leans and eases back as its momentum dies, rather than at once.
-        if (letGo) this.lean(way * Math.abs(flungBy(streamSpeed)), key)
+        if (letGo) this.lean(way * Math.abs(flungBy(streamSpeed)), key, true)
         else {
           pushed += rows
           this.lean(way * rubberBand(pushed * 0.55, endReach), key)

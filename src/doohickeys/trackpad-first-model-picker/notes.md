@@ -679,6 +679,14 @@ feel physical: real springs and elasticity.
     while the finger rests and following the stretch back. Simulated in Chromium with a scroll
     taken 1.2 rows before the start and back: no click, the wheel on its first row throughout, the
     lean out to 7.2 pt and back to 0.
+  - _A snappier momentum lean_ (Imo: "please make the momentum lean snappier"). The flick's lean
+    followed the same 0.35 s spring as the strain's, so it trailed the momentum on the way in and
+    out. When the lean is mostly momentum it now follows a 0.2 s spring of its own
+    (`momentumSpring`); the strain's lean and the spring back after a click keep `leanSpring`.
+    Measured in Chromium with decaying scrolls: 80% of the peak in about 140 ms rather than 210,
+    the peak at about 200 ms rather than 295, and down to 30% of it in about 0.55 s rather than
+    up to 1 s. A 250 ms linger with it made the mid-flick dip come back (to 0.9 pt), so the linger
+    stays at 400 ms, holding it at about 2 pt; slow drags lean as they did.
 
 ## The drum
 
