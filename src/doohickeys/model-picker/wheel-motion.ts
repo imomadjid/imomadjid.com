@@ -20,8 +20,7 @@ const scrollQuiet = 120
  * further it goes, and never as far as `d`, either way. The hold's strain (`strained`), the push
  * past an end and the momentum's lean (`flungBy`) all go through it.
  */
-export const rubberBand = (x: number, d: number) =>
-  Math.sign(x) * d * (1 - 1 / (Math.abs(x) / d + 1))
+const rubberBand = (x: number, d: number) => Math.sign(x) * d * (1 - 1 / (Math.abs(x) / d + 1))
 /**
  * Past an end the wheel stays on its end row and the popover leans instead (Imo: "if its like the
  * first or last item there should also be a lean instead of the elastic that we made for the
