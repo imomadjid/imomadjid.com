@@ -714,6 +714,17 @@ feel physical: real springs and elasticity.
     picked in the open doohickey, and the two match as it flies back. The prerendered page and a
     first visit show Opus 5.5 at Medium; a kept pick that no longer names a model is dropped. The
     card's alt text no longer names Opus.
+  - _A capped bounce at the ends_ (Imo, with a third recording: "the momentum of the popover lean
+    is still too mushy. can you not see how its so slow here? should we add a cap or something?").
+    These flicks were at the top of the tier wheel, on Fable, where the scroll can't go and the
+    popover leans from the wheel events instead, and that lean still followed the momentum's
+    speed: measured off the recording, out in 0.2 s and home only after 1.2 s, every time. Past
+    an end, momentum now bumps the popover out once, as far as it was going fast, and springs it
+    straight back after 150 ms (`endBounce`) on the quicker spring; the rest of that momentum is
+    let go by, and a new flick (its events growing again) bumps it again. Fingers pushing still
+    lean it by how far they push and hold. With wheel events in Chromium: a hard flick home in
+    0.42 s rather than 1.75, a soft one in 0.42 s rather than 1.5, a push let go in 0.77 s rather
+    than 1.3; peaks 5 to 7 pt rather than 6 to 8; three flicks in a row bump it three times.
 
 ## The drum
 
