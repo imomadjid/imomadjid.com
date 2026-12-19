@@ -708,6 +708,12 @@ feel physical: real springs and elasticity.
       stays right on its middle until the scroll reaches it, however fast it comes; a flick's
       clicks aren't held, so it still rolls on through. Simulated with snaps of 300, 150 and 90
       ms: the wheel strayed up to 0.04 of a row after the click; now 0.001.
+  - _The card shows the last pick_ (Imo: "Make whatever the last selection is basically the same
+    thing that's in the landing thumbnail for this doohickey"). Every picker on the page shares the
+    last pick (`last-pick.ts`), kept in this browser's storage, so the homepage card shows what was
+    picked in the open doohickey, and the two match as it flies back. The prerendered page and a
+    first visit show Opus 5.5 at Medium; a kept pick that no longer names a model is dropped. The
+    card's alt text no longer names Opus.
 
 ## The drum
 

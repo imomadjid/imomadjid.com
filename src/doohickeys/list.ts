@@ -73,7 +73,7 @@ const drafts: readonly Doohickey[] = [
     description:
       'A model picker for AI chat composers, showing the lab, the model and its thinking level in one control.',
     cardAlt:
-      'An AI chat composer whose model picker shows Claude’s logo, Opus 5.5 and Medium, with the name Model Picker',
+      'An AI chat composer whose model picker shows the last model picked, with its lab’s logo and its effort, with the name Model Picker',
     made: { year: 2026, month: 12 },
     sample: 'model-picker',
     draft: true,
