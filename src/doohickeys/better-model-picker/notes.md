@@ -529,6 +529,17 @@ feel physical: real springs and elasticity.
     leaves DialKit out. Only the picker you can turn mounts the panel, as each copy of the picker
     on the page showed one. DialKit's thumbnails, the GPU load that took the earlier panel out,
     come with it again on the dev tools.
+  - _Scroll per row_ (Imo: "it seems the distance my fingers travel to scroll is the same as what
+    it takes to snap into a new row ... I keep trying to modify the sliders, and it seems the same
+    distance will just snap into the next row"). None of the hold's settings could change that:
+    they shape only what the wheel shows, and the browser's snap decides the row at half the snap
+    spacing, so a later breakaway only moved when the snap showed. The spacing, two rows' height,
+    is now a setting too (`scrollPerRow`, "Scroll Per Row" in the panel, 1 to 6), through a CSS
+    variable the panel sets on the page, as it's the scrollers' layout. Each scroller stays inside
+    a clip two rows' pitch tall, which clips the pointer too, so a taller one doesn't take scrolls
+    from above or below the popover; opening the picker puts each scroller back on its row in case
+    the spacing changed while it was closed. Measured in Chromium: at 2, a 140 px push turns a
+    row; at 4 the same push springs back, and 280 px turns it.
 
 ## The drum
 

@@ -191,6 +191,13 @@ export const detentTuning = {
   fastTo: 10,
   /** The snap on to the next row: quick, with a touch of give (the ratchet's, notes.md). */
   snap: toMotion(spring(0.18, 0.1)),
+  /**
+   * How much scroll a row takes, in rows' height: the scroller's snap points are this far apart
+   * (`WheelScroller` in hero.tsx, through the `--wheel-scroll-per-row` variable the dev tools'
+   * panel sets). The browser's snap decides the row at half of it, so this, not `breakaway`, is how
+   * far a hand has to go.
+   */
+  scrollPerRow: 2,
 }
 /** How quickly a scroll's measured speed falls back, a time constant in ms. */
 const speedFalls = 80
@@ -714,6 +721,8 @@ export class PickerWheels {
     this.reduceMotion = reduceMotion
     for (const key of wheelKeys) this.reveal(key)
     this.bendTo()
+    // Opening puts each scroller on its row, in case its rows' spacing changed while closed.
+    if (open) for (const key of wheelKeys) this.syncScroller(key)
   }
 
   /**
