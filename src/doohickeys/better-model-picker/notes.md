@@ -836,6 +836,15 @@ feel physical: real springs and elasticity.
   only inside a gesture, so even after a click Safari may go quiet again a second after the last
   tick until something is clicked or tapped.
 
+- _One click a row_ (Imo: "When I scroll between rows slowly, I can hear 2 clicks ... but its not
+  all the time"). The tick played as the row the wheel showed came to the middle, and a slow
+  scroll whose speed hovered about where the hold starts to wear away (3 rows a second,
+  `holdAt`) let the wheel follow the scroll over the middle and then pulled it back, so it clicked
+  two or three times a row, only on scrolls at that speed. It now plays as the hold lets go on to a
+  row (`detent`'s row changing), which happens only past the breakaway either way, so it can't go
+  back and forth. Measured in Chromium with the tier scroller stepped at a speed wobbling about
+  3 rows a second: 3 clicks for 3 rows, where the middle was crossed 5 times.
+
 ## Accessibility
 
 - Keyboard and screen-reader users can't turn the wheels: scroll-only was a deliberate choice.

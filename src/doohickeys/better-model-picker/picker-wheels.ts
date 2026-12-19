@@ -15,7 +15,7 @@ import { wheelUnit } from '#/lib/wheel-unit'
 
 // The Better Model Picker's wheels (src/doohickeys/better-model-picker/hero.tsx): what each one
 // shows and where, drawn on the drum (`drum.ts`), turned by the browser's own scroll snap (each
-// wheel's `WheelScroller`, hero.tsx), ticking as each row passes the middle, and each row's width,
+// wheel's `WheelScroller`, hero.tsx), ticking as the hold lets go on to each row, and each row's width,
 // as the wheel turns through it, setting the popover's.
 
 export type WheelKey = 'lab' | 'tier' | 'version' | 'effort'
@@ -976,7 +976,7 @@ export class PickerWheels {
       if (!inkCheck) inkCheck = window.setTimeout(checkInks, 50)
     })
 
-    // Every move redraws, and a row passing the middle under a scroll ticks.
+    // Every move redraws.
     const relayout = () => this.relayout()
     const unsubscribe = [
       grown.on('change', schedule),
@@ -992,19 +992,6 @@ export class PickerWheels {
     for (const key of wheelKeys) {
       const values = this.values[key]
       for (const value of Object.values(values)) unsubscribe.push(value.on('change', schedule))
-      // A turning wheel clicks once a row, as the row comes to the middle.
-      let row = Math.round(values.position.get())
-      unsubscribe.push(
-        values.position.on('change', (position) => {
-          const now = Math.min(Math.max(Math.round(position), 0), this.lastRow(key))
-          if (now === row) return
-          const forward = now > row
-          row = now
-          if (!this.turning.has(key) || performance.now() - lastTick < tickEvery) return
-          lastTick = performance.now()
-          play('select', { emphasis: 'strong', direction: forward ? 'forward' : 'back' })
-        }),
-      )
       // The wheel follows its scroller, in snap points, and lands once the scroll has ended.
       const scroller = elements.scrollers[key]
       if (!scroller) continue
@@ -1119,6 +1106,17 @@ export class PickerWheels {
         // going with the scroll's speed, which jumped the wheel by up to a third of a row in a
         // frame. Taken at this scroll, so as the hold wears away a fast scroll isn't trailed by it.
         const stayed = heldOn(raw, held, lastHold)
+        // A turning wheel clicks once a row, as the hold lets go on to it. It used to click as the
+        // row it showed came to the middle, and a slow scroll whose speed hovered about where the
+        // hold starts to wear away (`holdAt`) carried the wheel back and forth over the middle
+        // and clicked twice or three times a row (Imo: "When I scroll between rows slowly, I can
+        // hear 2 clicks ... but its not all the time"); the hold lets go only past the breakaway,
+        // either way, so it can't go back and forth.
+        if (next.held.row !== held.row && performance.now() - lastTick >= tickEvery) {
+          lastTick = performance.now()
+          const forward = next.held.row > held.row
+          play('select', { emphasis: 'strong', direction: forward ? 'forward' : 'back' })
+        }
         target = next.shown
         held = next.held
         lastHold = hold
