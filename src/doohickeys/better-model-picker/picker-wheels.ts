@@ -205,9 +205,10 @@ export const detentTuning = {
    * How far the whole popover leans with a wheel strained off its row, in points a row of strain
    * (Imo: "when we are attempting to scroll with the effort ... the whole glass popover should
    * slightly go in that direction, up or down, and then when it goes to the next position, it
-   * should bounce back"): about 3 pt by the breakaway, where the strain is 0.14 row.
+   * should bounce back"): about 5.5 pt by the breakaway, where the strain is 0.14 row (Imo:
+   * "make the popover lean 2x as far" than the first 20).
    */
-  lean: 20,
+  lean: 40,
   /** The popover's spring as it follows the lean, and back as the wheel clicks on: one bounce. */
   leanSpring: toMotion(spring(0.35, 0.5)),
 }
@@ -552,6 +553,16 @@ export class PickerWheels {
         continue
       }
       if (key === turned) continue
+      // Another wheel's pick changed the list of one being turned (a lab landing while the tier
+      // turns): its new list fades in where it is, and its scroll goes on turning it, unrolled, as
+      // a roll fought the scroll and yanked the wheel back a row.
+      if (this.turning.has(key)) {
+        if (changed && !this.reduceMotion) {
+          values.fade.jump(0)
+          animate(values.fade, 1, listSwap)
+        }
+        continue
+      }
       const delay = delays.get(key) ?? 0
       if (this.swap && (key === 'tier' || key === 'version')) {
         // The name's columns are swapping: the old row goes over to the new across the swap
@@ -600,6 +611,16 @@ export class PickerWheels {
     this.leanTo = to
     this.leaning?.stop()
     this.leaning = animate(this.options.leaned, to, detentTuning.leanSpring)
+  }
+
+  /**
+   * Leans the popover with a wheel stretched `strain` rows past an end, as `lean` does with a
+   * strain, but at once: the stretch has its own push and bounce (`wheeled`).
+   */
+  private leanWith(strain: number) {
+    this.leaning?.stop()
+    this.leanTo = -strain * detentTuning.lean
+    this.options.leaned.set(this.leanTo)
   }
 
   /**
@@ -834,10 +855,13 @@ export class PickerWheels {
     this.bendTo()
   }
 
-  /** The scroll turning `key` has ended on `row`: the wheels after it turn to match. */
-  private stopTurning(key: WheelKey, row: number) {
+  /**
+   * The scroll turning `key` has ended on `row`: the wheels after it turn to match. Unless
+   * `place`, a snap still going lands the wheel on its row.
+   */
+  private stopTurning(key: WheelKey, row: number, place = true) {
     this.turning.delete(key)
-    this.values[key].position.set(row)
+    if (place) this.values[key].position.set(row)
     this.settle(key, row)
     this.reveal(key)
     this.bendTo()
@@ -1046,27 +1070,46 @@ export class PickerWheels {
       let scrollAt = 0
       let scrollWas = 0
       let scrollSpeed = 0
+      // How strong the hold was at the last scroll event, so a change in it goes through the snap.
+      let lastHold = 1
       unsubscribe.push(
+        // The snap moves the wheel whether or not it's still turning: a turn can end mid-snap, and
+        // the snap lands it. Not while it rolls to a pick, which moves it itself.
         snap.on('change', (now) => {
-          if (this.turning.has(key) && !mode) values.position.set(target + now)
+          if (!mode && !this.rolling.has(key)) values.position.set(target + now)
         }),
       )
-      // A turn starts held on the row the wheel shows.
+      // Folds a step in what the wheel shows that the scroll didn't make into the snap, which springs
+      // it away at the speed it had, so a quick run of snaps rolls on rather than starting from rest.
+      const snapBy = (step: number, velocity = snap.getVelocity()) => {
+        if (this.reduceMotion || Math.abs(step) < 1e-6) return
+        snapping?.stop()
+        snap.jump(snap.get() + step)
+        snapping = animate(snap, 0, { ...detentTuning.snap, velocity })
+      }
+      // A turn starts held on the row its scroll is on, and from where the wheel is: a wheel caught
+      // rolling to a pick, its scroller already on the new row, goes on from where the roll had it,
+      // at the roll's speed, rather than breaking away at once from the row it was leaving.
       const begin = () => {
         if (this.turning.has(key)) return
+        const velocity = values.position.getVelocity()
+        const was = values.position.get()
         this.startTurning(key)
-        held = { row: Math.round(values.position.get()), lock: 0 }
-        target = held.row
+        const raw = scroller.scrollTop / rowScroll(scroller)
+        held = { row: Math.round(raw), lock: 0 }
+        target = heldOn(raw, held, 1)
+        lastHold = 1
         scrollSpeed = 0
         scrollAt = 0
-      }
-      // A turn is landing: any snap still going lands with it.
-      const release = () => {
-        const going = snapping
-        snapping = undefined
-        going?.stop()
+        snapping?.stop()
         snap.jump(0)
+        snapBy(was - target, velocity)
+      }
+      // A turn lands on `row`: the popover stops leaning, and a snap still going carries on to it.
+      const land = (row: number) => {
         this.lean(0)
+        target = row
+        this.stopTurning(key, row, !snap.isAnimating())
       }
       // The wheel stream: which way, when its last event came, its last event's size, how many
       // events in a row have been no bigger than the one before, its biggest, and whether it has
@@ -1080,9 +1123,14 @@ export class PickerWheels {
       let bounced = false
       const stretch = () =>
         mode === 'push' ? stretched(pushed) : mode === 'bounce' ? bounceAt(from, speed, elapsed) : 0
-      // A snap on to the end row still going carries on under the stretch, or the wheel would jump
-      // the rest of the way as it reached the end.
-      const show = (now = stretch()) => values.position.set(base + side * now + snap.get())
+      // Past an end the wheel stays on its end row and the popover leans with the stretch instead
+      // (Imo: "if its like the first or last item there should also be a lean instead of the
+      // elastic that we made for the wheel"). A snap on to the end row still going carries on, or
+      // the wheel would jump the rest of the way as it reached the end.
+      const show = (now = stretch()) => {
+        values.position.set(base + snap.get())
+        this.leanWith(side * now)
+      }
       // Motion schedules a step once however often it's asked, and cancelling one that isn't
       // scheduled does nothing.
       const stop = () => cancelFrame(step)
@@ -1093,10 +1141,9 @@ export class PickerWheels {
         const atEnd = base === end
         mode = null
         side = 0
-        values.position.set(base)
+        values.position.set(base + snap.get())
         if (!this.turning.has(key) || !(atEnd || still)) return
-        release()
-        this.stopTurning(key, atEnd ? end : Math.round(base))
+        land(atEnd ? end : Math.round(base))
       }
       const bounce = (rowsPerSecond: number) => {
         from = bounceFrom(stretch())
@@ -1123,18 +1170,9 @@ export class PickerWheels {
         window.clearTimeout(quiet)
         still = true
         if (!this.turning.has(key) || mode) return
-        // A snap still going lands first (a scroll ends at once on reaching an end, mid-snap), unless
-        // a scroll comes in the meantime.
-        const going = snapping
-        if (going && snap.get() !== 0) {
-          void going.finished.then(() => {
-            if (snapping === going && still) ended()
-          })
-          return
-        }
+        // (A scroll ends at once on reaching an end, mid-snap: the snap lands it.)
         const row = Math.round(scroller.scrollTop / rowScroll(scroller))
-        release()
-        this.stopTurning(key, Math.min(Math.max(row, 0), this.lastRow(key)))
+        land(Math.min(Math.max(row, 0), this.lastRow(key)))
       }
       const scrolled = () => {
         const top = scroller.scrollTop
@@ -1164,24 +1202,18 @@ export class PickerWheels {
         scrollWas = raw
         const hold = this.reduceMotion ? 0 : holdAt(scrollSpeed)
         const next = detent(raw, held, hold)
-        const stayed = heldOn(raw, held, hold)
+        // Where the wheel would show at this scroll as it was held at the last event: anything
+        // between that and where it shows now the scroll didn't make, and it goes through the snap.
+        // That's the snap on to the next row's middle as the hold lets go, and the hold coming or
+        // going with the scroll's speed, which jumped the wheel by up to a third of a row in a
+        // frame. Taken at this scroll, so as the hold wears away a fast scroll isn't trailed by it.
+        const stayed = heldOn(raw, held, lastHold)
         target = next.shown
-        const snapped = next.held.row !== held.row
         held = next.held
+        lastHold = hold
         // The popover leans with the strain, none while the wheel is clicked on to its row.
         this.lean(held.lock ? 0 : strained(raw - held.row) * hold)
-        if (snapped) {
-          // The hold let go: the wheel snaps from where it showed on to the next row's middle.
-          // A snap caught by the next goes on at the speed it had, so a quick run of them rolls on
-          // rather than starting from rest at each row.
-          const velocity = snap.getVelocity()
-          snapping?.stop()
-          // The snap is the hold's own step, where the old row would show the wheel to where the
-          // new one does, at this scroll: none when the hold has worn away, so a fast scroll isn't
-          // trailed by a spring.
-          snap.jump(this.reduceMotion ? 0 : snap.get() + stayed - target)
-          snapping = animate(snap, 0, { ...detentTuning.snap, velocity })
-        }
+        snapBy(stayed - target)
         // Scrolled back while stretched, the wheel follows the scroll and the stretch goes on
         // over it, so nothing jumps; within a fiftieth of a row of the end it's still at the end.
         // (A stretch's frame loop shows it.)
