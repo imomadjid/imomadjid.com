@@ -100,12 +100,14 @@ export function gesturePath(gesture: Gesture, from: number) {
 
 /**
  * Runs the demo on `wheels`, opening and closing the picker through `setOpen`, until stopped:
- * stopping closes it at once and lands a wheel mid-turn on its nearest row.
+ * stopping closes it at once and lands a wheel mid-turn on its nearest row. `returned`: back from
+ * the open doohickey, it first rests a while on what the visitor picked there ("it preserves
+ * whatever I was playing with ... But naturally it starts the looping animation").
  */
 export function runDemo(
   wheels: PickerWheels,
   setOpen: (open: boolean) => void,
-  random = Math.random,
+  { returned = false, random = Math.random }: { returned?: boolean; random?: Random } = {},
 ) {
   let live = true
   const timers = new Set<number>()
@@ -154,7 +156,12 @@ export function runDemo(
   const loop = async () => {
     let first = true
     while (live) {
-      await wait(first ? between(random, 700, 1300) : between(random, 1600, 3400))
+      const rest = first
+        ? returned
+          ? between(random, 2600, 3600)
+          : between(random, 700, 1300)
+        : between(random, 1600, 3400)
+      await wait(rest)
       first = false
       if (!live) return
       setOpen(true)
