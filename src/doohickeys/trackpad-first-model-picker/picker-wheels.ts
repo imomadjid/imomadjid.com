@@ -258,6 +258,11 @@ export const heldOn = (scroll: number, { row, lock }: Held, hold: number) => {
 /** A list going out: the row it showed, the row the new list rolls in from, and its width. */
 type Leaving = { from: number; start: number; width: number }
 
+/**
+ * A wheel held at least this much (`holdAt`: 1 slow, 0 fast) as it clicks on to a row picks the
+ * row there and then, turning the wheels after it (`scrolled`). Half way, our own.
+ */
+const liveHold = 0.5
 /** A tick at most this often, in ms, so a fast spin doesn't rattle. Our own tuning. */
 const tickEvery = 35
 
@@ -1159,6 +1164,12 @@ export class PickerWheels {
           const forward = next.held.row > held.row
           play('select', { emphasis: 'strong', direction: forward ? 'forward' : 'back' })
         }
+        // A slow scroll's click on to a row picks it there and then, so the wheels after it turn to
+        // match at once rather than once the scroll has ended, which waited for the fingers to lift
+        // and the browser's snap to finish (Imo: "start them on the click when slow"). A fast one
+        // picks only where it lands, so a flick across rows doesn't turn them at every row.
+        if (next.held.row !== held.row && hold >= liveHold)
+          this.settle(key, Math.min(Math.max(next.held.row, 0), this.lastRow(key)))
         target = next.shown
         held = next.held
         lastHold = hold
