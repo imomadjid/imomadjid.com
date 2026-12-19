@@ -1,4 +1,4 @@
-// The Trackpad-first Model Picker's drum (src/doohickeys/trackpad-first-model-picker/hero.tsx): one cylinder whose
+// The Model Picker's drum (src/doohickeys/model-picker/hero.tsx): one cylinder whose
 // axle runs across the popover, every wheel a ring on it, all seen by one camera in front of the
 // popover's middle. Each wheel's rows are drawn flat into a canvas of their own (an atlas), then
 // warped onto the cylinder a line of pixels at a time: a line's height on screen is where the
