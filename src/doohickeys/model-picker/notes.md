@@ -1,14 +1,14 @@
-# Trackpad-first Model Picker: development notes
+# Model Picker: development notes
 
 Material for the writing, gathered while building: the decisions, the reasons behind them, the
 cases that needed handling and anything surprising found along the way. It is not the doohickey's
 text, and nothing here is in Imo's voice. Add to it as development goes on, newest findings in the
 section they belong to.
 
-It was the Better Model Picker until Imo renamed it, folder, id and address too ("lets rename
-everything here to 'Trackpad-first Model Picker'"): its wheels are turned by scrolling, and built
-around a trackpad's push and momentum (the heavy hold, the click on to each row, the lean), where
-"Better" only made a claim.
+It was the Better Model Picker, then the Trackpad-first Model Picker ("lets rename everything here
+to 'Trackpad-first Model Picker'"), whose wheels are built around a trackpad's push and momentum
+(the heavy hold, the click on to each row, the lean), where "Better" only made a claim. Imo then
+renamed it again, folder, id and address too: "rename everything to just Model Picker".
 
 ## The drawing
 
