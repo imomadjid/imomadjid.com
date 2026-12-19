@@ -625,6 +625,12 @@ feel physical: real springs and elasticity.
     decaying scroll: from Mythos at 12 rows a second, out to 6 pt at once, easing to under 1 pt,
     then two strain-and-click cycles as it slowed on to Haiku; a fading flick of wheel events at
     Haiku, out to 5.6 pt and back over about 1.5 s with its tail.
+  - _No bounce on the way back_ (Imo: "Remove that little rebound bounce after a popover lean
+    after a normal scroll. Because the snap to the return position is already the bounce, so
+    there shouldn't be another bounce on top of going to the normal position"). The lean's spring
+    had a bounce of 0.5, so the popover went past its place by about 1 pt and came back; it's 0
+    now (`leanSpring`), so it springs straight home, the wheel's click and the springing back
+    being the bounce.
 
 ## The drum
 
