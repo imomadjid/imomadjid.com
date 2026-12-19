@@ -193,6 +193,7 @@ function useBox(
   slid: MotionValue<number>,
   content: MotionValue<number>,
   shift: MotionValue<number>,
+  leaned: MotionValue<number>,
 ) {
   const width = useTransform([grown, content], ([g, c]: number[]) =>
     mix(picker.width(c), popover.width(c), g),
@@ -206,7 +207,9 @@ function useBox(
     width: useTransform(width, pt),
     height: useTransform(height, pt),
     left: useTransform([width, middle], ([w, x]: number[]) => pt(x - w / 2)),
-    top: useTransform([height, slid], ([h, s]: number[]) => pt(pillBottom - h + s * slideBy)),
+    top: useTransform([height, slid, leaned], ([h, s, l]: number[]) =>
+      pt(pillBottom - h + s * slideBy + l),
+    ),
     borderRadius: useTransform(grown, (g) => pt(mix(picker.height / 2, popover.radius, g))),
   }
 }
@@ -233,7 +236,8 @@ function Picker({ interactive, grown }: { interactive: boolean; grown: MotionVal
   const slid = useMotionValue(0)
   const contentWidth = useMotionValue<number>(popoverContent.width)
   const shift = useMotionValue(0)
-  const box = useBox(grown, slid, contentWidth, shift)
+  const leaned = useMotionValue(0)
+  const box = useBox(grown, slid, contentWidth, shift, leaned)
   const contentScale = useTransform(grown, (g) => mix(1 / popover.scale, 1, g))
   const pillFill = useTransform(grown, (g) => 1 - g)
   // SAFETY: motion sets a CSS variable given a motion value; its types only list CSS properties.
@@ -252,7 +256,9 @@ function Picker({ interactive, grown }: { interactive: boolean; grown: MotionVal
     effort: null,
   })
   const hovered = useRef(false)
-  const [wheels] = useState(() => new PickerWheels({ grown, contentWidth, shift, onPick: setPick }))
+  const [wheels] = useState(
+    () => new PickerWheels({ grown, contentWidth, shift, leaned, onPick: setPick }),
+  )
 
   useEffect(() => {
     wheels.setState(open, reduceMotion)

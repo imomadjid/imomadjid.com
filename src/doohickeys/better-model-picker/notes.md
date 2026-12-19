@@ -551,6 +551,17 @@ feel physical: real springs and elasticity.
     starts unlocked. Measured in Chromium with the tier scroller stepped slowly: the breakaway at
     0.6 row snaps the wheel to its row in about 70 ms, a thousandth over at most (the snap's
     0.1 bounce), and it shows exactly the row from there until the scroll ends.
+  - _The popover leans_ (Imo: "when we are attempting to scroll with the effort, the heavy feeling
+    of scrolling up or down, the whole glass popover should slightly go in that direction, up or
+    down, and then when it goes to the next position, it should bounce back"; and of a bounce on
+    the wheel's own snap, "maybe with that dont need the wheel bounce"). While a wheel strains
+    off its row the whole popover goes the way its rows go, 20 pt a row of strain (`lean`), so
+    about 3 pt by the breakaway, following on a spring (`leanSpring`, 0.35 s, bounce 0.5); as the
+    wheel clicks on to its next row the strain goes and the popover springs back with one bounce.
+    None while clicked on, on a flick (the hold has worn away) or with reduced motion. Measured in
+    Chromium with the tier scroller stepped slowly: out to 2.7 pt up by the breakaway, and back
+    over about 150 ms past its place by 0.2 pt at the spring's 0.35 bounce, which looked too
+    little to read as a bounce, so 0.5.
 
 ## The drum
 
