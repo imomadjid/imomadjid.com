@@ -1,0 +1,49 @@
+import { useDialKit } from 'dialkit'
+import type { DialConfig, TransitionConfig } from 'dialkit'
+import { useLayoutEffect } from 'react'
+
+import { detentTuning } from '#/doohickeys/better-model-picker/picker-wheels'
+import { spring } from '#/lib/transition'
+
+// The hold's defaults, as production keeps them.
+const defaults = { ...detentTuning }
+
+const detentControls = {
+  /** How far a wheel moves off its row at first, as a share of the scroll. */
+  give: [defaults.give, 0.05, 1, 0.01],
+  /** The most it strains off its row, in rows. */
+  reach: [defaults.reach, 0.02, 0.5, 0.01],
+  /**
+   * The scroll off its row, in rows, where the hold lets go: past the snap's midpoint (0.5), so a
+   * hand resting about it doesn't flicker between rows.
+   */
+  breakaway: [defaults.breakaway, 0.5, 0.95, 0.01],
+  /** The snap on to the next row, in Motion's own terms (its time mode shows Motion's duration). */
+  snap: defaults.snap,
+  /** Rows a second where a fast scroll starts to wear the hold away, and where it's gone. */
+  fastFrom: [defaults.fastFrom, 0, 20, 0.5],
+  fastTo: [defaults.fastTo, 1, 40, 0.5],
+} satisfies DialConfig
+
+/** DialKit's spring control can switch to an easing; the snap stays a spring. */
+const asSpring = (motion: TransitionConfig) =>
+  motion.type === 'spring' ? motion : spring(motion.duration)
+
+/**
+ * The model picker's hold on a row, tuned live in DialKit's "Model picker wheels" panel: only on
+ * the dev tools (hero.tsx renders this only under `import.meta.env.DEV_TOOLS`, and only with the
+ * picker you can turn, so production keeps `detentTuning`'s defaults and leaves DialKit out, and the
+ * panel shows once). It writes into `detentTuning`, which the wheels read at every scroll.
+ * Persisted, so a tuning survives a reload.
+ */
+export function DetentDials() {
+  const { give, reach, breakaway, snap, fastFrom, fastTo } = useDialKit(
+    'Model picker wheels',
+    detentControls,
+    { persist: true },
+  )
+  useLayoutEffect(() => {
+    Object.assign(detentTuning, { give, reach, breakaway, fastFrom, fastTo, snap: asSpring(snap) })
+  }, [give, reach, breakaway, snap, fastFrom, fastTo])
+  return null
+}
