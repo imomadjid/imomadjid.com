@@ -1,5 +1,5 @@
 import { play } from 'cuelume'
-import { animate, cancelFrame, followValue, frame, motionValue } from 'motion/react'
+import { animate, cancelFrame, frame, motionValue } from 'motion/react'
 import type { AnimationPlaybackControls, MotionValue } from 'motion/react'
 
 import { subscribeSceneTone } from '#/components/about/shared/scene-dark'
@@ -162,29 +162,6 @@ const bounceAt = (from: number, speed: number, t: number) =>
  * after the peak in Imo's recording.
  */
 const bounceFrom = (stretch: number) => stretchReach * Math.atanh(reached(stretch))
-/**
- * Each row holds the wheel, a detent (Imo: "trying to get it off of the selected row for a wheel,
- * it seems heavier, like it takes more effort ... the more it's closer to the threshold, the more
- * it'll like quickly snap back, but after going past the threshold ... it should have a satisfying
- * snap to the next row"). Leaving a row, the wheel follows the scroll one for one at first and
- * less and less, an ease-out, till at the threshold halfway to the next snap point it's only
- * `holdReach` rows off; let go short of it, the browser's snap brings the scroll back and the
- * wheel falls back into its row, quickest at the end. Past the threshold the next row holds it,
- * so it jumps across, `catchSpring` carrying it, to `holdReach` short of that row, with a tick,
- * and the snap brings it home. The browser snaps to the nearest snap point, the same threshold.
- * Our own values, by eye.
- */
-const holdReach = 0.25
-const held = (scroll: number) => {
-  const row = Math.round(scroll)
-  const off = scroll - row
-  const far = Math.min(Math.abs(off) / 0.5, 1)
-  return row + Math.sign(off) * holdReach * (1 - (1 - far) ** 2)
-}
-/** Carries the wheel across a threshold, a little bounce to it. Our own, by eye. */
-const catchSpring = { type: 'spring', visualDuration: 0.28, bounce: 0.2 } as const
-/** A move of the wheel this far (rows) at once is a jump across a threshold, carried. */
-const catchGap = 0.2
 /** What Motion's frame loop tells a step: the time since the last frame, in ms. */
 type FrameStep = { delta: number }
 
@@ -934,8 +911,7 @@ export class PickerWheels {
           play('select', { emphasis: 'strong', direction: forward ? 'forward' : 'back' })
         }),
       )
-      // The wheel follows its scroller, in snap points, held at each row (`held`), and lands once
-      // the scroll has ended.
+      // The wheel follows its scroller, in snap points, and lands once the scroll has ended.
       const scroller = elements.scrollers[key]
       if (!scroller) continue
       let quiet = 0
@@ -965,53 +941,7 @@ export class PickerWheels {
       let bounced = false
       const stretch = () =>
         mode === 'push' ? stretched(pushed) : mode === 'bounce' ? bounceAt(from, speed, elapsed) : 0
-      // The spring carrying the wheel across a threshold, Motion's `followValue`, which steers
-      // one spring to each new target rather than starting another (started again on every frame,
-      // a spring kept the velocity it misread and flew off). While it runs the wheel's every move
-      // goes through it, so a fast scroll that crosses row after row is followed smoothly; once
-      // it has caught up the wheel follows the scroll directly again, and a scroll that ended
-      // while it ran lands then.
-      const aim = motionValue(0)
-      const caught = followValue(aim, catchSpring)
-      let catching = false
-      let endWaits = false
-      const stopCatching = () => {
-        catching = false
-        caught.stop()
-      }
-      const caughtUp = () => {
-        if (!catching) return
-        stopCatching()
-        values.position.set(aim.get())
-        if (endWaits) ended()
-      }
-      unsubscribe.push(
-        caught.on('change', (now) => {
-          if (catching) values.position.set(now)
-        }),
-        caught.on('animationComplete', caughtUp),
-      )
-      const follow = (target: number) => {
-        const position = values.position
-        if (this.reduceMotion) {
-          position.set(target)
-          return
-        }
-        if (catching) {
-          aim.set(target)
-          if (Math.abs(target - caught.get()) < 0.01) caughtUp()
-          return
-        }
-        if (Math.abs(target - position.get()) > catchGap) {
-          catching = true
-          caught.jump(position.get())
-          aim.jump(position.get())
-          aim.set(target)
-          return
-        }
-        position.set(target)
-      }
-      const show = (now = stretch()) => follow(base + side * now)
+      const show = (now = stretch()) => values.position.set(base + side * now)
       // Motion schedules a step once however often it's asked, and cancelling one that isn't
       // scheduled does nothing.
       const stop = () => cancelFrame(step)
@@ -1022,7 +952,6 @@ export class PickerWheels {
         const atEnd = base === end
         mode = null
         side = 0
-        stopCatching()
         values.position.set(base)
         if (!this.turning.has(key) || !(atEnd || still)) return
         this.stopTurning(key, atEnd ? end : Math.round(base))
@@ -1052,9 +981,6 @@ export class PickerWheels {
         window.clearTimeout(quiet)
         still = true
         if (!this.turning.has(key) || mode) return
-        // A jump across a threshold still under way lands first.
-        endWaits = catching
-        if (catching) return
         const row = Math.round(scroller.scrollTop / rowScroll(scroller))
         this.stopTurning(key, Math.min(Math.max(row, 0), this.lastRow(key)))
       }
@@ -1066,7 +992,6 @@ export class PickerWheels {
         this.synced.delete(key)
         if (!scroller.clientHeight) return
         still = false
-        endWaits = false
         if (!hasScrollEnd) {
           window.clearTimeout(quiet)
           quiet = window.setTimeout(ended, scrollQuiet)
@@ -1077,10 +1002,10 @@ export class PickerWheels {
         // over it, so nothing jumps; within a fiftieth of a row of the end it's still at the end.
         // (A stretch's frame loop shows it.)
         if (mode) {
-          base = Math.abs(raw - end) < 0.02 ? end : held(raw)
+          base = Math.abs(raw - end) < 0.02 ? end : raw
           return
         }
-        follow(held(raw))
+        values.position.set(raw)
       }
       // The browser stops a scroll at the wheel's ends (`overscroll-none`). A wheel event there,
       // the way the scroller can't go, stretches the wheel past the end instead.
@@ -1152,8 +1077,6 @@ export class PickerWheels {
       unsubscribe.push(() => {
         window.clearTimeout(quiet)
         stop()
-        caught.destroy()
-        aim.destroy()
         scroller.removeEventListener('scroll', scrolled)
         scroller.removeEventListener('wheel', wheeled)
         scroller.removeEventListener('scrollend', ended)
