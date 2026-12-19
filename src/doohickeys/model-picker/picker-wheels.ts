@@ -126,7 +126,12 @@ type Options = {
    * turning fast, or pushed past an end.
    */
   leaned: MotionValue<number>
+  /** Plays no tick as a wheel clicks on to a row (the homepage card's demo is silent). */
+  silent?: boolean
 }
+
+/** Turns a wheel without its scroller (`drive`): to `top` rows, then ended there. */
+export type WheelDrive = { scroll: (top: number) => void; end: (top: number) => void }
 
 type Elements = {
   /** The picker, which keeps a scroll between its wheels from scrolling the page. */
@@ -209,6 +214,8 @@ export class PickerWheels {
   /** Where each scroller was put to match a pick, so its own scroll event isn't taken as a turn. */
   private synced = new Map<WheelKey, number>()
   private hovered: WheelKey | null = null
+  /** Each wheel's drive, without its scroller (`drive`). */
+  private drives = new Map<WheelKey, WheelDrive>()
   private turning = new Set<WheelKey>()
   /** Wheels rolling to a pick on their own, as a wheel before them changes what they show. */
   private rolling = new Set<WheelKey>()
@@ -303,7 +310,7 @@ export class PickerWheels {
   }
 
   /** The last row of `key`'s list as shown. */
-  private lastRow(key: WheelKey) {
+  lastRow(key: WheelKey) {
     return Math.max(0, itemsOf(this.shown ?? firstPick)[key].length - 1)
   }
 
@@ -646,6 +653,29 @@ export class PickerWheels {
     this.anchor = { key, share, at: this.pointOf(key, share) + this.options.shift.get() }
   }
 
+  /** Turns `key` without its scroller, from the row it shows (the homepage card's demo). */
+  drive(key: WheelKey) {
+    return this.drives.get(key)
+  }
+
+  /** The row `key` shows now, in rows. */
+  rowOf(key: WheelKey) {
+    return this.values[key].position.get()
+  }
+
+  /**
+   * Hovers `key` as a pointer over its middle would (or nothing): its rows above and below show
+   * open, and a turn keeps its middle where it is. For the card's demo, which has no pointer.
+   */
+  point(key: WheelKey | null) {
+    const rect = key ? this.attached?.elements.wheels[key]?.getBoundingClientRect() : undefined
+    if (rect) this.pointerX = rect.left + rect.width / 2
+    const was = this.hovered
+    this.hovered = key
+    if (was && was !== key) this.reveal(was)
+    if (key) this.reveal(key)
+  }
+
   /** The picker opened or closed (rows above and below only show open), or the motion setting. */
   setState(open: boolean, reduceMotion: boolean) {
     if (tracing() && open !== this.open) emitTrace({ kind: 'open', at: performance.now(), open })
@@ -902,7 +932,6 @@ export class PickerWheels {
       for (const value of Object.values(values)) unsubscribe.push(value.on('change', schedule))
       // The wheel follows its scroller, in snap points, and lands once the scroll has ended.
       const scroller = elements.scrollers[key]
-      if (!scroller) continue
       // Its motion (`wheel-motion.ts`): the hold on a row, the click on to the next, the lean. Its
       // scroller's events wait for Motion's frame, with a tick each frame while it's active, so the
       // snap's spring restarts on the frame's clock: started in the event, between frames, it read
@@ -939,7 +968,7 @@ export class PickerWheels {
           snapBy(out.begin.from - target, out.begin.velocity)
         }
         if (out.click) {
-          if (at - lastTick >= tickEvery) {
+          if (!this.options.silent && at - lastTick >= tickEvery) {
             lastTick = at
             play('select', {
               emphasis: 'strong',
@@ -961,7 +990,8 @@ export class PickerWheels {
         const context = {
           reduceMotion: this.reduceMotion,
           lastRow: this.lastRow(key),
-          scrollEnd: hasScrollEnd,
+          // A drive always ends its scroll.
+          scrollEnd: hasScrollEnd || !scroller,
         }
         for (const input of inputs.splice(0)) {
           if (input.kind === 'scroll') {
@@ -1017,46 +1047,64 @@ export class PickerWheels {
         running = true
         frame.update(process, true)
       }
-      const scrolled = () => {
-        const top = scroller.scrollTop
-        // Scroll events at the place a pick put the scroller are the pick's, not a turn.
-        const synced = this.synced.get(key)
-        if (synced !== undefined && Math.abs(top - synced) < 1) return
-        this.synced.delete(key)
-        if (!scroller.clientHeight) return
-        const unit = rowScroll(scroller)
-        const endRow = Math.max(scroller.scrollHeight - scroller.clientHeight, 0) / unit
-        const at = performance.now()
-        queue({ kind: 'scroll', at, top: top / unit, endRow, shown: 0, velocity: 0 })
-      }
-      const ended = () => {
-        if (!scroller.clientHeight) return
-        const top = scroller.scrollTop / rowScroll(scroller)
-        queue({ kind: 'scrollend', at: performance.now(), top })
-      }
-      const wheeled = (event: WheelEvent) => {
-        if (tracing()) {
-          const { deltaX, deltaY, deltaMode, timeStamp: at } = event
-          emitTrace({ kind: 'wheel-event', at, key, deltaX, deltaY, deltaMode })
-        }
-        const way = Math.sign(event.deltaY)
-        if (way === 0 || !scroller.clientHeight) return
-        const pixels = Math.abs(event.deltaY * wheelUnit(event, scroller.clientHeight))
-        const range = scroller.scrollHeight - scroller.clientHeight
-        const rows = pixels / rowScroll(scroller, range)
-        const atEnd = way > 0 ? scroller.scrollTop >= range - 1 : scroller.scrollTop <= 1
-        queue({ kind: 'wheel', at: event.timeStamp, way, pixels, rows, atEnd })
-      }
-      scroller.addEventListener('scroll', scrolled, { passive: true })
-      scroller.addEventListener('wheel', wheeled, { passive: true })
-      scroller.addEventListener('scrollend', ended)
+      // Driven without a scroller (the homepage card's demo, `drive`): a scroll to rows, and its end.
+      this.drives.set(key, {
+        scroll: (top) =>
+          queue({
+            kind: 'scroll',
+            at: performance.now(),
+            top,
+            endRow: this.lastRow(key),
+            shown: 0,
+            velocity: 0,
+          }),
+        end: (top) => queue({ kind: 'scrollend', at: performance.now(), top }),
+      })
       unsubscribe.push(() => {
         cancelFrame(process)
         snapping?.stop()
-        scroller.removeEventListener('scroll', scrolled)
-        scroller.removeEventListener('wheel', wheeled)
-        scroller.removeEventListener('scrollend', ended)
+        this.drives.delete(key)
       })
+      if (scroller) {
+        const scrolled = () => {
+          const top = scroller.scrollTop
+          // Scroll events at the place a pick put the scroller are the pick's, not a turn.
+          const synced = this.synced.get(key)
+          if (synced !== undefined && Math.abs(top - synced) < 1) return
+          this.synced.delete(key)
+          if (!scroller.clientHeight) return
+          const unit = rowScroll(scroller)
+          const endRow = Math.max(scroller.scrollHeight - scroller.clientHeight, 0) / unit
+          const at = performance.now()
+          queue({ kind: 'scroll', at, top: top / unit, endRow, shown: 0, velocity: 0 })
+        }
+        const ended = () => {
+          if (!scroller.clientHeight) return
+          const top = scroller.scrollTop / rowScroll(scroller)
+          queue({ kind: 'scrollend', at: performance.now(), top })
+        }
+        const wheeled = (event: WheelEvent) => {
+          if (tracing()) {
+            const { deltaX, deltaY, deltaMode, timeStamp: at } = event
+            emitTrace({ kind: 'wheel-event', at, key, deltaX, deltaY, deltaMode })
+          }
+          const way = Math.sign(event.deltaY)
+          if (way === 0 || !scroller.clientHeight) return
+          const pixels = Math.abs(event.deltaY * wheelUnit(event, scroller.clientHeight))
+          const range = scroller.scrollHeight - scroller.clientHeight
+          const rows = pixels / rowScroll(scroller, range)
+          const atEnd = way > 0 ? scroller.scrollTop >= range - 1 : scroller.scrollTop <= 1
+          queue({ kind: 'wheel', at: event.timeStamp, way, pixels, rows, atEnd })
+        }
+        scroller.addEventListener('scroll', scrolled, { passive: true })
+        scroller.addEventListener('wheel', wheeled, { passive: true })
+        scroller.addEventListener('scrollend', ended)
+        unsubscribe.push(() => {
+          scroller.removeEventListener('scroll', scrolled)
+          scroller.removeEventListener('wheel', wheeled)
+          scroller.removeEventListener('scrollend', ended)
+        })
+      }
     }
 
     // A scroll over the open picker between its wheels scrolls nothing, not the page; over a wheel
@@ -1082,9 +1130,13 @@ export class PickerWheels {
       if (was) this.reveal(was)
     }
     for (const key of wheelKeys) this.syncScroller(key)
-    elements.button.addEventListener('wheel', onWheel, { passive: false })
-    elements.button.addEventListener('pointermove', onMove)
-    elements.button.addEventListener('pointerleave', onLeave)
+    // Only a picker with scrollers takes the pointer: the card's is a picture its demo drives.
+    const pointable = wheelKeys.some((key) => elements.scrollers[key])
+    if (pointable) {
+      elements.button.addEventListener('wheel', onWheel, { passive: false })
+      elements.button.addEventListener('pointermove', onMove)
+      elements.button.addEventListener('pointerleave', onLeave)
+    }
 
     return () => {
       live = false
