@@ -30,8 +30,7 @@ function useDialsWanted() {
 }
 
 /**
- * DialKit's panel and its styles, for every panel on the homepage (the Gallery's "See more close",
- * the model picker's wheels): only on the dev tools, and only when the address asks for it
+ * DialKit's panel and its styles, for every panel on the homepage (the Gallery's "See more close"): only on the dev tools, and only when the address asks for it
  * (`?dials`). dev.imomadjid.com is a production build, so it asks for it. Whenever its panel is up,
  * DialKit snapshots the whole page for its version gallery, which it has no way to turn off; on the
  * model picker's page that held the main thread for over a second on the first open and the first
