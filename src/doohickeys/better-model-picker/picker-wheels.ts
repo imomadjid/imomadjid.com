@@ -177,7 +177,10 @@ type FrameStep = { delta: number }
  * further it goes; let go there, the snap brings the scroll back and the wheel with it, the quicker
  * the further it was. Once the scroll is `breakaway` off the row, past the snap's own midpoint so a
  * hand resting there doesn't flicker between rows, the hold lets go and the wheel snaps on to the
- * next row on `snap`, which holds it from that side. A fast scroll (`fastFrom` to `fastTo`, rows a
+ * next row on `snap`, right on its middle, and stays there, as a combination lock's wheel clicks
+ * into place (Imo: "when I snap to the next row ... the next row is perfectly centered ... like
+ * one of those combination locks, like bike locks, where they only snap to one place"), until the
+ * scroll comes up to the row and strains on past it. A fast scroll (`fastFrom` to `fastTo`, rows a
  * second) wears the hold away, so a flick rolls through smoothly rather than row by row. Our own,
  * by eye: no app's wheel does this. On the dev tools DialKit's "Model picker wheels" panel changes
  * these live (`src/dev/detent-dials.tsx`); they're read on every use, so a change takes at the next
@@ -195,9 +198,9 @@ export const detentTuning = {
    * How much scroll a row takes, in rows' height: the scroller's snap points are this far apart
    * (`WheelScroller` in hero.tsx, through the `--wheel-scroll-per-row` variable the dev tools'
    * panel sets). The browser's snap decides the row at half of it, so this, not `breakaway`, is how
-   * far a hand has to go.
+   * far a hand has to go. Six, Imo's by feel ("6 feels nice"); it was two.
    */
-  scrollPerRow: 2,
+  scrollPerRow: 6,
 }
 /** How quickly a scroll's measured speed falls back, a time constant in ms. */
 const speedFalls = 80
@@ -213,17 +216,31 @@ export const holdAt = (speed: number) => {
   return 1 - t * t * (3 - 2 * t)
 }
 /**
- * The row a wheel held on `row` is held on once its scroll is at `scroll` (rows), and where it
- * shows, the hold `hold` strong.
+ * The row a wheel is held on, and `lock`, the way it last snapped on to it (1 down the list, -1
+ * up, 0 once the scroll has come up to the row): while locked, the scroll is still on its way to
+ * the row and the wheel sits right on the row's middle. A turn starts unlocked, so a scroll the
+ * browser's snap landed a hair short of its row (its sizes are rounded) strains as usual next time.
  */
-export const detent = (scroll: number, row: number, hold: number) => {
-  const held = Math.abs(scroll - row) > detentTuning.breakaway ? Math.round(scroll) : row
-  return { row: held, shown: heldOn(scroll, held, hold) }
+type Held = { row: number; lock: number }
+/**
+ * What a wheel `held` holds once its scroll is at `scroll` (rows), and where it shows, the hold
+ * `hold` strong.
+ */
+export const detent = (scroll: number, held: Held, hold: number) => {
+  let { row, lock } = held
+  if (Math.abs(scroll - row) > detentTuning.breakaway) {
+    const next = Math.round(scroll)
+    lock = Math.sign(next - row)
+    row = next
+  } else if (lock && (scroll - row) * lock >= 0) lock = 0
+  const now = { row, lock }
+  return { held: now, shown: heldOn(scroll, now, hold) }
 }
-/** Where a wheel held on `row`, the hold `hold` strong, shows a scroll at `scroll`. */
-export const heldOn = (scroll: number, row: number, hold: number) => {
+/** Where a wheel `held`, the hold `hold` strong, shows a scroll at `scroll`. */
+export const heldOn = (scroll: number, { row, lock }: Held, hold: number) => {
   const off = scroll - row
-  return row + off + (strained(off) - off) * hold
+  const shows = lock && off * lock < 0 ? 0 : strained(off)
+  return row + off + (shows - off) * hold
 }
 
 /** A list going out: the row it showed, the row the new list rolls in from, and its width. */
@@ -994,7 +1011,7 @@ export class PickerWheels {
       let still = true
       // The hold on a row (`detent`): the row it holds, where that puts the wheel, the snap on to a
       // new row (`snap`, added to `target` and springing to none), and the scroll's speed.
-      let held = 0
+      let held: Held = { row: 0, lock: 0 }
       let target = 0
       const snap = motionValue(0)
       let snapping: AnimationPlaybackControls | undefined
@@ -1010,8 +1027,8 @@ export class PickerWheels {
       const begin = () => {
         if (this.turning.has(key)) return
         this.startTurning(key)
-        held = Math.round(values.position.get())
-        target = held
+        held = { row: Math.round(values.position.get()), lock: 0 }
+        target = held.row
         scrollSpeed = 0
         scrollAt = 0
       }
@@ -1120,11 +1137,12 @@ export class PickerWheels {
         const next = detent(raw, held, hold)
         const stayed = heldOn(raw, held, hold)
         target = next.shown
-        if (next.row !== held) {
-          // The hold let go: the wheel snaps from where it showed on to the next row.
+        const snapped = next.held.row !== held.row
+        held = next.held
+        if (snapped) {
+          // The hold let go: the wheel snaps from where it showed on to the next row's middle.
           // A snap caught by the next goes on at the speed it had, so a quick run of them rolls on
           // rather than starting from rest at each row.
-          held = next.row
           const velocity = snap.getVelocity()
           snapping?.stop()
           // The snap is the hold's own step, where the old row would show the wheel to where the

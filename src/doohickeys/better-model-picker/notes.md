@@ -539,7 +539,18 @@ feel physical: real springs and elasticity.
     a clip two rows' pitch tall, which clips the pointer too, so a taller one doesn't take scrolls
     from above or below the popover; opening the picker puts each scroller back on its row in case
     the spacing changed while it was closed. Measured in Chromium: at 2, a 140 px push turns a
-    row; at 4 the same push springs back, and 280 px turns it.
+    row; at 4 the same push springs back, and 280 px turns it. Six is the default now (Imo: "6
+    feels nice").
+  - _Clicked on to the row's middle_ (Imo: "when I snap to the next row, can we make it so that
+    the next row is perfectly centered ... like one of those combination locks, like bike locks,
+    where they only snap to one place"). The snap used to land the wheel where the next row would
+    hold it from behind, a little short of its middle, and it crept in only as the scroll did. Now
+    the snap lands right on the middle and stays there (`lock` in `Held`, the way it snapped)
+    until the scroll comes up to the row; past it, it strains as before, and back, it holds the
+    middle until the breakaway back, which lands on the old row's middle the same way. A turn
+    starts unlocked. Measured in Chromium with the tier scroller stepped slowly: the breakaway at
+    0.6 row snaps the wheel to its row in about 70 ms, a thousandth over at most (the snap's
+    0.1 bounce), and it shows exactly the row from there until the scroll ends.
 
 ## The drum
 
