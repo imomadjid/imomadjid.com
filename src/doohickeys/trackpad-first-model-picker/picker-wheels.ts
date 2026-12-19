@@ -172,9 +172,9 @@ const fadeTo = 0.75
  * one of those combination locks, like bike locks, where they only snap to one place"), until the
  * scroll comes up to the row and strains on past it. A fast scroll (`fastFrom` to `fastTo`, rows a
  * second) wears the hold away, so a flick rolls through smoothly rather than row by row. Our own,
- * by eye: no app's wheel does this. On the dev tools DialKit's "Model picker wheels" panel changes
- * these live (`src/dev/detent-dials.tsx`); they're read on every use, so a change takes at the next
- * scroll.
+ * by eye: no app's wheel does this. They were tuned live in a DialKit panel on the dev tools, now
+ * gone (Imo: "You can go ahead and remove dial kit for this component"): these are the values he
+ * settled on.
  */
 export const detentTuning = {
   give: 0.45,
@@ -186,8 +186,7 @@ export const detentTuning = {
   snap: toMotion(spring(0.18, 0.1)),
   /**
    * How much scroll a row takes, in rows' height: the scroller's snap points are this far apart
-   * (`WheelScroller` in hero.tsx, through the `--wheel-scroll-per-row` variable the dev tools'
-   * panel sets). The browser's snap decides the row at half of it, so this, not `breakaway`, is how
+   * (`WheelScroller` in hero.tsx). The browser's snap decides the row at half of it, so this, not `breakaway`, is how
    * far a hand has to go. Three, Imo's by feel: it was two, then six ("6 feels nice"), then three
    * ("Let's set it to 3").
    */

@@ -663,6 +663,10 @@ feel physical: real springs and elasticity.
     half what it did, so the heavy hold and the click come twice as soon under the fingers. The
     speeds that wear the hold away are in the wheel's rows a second, so they hold as they were,
     but a flick now covers twice the rows for the same hand.
+  - _No more DialKit panel_ (Imo: "You can go ahead and remove dial kit for this component"). The
+    hold's settings were tuned live in DialKit's "Model picker wheels" panel; they're now plain
+    values in `detentTuning`, and the panel, its CSS variable for the scroll a row takes and
+    `src/dev/detent-dials.tsx` are gone. Values saved in a browser from the panel no longer apply.
 
 ## The drum
 
