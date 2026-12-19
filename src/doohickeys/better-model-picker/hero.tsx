@@ -11,6 +11,7 @@ import type { MotionStyle, MotionValue } from 'motion/react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 
+import { DetentDials } from '#/dev/detent-dials'
 import { ClaudeMark, GeminiMark, OpenAIMark } from '#/doohickeys/better-model-picker/marks'
 import {
   describe,
@@ -40,6 +41,9 @@ import { cardOnWall, type HeroPlace } from '#/doohickeys/list'
 import { glassSurface } from '#/lib/glass'
 import { spring, toMotion } from '#/lib/transition'
 import { tw } from '#/lib/tw'
+
+// The hold on a row is tuned in DialKit on the dev tools; production keeps its defaults.
+const DetentTuning = import.meta.env.DEV_TOOLS ? DetentDials : () => null
 
 // One point of the drawing (src/doohickeys/better-model-picker/scene.ts): the composer's right side
 // across the middle of its box, or smaller where a short box couldn't hold the composer's height.
@@ -428,32 +432,35 @@ function Picker({ interactive, grown }: { interactive: boolean; grown: MotionVal
       </m.span>
     )
   return (
-    <m.button
-      ref={ref}
-      type="button"
-      aria-expanded={open}
-      aria-label={`Model: ${describe(pick)}`}
-      // A mouse or pen opens it by hovering; a touch, which can't hover, or a key toggles it
-      // through the click.
-      onPointerEnter={(event) => {
-        if (event.pointerType !== 'touch') setOpen(true)
-      }}
-      onPointerLeave={(event) => {
-        if (event.pointerType !== 'touch') setOpen(false)
-      }}
-      onPointerDown={(event) => {
-        hovered.current = event.pointerType !== 'touch'
-      }}
-      onClick={(event) => {
-        // A click from a hovering pointer leaves it as the hover set it.
-        if (event.detail > 0 && hovered.current) return
-        setOpen((value) => !value)
-      }}
-      className={`${className} cursor-pointer outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring`}
-      style={box}
-    >
-      {contentNode}
-    </m.button>
+    <>
+      <DetentTuning />
+      <m.button
+        ref={ref}
+        type="button"
+        aria-expanded={open}
+        aria-label={`Model: ${describe(pick)}`}
+        // A mouse or pen opens it by hovering; a touch, which can't hover, or a key toggles it
+        // through the click.
+        onPointerEnter={(event) => {
+          if (event.pointerType !== 'touch') setOpen(true)
+        }}
+        onPointerLeave={(event) => {
+          if (event.pointerType !== 'touch') setOpen(false)
+        }}
+        onPointerDown={(event) => {
+          hovered.current = event.pointerType !== 'touch'
+        }}
+        onClick={(event) => {
+          // A click from a hovering pointer leaves it as the hover set it.
+          if (event.detail > 0 && hovered.current) return
+          setOpen((value) => !value)
+        }}
+        className={`${className} cursor-pointer outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring`}
+        style={box}
+      >
+        {contentNode}
+      </m.button>
+    </>
   )
 }
 

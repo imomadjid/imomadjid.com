@@ -172,29 +172,41 @@ type FrameStep = { delta: number }
  * snap to the next row ... when its heavy there should still be a like it slightly moving but like
  * just heavier"). The scroll still moves freely, on the browser's own snap; only what the wheel
  * shows of it changes, a function of the scroll with nothing chasing it, so none of the old
- * ratchet's catch-up returns (notes.md). Off its row the wheel moves `detentGive` as far as the
- * scroll at first, through UIScrollView's rubber band up to `detentReach`, so it strains harder the
+ * ratchet's catch-up returns (notes.md). Off its row the wheel moves `give` as far as the
+ * scroll at first, through UIScrollView's rubber band up to `reach`, so it strains harder the
  * further it goes; let go there, the snap brings the scroll back and the wheel with it, the quicker
  * the further it was. Once the scroll is `breakaway` off the row, past the snap's own midpoint so a
  * hand resting there doesn't flicker between rows, the hold lets go and the wheel snaps on to the
- * next row on `detentSnap`, which holds it from that side. A fast scroll (`detentFast`, rows a
+ * next row on `snap`, which holds it from that side. A fast scroll (`fastFrom` to `fastTo`, rows a
  * second) wears the hold away, so a flick rolls through smoothly rather than row by row. Our own,
  * by eye: no app's wheel does this.
  */
-const detentReach = 0.3
-const detentGive = 0.45
-const breakaway = 0.58
-const detentFast = [3, 10] as const
+export const detentTuning = {
+  give: 0.45,
+  reach: 0.3,
+  breakaway: 0.58,
+  fastFrom: 3,
+  fastTo: 10,
+  /** The snap on to the next row: quick, with a touch of give (the ratchet's, notes.md). */
+  snap: toMotion(spring(0.18, 0.1)),
+}
+/**
+ * The hold's settings as they stand: the defaults above, which on the dev tools DialKit's "Model
+ * picker wheels" panel changes live (`src/dev/detent-dials.tsx`). Read on every use, so a change
+ * takes at the next scroll.
+ */
+export type DetentTuning = typeof detentTuning
 /** How quickly a scroll's measured speed falls back, a time constant in ms. */
 const speedFalls = 80
-/** The snap on to the next row: quick, with a touch of give (the ratchet's, notes.md). */
-const detentSnap = toMotion(spring(0.18, 0.1))
 /** How far a wheel held on its row shows `off` rows of scroll off it. */
-const strained = (off: number) =>
-  Math.sign(off) * detentReach * (1 - 1 / ((Math.abs(off) * detentGive) / detentReach + 1))
+const strained = (off: number) => {
+  const { give, reach } = detentTuning
+  return Math.sign(off) * reach * (1 - 1 / ((Math.abs(off) * give) / reach + 1))
+}
 /** How much a scroll at `speed` (rows a second) is held: 1 when slow, none when fast. */
 export const holdAt = (speed: number) => {
-  const t = Math.min(Math.max((speed - detentFast[0]) / (detentFast[1] - detentFast[0]), 0), 1)
+  const { fastFrom, fastTo } = detentTuning
+  const t = Math.min(Math.max((speed - fastFrom) / Math.max(fastTo - fastFrom, 0.01), 0), 1)
   return 1 - t * t * (3 - 2 * t)
 }
 /**
@@ -202,7 +214,7 @@ export const holdAt = (speed: number) => {
  * shows, the hold `hold` strong.
  */
 export const detent = (scroll: number, row: number, hold: number) => {
-  const held = Math.abs(scroll - row) > breakaway ? Math.round(scroll) : row
+  const held = Math.abs(scroll - row) > detentTuning.breakaway ? Math.round(scroll) : row
   return { row: held, shown: heldOn(scroll, held, hold) }
 }
 /** Where a wheel held on `row`, the hold `hold` strong, shows a scroll at `scroll`. */
@@ -1114,7 +1126,7 @@ export class PickerWheels {
           // new one does, at this scroll: none when the hold has worn away, so a fast scroll isn't
           // trailed by a spring.
           snap.jump(this.reduceMotion ? 0 : snap.get() + stayed - target)
-          snapping = animate(snap, 0, { ...detentSnap, velocity })
+          snapping = animate(snap, 0, { ...detentTuning.snap, velocity })
         }
         // Scrolled back while stretched, the wheel follows the scroll and the stretch goes on
         // over it, so nothing jumps; within a fiftieth of a row of the end it's still at the end.

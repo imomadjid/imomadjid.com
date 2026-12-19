@@ -499,14 +499,14 @@ feel physical: real springs and elasticity.
   scroll still runs free on the browser's own snap, and only what the wheel shows of it changes, a
   function of the scroll (`detent`) with nothing chasing it, so no catch-up, momentum rules or pause
   rules return.
-  - _Heavy._ Off its row the wheel moves 45% as far as the scroll at first (`detentGive`), through
-    UIScrollView's rubber band up to 0.3 row (`detentReach`), so it strains harder the further it
+  - _Heavy._ Off its row the wheel moves 45% as far as the scroll at first (`give`), through
+    UIScrollView's rubber band up to 0.3 row (`reach`), so it strains harder the further it
     goes: 0.45 row of scroll shows as 0.12. Let go short of the breakaway, the snap brings the
     scroll back and the wheel with it, quicker the further out it was.
   - _The breakaway_ is at 0.58 row of scroll (`breakaway`), past the snap's own midpoint, so a hand
     resting about the midpoint doesn't flicker between rows, and the snap lands where the wheel
     went. There the wheel snaps on to the next row, from 0.14 to 0.9 in about 65 ms, on a quick
-    spring with a touch of give (`detentSnap`, the ratchet's 0.18 s at 0.1), and is held from that
+    spring with a touch of give (`snap`, the ratchet's 0.18 s at 0.1), and is held from that
     side as it comes in.
   - _Fast scrolls aren't held_ (`holdAt`): from 3 rows a second the hold wears away, gone at 10, so
     a flick rolls through smoothly rather than row by row. The speed goes up at once and falls over
@@ -520,6 +520,15 @@ feel physical: real springs and elasticity.
     gesture's phase snap back between events there): the curve, the breakaway and the snap as
     above; a fast flick follows its scroll exactly; the ends, the bounces and every resting state as
     before. Reduced motion holds nothing.
+  - _Tuned in DialKit_ (Imo: "can you put this to dialkit", after "dont use dialkit here anymore
+    for the picker" above). The hold's settings are one object, `detentTuning` in
+    `picker-wheels.ts`, which the wheels read at every scroll; on the dev tools
+    `src/dev/detent-dials.tsx` puts them in DialKit's "Model picker wheels" panel (give, reach,
+    breakaway, the snap's spring, and the speeds where the hold wears away) and writes the panel's
+    values into it, persisted so a tuning survives a reload. Production keeps the defaults and
+    leaves DialKit out. Only the picker you can turn mounts the panel, as each copy of the picker
+    on the page showed one. DialKit's thumbnails, the GPU load that took the earlier panel out,
+    come with it again on the dev tools.
 
 ## The drum
 
