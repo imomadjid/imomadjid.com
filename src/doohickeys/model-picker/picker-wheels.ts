@@ -216,6 +216,8 @@ export class PickerWheels {
   private hovered: WheelKey | null = null
   /** Each wheel's drive, without its scroller (`drive`). */
   private drives = new Map<WheelKey, WheelDrive>()
+  /** Each wheel's way to drop a turn under way, picking nothing (`halt`). */
+  private halts = new Map<WheelKey, () => void>()
   private turning = new Set<WheelKey>()
   /** Wheels rolling to a pick on their own, as a wheel before them changes what they show. */
   private rolling = new Set<WheelKey>()
@@ -658,6 +660,26 @@ export class PickerWheels {
     return this.drives.get(key)
   }
 
+  /**
+   * Drops every turn under way, picking nothing, and rolls each wheel back to the pick's row: the
+   * card's demo, stopped, leaves its pick as it was. A turn it left landing later went on to pick
+   * from its old place over a pick made since in the open doohickey: back on the homepage, a lab
+   * the demo had been turning to came back with its last pick there (Gemini's 4 Neon over the Opus
+   * 5.5 picked in the doohickey).
+   */
+  halt() {
+    this.turned = null
+    for (const halt of this.halts.values()) halt()
+    const pick = this.pick
+    if (!pick) return
+    for (const key of wheelKeys) {
+      const row = Math.max(0, pick[key])
+      if (Math.abs(this.values[key].position.get() - row) < 1e-3) continue
+      if (this.reduceMotion) this.values[key].position.jump(row)
+      else this.roll(key, row)
+    }
+  }
+
   /** The row `key` shows now, in rows. */
   rowOf(key: WheelKey) {
     return this.values[key].position.get()
@@ -1060,10 +1082,21 @@ export class PickerWheels {
           }),
         end: (top) => queue({ kind: 'scrollend', at: performance.now(), top }),
       })
+      this.halts.set(key, () => {
+        inputs.length = 0
+        cancelFrame(process)
+        running = false
+        Object.assign(motion, wheelMotion())
+        snapping?.stop()
+        snap.jump(0)
+        this.turning.delete(key)
+        this.reveal(key)
+      })
       unsubscribe.push(() => {
         cancelFrame(process)
         snapping?.stop()
         this.drives.delete(key)
+        this.halts.delete(key)
       })
       if (scroller) {
         const scrolled = () => {
