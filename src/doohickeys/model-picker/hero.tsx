@@ -241,6 +241,18 @@ function useBox(
  * keeps the picked model as text under the canvas, unseen, and draws it itself until the drum can
  * (and in the card, which is only a picture).
  */
+/**
+ * The card's picker's open state, for the open card's to take over: a click on the card closes
+ * its demo's picker, but the flight hides the card a tenth of a second later, so the open card's
+ * picker starts where the card's has got to, at its speed, and finishes the close in flight.
+ */
+type PickerOpening = {
+  grown: MotionValue<number>
+  slid: MotionValue<number>
+  shift: MotionValue<number>
+}
+let cardOpening: PickerOpening | null = null
+
 function Picker({
   interactive,
   demo,
@@ -297,6 +309,30 @@ function Picker({
   const woken = useCardDemo(demo, picture, wheels, setOpen, reduceMotion)
   // Drawn as a drum in the open card, and in the card once its demo has first run.
   const live = interactive || woken
+  useLayoutEffect(() => {
+    if (!demo) return
+    const opening = { grown, slid, shift }
+    cardOpening = opening
+    return () => {
+      if (cardOpening === opening) cardOpening = null
+    }
+  }, [demo, grown, slid, shift])
+  // Taken before the first paint and the close below, so the open card's picker never shows closed
+  // first, and its close carries on at the card's speed.
+  const carried = useRef<Record<keyof PickerOpening, number> | null>(null)
+  const [takenOver] = useState(() => interactive && (cardOpening?.grown.get() ?? 0) > 0.001)
+  useLayoutEffect(() => {
+    const from = cardOpening
+    if (!takenOver || !from) return
+    grown.jump(from.grown.get())
+    slid.jump(from.slid.get())
+    shift.jump(from.shift.get())
+    carried.current = {
+      grown: from.grown.getVelocity(),
+      slid: from.slid.getVelocity(),
+      shift: from.shift.getVelocity(),
+    }
+  }, [takenOver, grown, slid, shift])
 
   useEffect(() => {
     wheels.setState(open, reduceMotion)
@@ -356,10 +392,16 @@ function Picker({
       shift.jump(0)
       return
     }
+    const speed = carried.current
+    carried.current = null
     const moves = [
-      animate(grown, to, grow),
-      animate(slid, to, open ? { ...slide, delay: slideDelay } : slide),
-      animate(shift, 0, grow),
+      animate(grown, to, { ...grow, velocity: speed?.grown }),
+      animate(
+        slid,
+        to,
+        open ? { ...slide, delay: slideDelay } : { ...slide, velocity: speed?.slid },
+      ),
+      animate(shift, 0, { ...grow, velocity: speed?.shift }),
     ]
     return () => {
       for (const move of moves) move.stop()
@@ -531,11 +573,15 @@ function useCardDemo(
   const opened = useRouterState({
     select: (state) => state.location.pathname.startsWith('/doohickeys/'),
   })
-  // Back on the homepage, it plays again.
+  // Back on the homepage, it plays again, after a rest on what was picked in the doohickey.
   const [wasOpened, setWasOpened] = useState(opened)
+  const [returned, setReturned] = useState(false)
   if (opened !== wasOpened) {
     setWasOpened(opened)
-    if (!opened) setClicked(false)
+    if (!opened) {
+      setClicked(false)
+      setReturned(true)
+    }
   }
   useEffect(() => {
     const element = picture.current
@@ -561,8 +607,8 @@ function useCardDemo(
   // The demo's first move waits a moment, by which time the picker's effects have attached the drum.
   useEffect(() => {
     if (!running || !woken) return
-    return runDemo(wheels, setOpen)
-  }, [running, woken, wheels, setOpen])
+    return runDemo(wheels, setOpen, { returned })
+  }, [running, woken, wheels, setOpen, returned])
   return woken
 }
 
