@@ -107,40 +107,40 @@ const rowScroll = (
 }
 
 /**
+ * UIScrollView's rubber band, (1 - 1 / (x / d + 1)) d: as far as `x` at first, less and less the
+ * further it goes, and never as far as `d`, either way. The hold's strain (`strained`), the push
+ * past an end and the momentum's lean (`flungBy`) all go through it.
+ */
+const rubberBand = (x: number, d: number) => Math.sign(x) * d * (1 - 1 / (Math.abs(x) / d + 1))
+/**
  * Past an end the wheel stays on its end row and the popover leans instead (Imo: "if its like the
  * first or last item there should also be a lean instead of the elastic that we made for the
- * wheel"), by how far the scroll has pushed past the end, through UIScrollView's rubber band,
- * (1 - 1 / (x c / d + 1)) d with c 0.55 and d `endReach` (rows): it holds while the fingers keep
- * pushing and goes no further than `endReach`. It springs back on `leanSpring`, as the in-list
- * lean does, once the push stops.
+ * wheel"), by how far the scroll has pushed past the end, through the rubber band with x scaled by
+ * 0.55, as UIScrollView's is, and d `endReach` (rows): it holds while the fingers keep pushing and
+ * goes no further than `endReach`. It springs back on `leanSpring`, as the in-list lean does, once
+ * the push stops.
  *
  * A wheel event has no phase, so the wheel reads one from the stream of them: a stream ends after
  * `streamGap` without an event, or turned back, and its push with it (a web page can't tell fingers
- * resting on the trackpad from lifted ones). Momentum ends it too: once its deltas fade, the rest of
- * the stream is ignored, as WebKit and Chrome do on macOS ("Ignore the rest of a momentum scroll,
- * which would otherwise fight the spring animation", WebKit's ScrollingEffectsController), so a
- * flick leans and springs straight back rather than being held out for as long as its momentum
- * lasts (a stream that has let go carries on through a stall of up to `tailStall`, unless an event
- * comes bigger by `grownBy`: fingers again).
+ * resting on the trackpad from lifted ones). Once its deltas fade it's momentum, whose pushes count
+ * no more, as WebKit and Chrome do on macOS ("Ignore the rest of a momentum scroll, which would
+ * otherwise fight the spring animation", WebKit's ScrollingEffectsController): it leans the popover
+ * by its speed instead (`flungBy`), so a flick leans and eases back as its momentum dies rather
+ * than being held out for as long as it lasts (a stream that has let go carries on through a stall
+ * of up to `tailStall`, unless an event comes bigger by `grownBy`: fingers again).
  *
- * Before, the push wore off as it came in, with a time constant of 0.25 s, so the lean showed how
- * fast the fingers went, not how far: on a long scroll it rose in 0.2 s and fell back while the
- * fingers were still pushing, and pulsed with their speed (Imo, on a recording of long scrolls at
- * an end: "see if there's any jittering or there's any, you know, shivering in the popover lean").
- * A slow scroll's events more than `streamGap` apart each bounced on their own, as a mouse notch
- * does, a row of small bounces.
+ * It follows how far the fingers push, not how fast: a push that wore off as it came in showed
+ * their speed, and on a long scroll fell back while they still pushed and pulsed with them (Imo:
+ * "see if there's any jittering or there's any, you know, shivering in the popover lean"; see
+ * notes.md).
  */
 const endReach = 0.25
-const rubberBand = (pushed: number) => endReach * (1 - 1 / ((pushed * 0.55) / endReach + 1))
 /**
  * The popover's lean, in rows of strain, with a wheel turning at `speed` rows a second, through the
- * same rubber band to the same `endReach`: `detentTuning.momentumLean` rows a row a second at
- * first, less and less as it goes.
+ * rubber band to the same `endReach`: `detentTuning.momentumLean` rows a row a second at first,
+ * less and less as it goes.
  */
-const flungBy = (speed: number) => {
-  const pushed = Math.abs(speed) * detentTuning.momentumLean
-  return Math.sign(speed) * endReach * (1 - 1 / (pushed / endReach + 1))
-}
+const flungBy = (speed: number) => rubberBand(speed * detentTuning.momentumLean, endReach)
 /** Wheel events further apart than this, in ms, are separate scrolls (WebKit and Chrome 100). */
 const streamGap = 120
 /** The longest stall, in ms, a stream that has let go carries on through. */
@@ -188,9 +188,10 @@ export const detentTuning = {
    * How much scroll a row takes, in rows' height: the scroller's snap points are this far apart
    * (`WheelScroller` in hero.tsx, through the `--wheel-scroll-per-row` variable the dev tools'
    * panel sets). The browser's snap decides the row at half of it, so this, not `breakaway`, is how
-   * far a hand has to go. Six, Imo's by feel ("6 feels nice"); it was two.
+   * far a hand has to go. Three, Imo's by feel: it was two, then six ("6 feels nice"), then three
+   * ("Let's set it to 3").
    */
-  scrollPerRow: 6,
+  scrollPerRow: 3,
   /**
    * How far the whole popover leans with a wheel strained off its row, in points a row of strain
    * (Imo: "when we are attempting to scroll with the effort ... the whole glass popover should
@@ -216,11 +217,15 @@ export const detentTuning = {
 }
 /** How quickly a scroll's measured speed falls back, a time constant in ms. */
 const speedFalls = 80
+/**
+ * How long a flick's lean lingers as its momentum dies, a time constant in ms: kept from while the
+ * hold is under half there (above 6.5 rows a second), so a slow scroll's strain and click are as
+ * they were (Imo: "doesnt immediately snap back but sort of lingers as the momentum slows"). Our
+ * own, by eye.
+ */
+const lingerFor = 400
 /** How far a wheel held on its row shows `off` rows of scroll off it. */
-const strained = (off: number) => {
-  const { give, reach } = detentTuning
-  return Math.sign(off) * reach * (1 - 1 / ((Math.abs(off) * give) / reach + 1))
-}
+const strained = (off: number) => rubberBand(off * detentTuning.give, detentTuning.reach)
 /** How much a scroll at `speed` (rows a second) is held: 1 when slow, none when fast. */
 export const holdAt = (speed: number) => {
   const { fastFrom, fastTo } = detentTuning
@@ -281,7 +286,10 @@ type Options = {
   shift: MotionValue<number>
   /** A scroll has picked `pick`: the picker shows it (`show`). */
   onPick: (pick: Pick) => void
-  /** How far the popover leans with a wheel strained off its row, in points down (`lean`). */
+  /**
+   * How far the popover leans, in points down (`lean`): with a wheel strained off its row or
+   * turning fast, or pushed past an end.
+   */
   leaned: MotionValue<number>
 }
 
@@ -332,14 +340,14 @@ function geminiSvg() {
   return gemini
 }
 
-/** One context to measure rows' widths with, made the first time it's needed. */
+/** One context to measure rows with, made the first time it's needed. */
 let measuring: CanvasRenderingContext2D | null = null
+const measurer = () => (measuring ??= document.createElement('canvas').getContext('2d'))
 /** The widths of `rows` set in `font`, in CSS px. */
 function widthsIn(font: string, rows: readonly string[]) {
-  measuring ??= document.createElement('canvas').getContext('2d')
-  if (!measuring) return rows.map(() => 0)
-  measuring.font = font
-  const context = measuring
+  const context = measurer()
+  if (!context) return rows.map(() => 0)
+  context.font = font
   return rows.map((row) => context.measureText(row).width)
 }
 
@@ -384,6 +392,8 @@ export class PickerWheels {
   private pointerX = 0
   /** Where the popover's lean is going, and the spring taking it there. */
   private leanTo = 0
+  /** The wheel that last leaned the popover: only it lets the lean go (`lean`). */
+  private leanBy: WheelKey | null = null
   private leaning: AnimationPlaybackControls | undefined
   /**
    * Each text wheel's rows' widths, in points (`rows`), and, from the list before it, the width it
@@ -433,9 +443,8 @@ export class PickerWheels {
 
   private bendTo() {
     const busy = this.turning.size > 0 || this.rolling.size > 0 || this.swap !== null
-    const bent = this.open && !this.reduceMotion && busy
     if (this.reduceMotion) this.bend.jump(0)
-    else animate(this.bend, bent ? 1 : 0, follow)
+    else animate(this.bend, this.open && busy ? 1 : 0, follow)
   }
 
   /** A wheel's font, from its DOM row, at the size it shows open. */
@@ -487,10 +496,10 @@ export class PickerWheels {
     const font = this.fontOf(key)
     if (!element || !font) return null
     const colour = getComputedStyle(element).color
-    measuring ??= document.createElement('canvas').getContext('2d')
-    if (!measuring) return null
-    measuring.font = font
-    const metrics = measuring.measureText('Hg')
+    const measure = measurer()
+    if (!measure) return null
+    measure.font = font
+    const metrics = measure.measureText('Hg')
     // The DOM sets each row on a line as tall as the font (`leading-none`), centred in the row: the
     // baseline sits half the ascent less the descent below the middle.
     const baseline =
@@ -608,12 +617,21 @@ export class PickerWheels {
   }
 
   /**
-   * Leans the popover with a wheel strained `strain` rows off its row, the way its rows go (up
-   * as the strain grows, the list's later rows being lower), on `leanSpring`, so as the wheel
-   * clicks on to its next row and the strain goes, the popover springs back.
+   * Leans the popover by `strain` rows of strain (a wheel's strain off its row, its momentum's or
+   * its push past an end), the way its rows go (up as the strain grows, the list's later rows being
+   * lower), on `leanSpring`, so as the wheel clicks on to its next row and the strain goes, the
+   * popover springs back.
    */
-  private lean(strain: number) {
-    const to = this.reduceMotion ? 0 : -strain * detentTuning.lean
+  private lean(strain: number, key?: WheelKey) {
+    // Only the wheel that last leaned it lets it go, so one wheel's turn landing doesn't drop the
+    // lean of another strained since.
+    if (key) {
+      if (strain === 0 && this.leanBy !== key) return
+      this.leanBy = key
+    }
+    // Closed, it never leans: a scroll still ending (a snap, momentum, a stalled push's timer)
+    // would lean the pill as it closes, and nothing would bring it back until the next scroll.
+    const to = this.reduceMotion || !this.open ? 0 : -strain * detentTuning.lean
     if (to === this.leanTo) return
     this.leanTo = to
     this.leaning?.stop()
@@ -779,8 +797,10 @@ export class PickerWheels {
   /** The picker opened or closed (rows above and below only show open), or the motion setting. */
   setState(open: boolean, reduceMotion: boolean) {
     this.open = open
-    if (!open) this.anchor = null
-    if (!open) this.lean(0)
+    if (!open) {
+      this.anchor = null
+      this.lean(0)
+    }
     this.reduceMotion = reduceMotion
     for (const key of wheelKeys) this.reveal(key)
     this.bendTo()
@@ -1044,6 +1064,10 @@ export class PickerWheels {
       let scrollSpeed = 0
       // How strong the hold was at the last scroll event, so a change in it goes through the snap.
       let lastHold = 1
+      // How far a flick leans the popover, the way it went, and when: it lingers (`lingerFor`).
+      let linger = 0
+      let lingerAt = 0
+      let lingerWay = 0
       unsubscribe.push(
         // The snap moves the wheel whether or not it's still turning: a turn can end mid-snap, and
         // the snap lands it. Not while it rolls to a pick, which moves it itself.
@@ -1064,6 +1088,7 @@ export class PickerWheels {
       // at the roll's speed, rather than breaking away at once from the row it was leaving.
       const begin = () => {
         if (this.turning.has(key)) return
+        linger = 0
         const velocity = values.position.getVelocity()
         const was = values.position.get()
         this.startTurning(key)
@@ -1082,18 +1107,16 @@ export class PickerWheels {
       // or momentum still going, which lean it on past the end until the stream stops.
       const land = (row: number) => {
         window.clearTimeout(stalled)
-        if (performance.now() - streamAt < streamGap) {
-          endLean = true
-          window.clearTimeout(pushing)
-          pushing = window.setTimeout(release, streamGap)
-        } else if (!endLean) this.lean(0)
+        linger = 0
+        if (performance.now() - streamAt < streamGap) leanPastEnd()
+        else if (!endLean) this.lean(0, key)
         target = row
         this.stopTurning(key, row, !snap.isAnimating())
       }
       // The wheel stream: which way, when its last event came, its last event's size, how many
       // events in a row have been no bigger than the one before, its biggest, whether it has let
-      // go (momentum), its speed (rows a second, eased over `streamEase`), how far fingers have
-      // pushed past the end, in rows, and whether the popover is leaning past the end.
+      // go (momentum), its speed (rows a second, eased over `streamEase`), and how far fingers have
+      // pushed past the end, in rows.
       let streamWay = 0
       let streamAt = -Infinity
       let last = 0
@@ -1103,13 +1126,18 @@ export class PickerWheels {
       let letGo = false
       let streamSpeed = 0
       let pushed = 0
-      let pushing = 0
-      let endLean = false
+      // While the popover leans past the end, the timer that springs it back once the stream has
+      // stopped (`release`); none otherwise.
+      let endLean = 0
+      const leanPastEnd = () => {
+        window.clearTimeout(endLean)
+        endLean = window.setTimeout(release, streamGap)
+      }
       // The stream past the end is over: the popover springs back.
       const release = () => {
-        window.clearTimeout(pushing)
-        if (endLean) this.lean(0)
-        endLean = false
+        window.clearTimeout(endLean)
+        if (endLean) this.lean(0, key)
+        endLean = 0
         pushed = 0
       }
       const ended = () => {
@@ -1143,9 +1171,13 @@ export class PickerWheels {
           scrollSpeed =
             now > scrollSpeed ? now : now + (scrollSpeed - now) * Math.exp(-gap / speedFalls)
         }
+        // A scroll coming back toward the row it's held on, as the snap brings it back once the
+        // fingers let go, is held however fast it goes: the hold wears away so a scroll can roll on
+        // through, and coming back the wheel lurched away from its row by up to a sixth of a row.
+        const returning = !held.lock && (raw - held.row) * (raw - scrollWas) < 0
         scrollAt = at
         scrollWas = raw
-        const hold = this.reduceMotion ? 0 : holdAt(scrollSpeed)
+        const hold = this.reduceMotion ? 0 : returning ? 1 : holdAt(scrollSpeed)
         const next = detent(raw, held, hold)
         // Where the wheel would show at this scroll as it was held at the last event: anything
         // between that and where it shows now the scroll didn't make, and it goes through the snap.
@@ -1153,23 +1185,27 @@ export class PickerWheels {
         // going with the scroll's speed, which jumped the wheel by up to a third of a row in a
         // frame. Taken at this scroll, so as the hold wears away a fast scroll isn't trailed by it.
         const stayed = heldOn(raw, held, lastHold)
-        // A turning wheel clicks once a row, as the hold lets go on to it. It used to click as the
-        // row it showed came to the middle, and a slow scroll whose speed hovered about where the
-        // hold starts to wear away (`holdAt`) carried the wheel back and forth over the middle
-        // and clicked twice or three times a row (Imo: "When I scroll between rows slowly, I can
-        // hear 2 clicks ... but its not all the time"); the hold lets go only past the breakaway,
-        // either way, so it can't go back and forth.
-        if (next.held.row !== held.row && performance.now() - lastTick >= tickEvery) {
-          lastTick = performance.now()
-          const forward = next.held.row > held.row
-          play('select', { emphasis: 'strong', direction: forward ? 'forward' : 'back' })
+        // The hold lets go on to a new row: the wheel clicks on to it.
+        if (next.held.row !== held.row) {
+          // It ticks once a row, here. It used to tick as the row it showed came to the middle,
+          // and a slow scroll whose speed hovered about where the hold starts to wear away
+          // (`holdAt`) carried the wheel back and forth over the middle and ticked twice or three
+          // times a row (Imo: "When I scroll between rows slowly, I can hear 2 clicks ... but its
+          // not all the time"); the hold lets go only past the breakaway, either way, so it can't
+          // go back and forth.
+          if (at - lastTick >= tickEvery) {
+            lastTick = at
+            const forward = next.held.row > held.row
+            play('select', { emphasis: 'strong', direction: forward ? 'forward' : 'back' })
+          }
+          // A slow scroll's click picks the row there and then, so the wheels after it turn to
+          // match at once rather than once the scroll has ended, which waited for the fingers to
+          // lift and the browser's snap to finish (Imo: "start them on the click when slow"). A
+          // fast one picks only where it lands, so a flick across rows doesn't turn them at every
+          // row.
+          if (hold >= liveHold)
+            this.settle(key, Math.min(Math.max(next.held.row, 0), this.lastRow(key)))
         }
-        // A slow scroll's click on to a row picks it there and then, so the wheels after it turn to
-        // match at once rather than once the scroll has ended, which waited for the fingers to lift
-        // and the browser's snap to finish (Imo: "start them on the click when slow"). A fast one
-        // picks only where it lands, so a flick across rows doesn't turn them at every row.
-        if (next.held.row !== held.row && hold >= liveHold)
-          this.settle(key, Math.min(Math.max(next.held.row, 0), this.lastRow(key)))
         target = next.shown
         held = next.held
         lastHold = hold
@@ -1178,12 +1214,35 @@ export class PickerWheels {
         // momentum slows the lean eases off with it, and the hold's strain and clicks take over
         // until it lands, when it springs back.
         const strain = held.lock ? 0 : strained(raw - held.row) * hold
-        this.lean(strain + (1 - hold) * flungBy(scrollWay * scrollSpeed))
+        let leanRows = strain + (1 - hold) * flungBy(scrollWay * scrollSpeed)
+        // A flick's lean lingers, easing off as it goes, so as its momentum slows and the hold takes
+        // over, the wheel clicking on to a row on the way doesn't drop the lean to nothing and lean
+        // it again for the last row's strain.
+        const lingering =
+          lingerWay === scrollWay ? linger * Math.exp(-(at - lingerAt) / lingerFor) : 0
+        if (leanRows * scrollWay < lingering) leanRows = scrollWay * lingering
+        if (hold < 0.5) {
+          linger = leanRows * scrollWay
+          lingerAt = at
+          lingerWay = scrollWay
+        }
+        this.lean(leanRows, key)
         // A scroll that stops without ending (fingers resting, or at an end, where the scroller
-        // can't go) sends no more events: its speed goes, and the strain stays.
+        // can't go) sends no more events: its speed goes, and the strain stays, held again: after a
+        // fast drag the wheel was left a third of the way to its next row, barely held.
         window.clearTimeout(stalled)
         stalled = window.setTimeout(() => {
-          if (!endLean) this.lean(strain)
+          linger = 0
+          if (lastHold < 1 && !this.reduceMotion && this.turning.has(key)) {
+            const now = scroller.scrollTop / rowScroll(scroller)
+            const was = heldOn(now, held, lastHold)
+            target = heldOn(now, held, 1)
+            lastHold = 1
+            scrollSpeed = 0
+            snapBy(was - target)
+            values.position.set(target + snap.get())
+            if (!endLean) this.lean(held.lock ? 0 : strained(now - held.row), key)
+          } else if (!endLean) this.lean(strain, key)
         }, scrollStall)
         snapBy(stayed - target)
         values.position.set(target + snap.get())
@@ -1236,21 +1295,19 @@ export class PickerWheels {
         if (way > 0 ? scroller.scrollTop < range - 1 : scroller.scrollTop > 1) return
         // Fingers lean it by how far they've pushed; momentum, by how fast it's still going, so a
         // flick into the end leans and eases back as its momentum dies, rather than at once.
-        endLean = true
-        if (letGo) this.lean(way * Math.abs(flungBy(streamSpeed)))
+        if (letGo) this.lean(way * Math.abs(flungBy(streamSpeed)), key)
         else {
           pushed += rows
-          this.lean(way * rubberBand(pushed))
+          this.lean(way * rubberBand(pushed * 0.55, endReach), key)
         }
-        window.clearTimeout(pushing)
-        pushing = window.setTimeout(release, streamGap)
+        leanPastEnd()
       }
       scroller.addEventListener('scroll', scrolled, { passive: true })
       scroller.addEventListener('wheel', wheeled, { passive: true })
       scroller.addEventListener('scrollend', ended)
       unsubscribe.push(() => {
         window.clearTimeout(quiet)
-        window.clearTimeout(pushing)
+        window.clearTimeout(endLean)
         window.clearTimeout(stalled)
         snapping?.stop()
         scroller.removeEventListener('scroll', scrolled)
