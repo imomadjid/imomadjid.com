@@ -187,10 +187,10 @@ export const detentTuning = {
   /**
    * How much scroll a row takes, in rows' height: the scroller's snap points are this far apart
    * (`WheelScroller` in hero.tsx). The browser's snap decides the row at half of it, so this, not `breakaway`, is how
-   * far a hand has to go. Three, Imo's by feel: it was two, then six ("6 feels nice"), then three
-   * ("Let's set it to 3").
+   * far a hand has to go. Four, Imo's by feel: it was two, then six ("6 feels nice"), then three
+   * ("Let's set it to 3"), then four ("Now set it to 4").
    */
-  scrollPerRow: 3,
+  scrollPerRow: 4,
   /**
    * How far the whole popover leans with a wheel strained off its row, in points a row of strain
    * (Imo: "when we are attempting to scroll with the effort ... the whole glass popover should
