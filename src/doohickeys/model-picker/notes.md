@@ -728,6 +728,30 @@ feel physical: real springs and elasticity.
   - _Scroll Per Row at four_ (Imo: "we changed it from 6 to 3, right? Now set it to 4"). A row
     takes four rows' height of scroll, a third more than at three, so the hold and the click come a
     little later under the fingers and a flick covers three quarters of the rows it did.
+  - _The wheels' motion as a state machine_ (Imo, on a reviewer's proposal to rewrite it as "a
+    small pure state machine per wheel": "im down with this"). A review counted 27 pieces of state
+    per wheel, 3 timers cleared in 7 places and 8 places leaning the popover, rules added one
+    recording at a time on top of each other. How a wheel moves is now one state machine with no
+    DOM, timers or springs (`wheel-motion.ts`): scroll, wheel, `scrollend` and frame in; the
+    snap's step, the click, the live pick, the lean and the landing out. `picker-wheels.ts`
+    queues the scroller's events and drains them in Motion's frame, with a frame tick while the
+    wheel is turning or leaning past an end, which does what the stall, end and quiet timers did.
+    The scenarios tested by hand in a browser are unit tests now (`wheel-motion.test.ts`: a slow
+    drag's strain, lean and one click; one click a row at a hovering speed; a flick rolling
+    through; its lean springing home; the locked wheel through the browser's snap; the stall; the
+    end push, bump and flick after flick; iOS's stretch; reduced motion), and breaking the lock or
+    the bump's once-only rule fails them.
+    - _A bug it fixed._ The snap's spring was restarted in the scroll event, between Motion's
+      frames, and read its own speed over a fraction of a millisecond, 10 to 30 times too fast: a
+      flick now and then threw the wheel back against its scroll by a tenth of a row, once by
+      three (4 of 60 simulated flicks). In Motion's frame: none in 60.
+    - Measured in Chromium against the code before: slow drags lean 5.0, 4.1 and 2.8 pt; the
+      twitch, the end bumps (6.1 pt hard, home in 0.42 s), three flicks bumping three times, iOS's
+      stretch (7.2 pt), closing mid-lean and the live picks all as they were; flicks' peaks within
+      the runs' own spread. Kept as they were, not merged: the hold on a scroll coming back to its
+      row and the lock held through the snap (merged, a scroll going away from a locked row
+      would have worn the hold), and `linger`. With its types and comments it's longer, not
+      shorter: 1,436 lines were 1,052 in `picker-wheels.ts` and 562 in `wheel-motion.ts`.
 
 ## The drum
 

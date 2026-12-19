@@ -15,7 +15,7 @@ import {
   versionOf,
 } from '#/doohickeys/model-picker/models'
 import type { LabId } from '#/doohickeys/model-picker/models'
-import { detentTuning, PickerWheels } from '#/doohickeys/model-picker/picker-wheels'
+import { PickerWheels } from '#/doohickeys/model-picker/picker-wheels'
 import type { WheelKey } from '#/doohickeys/model-picker/picker-wheels'
 import {
   attach,
@@ -29,6 +29,7 @@ import {
   send,
   wheelRow,
 } from '#/doohickeys/model-picker/scene'
+import { detentTuning } from '#/doohickeys/model-picker/wheel-motion'
 import { glassSurface } from '#/lib/glass'
 import { useMediaQuery } from '#/lib/media-query'
 import { spring, toMotion } from '#/lib/transition'
