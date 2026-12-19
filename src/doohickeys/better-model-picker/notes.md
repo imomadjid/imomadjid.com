@@ -491,6 +491,35 @@ feel physical: real springs and elasticity.
     `clientHeight` reads 96, so the last row's 382 px of scroll came to 3.98 rows and a push at
     the end never counted as one. A row's scroll is now the scroll between the first row and the
     last over the rows between (`rowScroll`), exact at the ends.
+- **Held on its row again** (Imo: "trying to get it off of the selected row for a wheel, it seems
+  heavier, like it takes more effort ... the more it's closer to the threshold, the more it'll like
+  quickly snap back, but after going past the threshold of the heavy threshold, then it should have
+  a satisfying snap to the next row then. when its heavy there should still be a like it slightly
+  moving but like just heavier"). The ratchet's catch, back without what sank the ratchet: the
+  scroll still runs free on the browser's own snap, and only what the wheel shows of it changes, a
+  function of the scroll (`detent`) with nothing chasing it, so no catch-up, momentum rules or pause
+  rules return.
+  - _Heavy._ Off its row the wheel moves 45% as far as the scroll at first (`detentGive`), through
+    UIScrollView's rubber band up to 0.3 row (`detentReach`), so it strains harder the further it
+    goes: 0.45 row of scroll shows as 0.12. Let go short of the breakaway, the snap brings the
+    scroll back and the wheel with it, quicker the further out it was.
+  - _The breakaway_ is at 0.58 row of scroll (`breakaway`), past the snap's own midpoint, so a hand
+    resting about the midpoint doesn't flicker between rows, and the snap lands where the wheel
+    went. There the wheel snaps on to the next row, from 0.14 to 0.9 in about 65 ms, on a quick
+    spring with a touch of give (`detentSnap`, the ratchet's 0.18 s at 0.1), and is held from that
+    side as it comes in.
+  - _Fast scrolls aren't held_ (`holdAt`): from 3 rows a second the hold wears away, gone at 10, so
+    a flick rolls through smoothly rather than row by row. The speed goes up at once and falls over
+    80 ms (`speedFalls`); smoothed both ways, a flick's first fast frame was still held, and taking
+    each event's own speed, the hold flickered on and off between events. And the snap is the
+    hold's own step at that scroll (`heldOn`), not the distance from where the wheel last showed,
+    which took in the frame's own move too and left a fast flick trailing a row behind.
+  - _At an end_, a snap still going carries on under the stretch, and a scroll ending on reaching
+    the end row waits for it, or the wheel jumped the rest of the way.
+  - Measured in Chromium, with the tier scroller moved in small steps (wheel events without a
+    gesture's phase snap back between events there): the curve, the breakaway and the snap as
+    above; a fast flick follows its scroll exactly; the ends, the bounces and every resting state as
+    before. Reduced motion holds nothing.
 
 ## The drum
 

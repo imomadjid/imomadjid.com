@@ -165,6 +165,52 @@ const bounceFrom = (stretch: number) => stretchReach * Math.atanh(reached(stretc
 /** What Motion's frame loop tells a step: the time since the last frame, in ms. */
 type FrameStep = { delta: number }
 
+/**
+ * Each wheel is held on its row (Imo: "trying to get it off of the selected row for a wheel, it
+ * seems heavier, like it takes more effort ... the more it's closer to the threshold, the more
+ * it'll like quickly snap back, but after going past the threshold ... it should have a satisfying
+ * snap to the next row ... when its heavy there should still be a like it slightly moving but like
+ * just heavier"). The scroll still moves freely, on the browser's own snap; only what the wheel
+ * shows of it changes, a function of the scroll with nothing chasing it, so none of the old
+ * ratchet's catch-up returns (notes.md). Off its row the wheel moves `detentGive` as far as the
+ * scroll at first, through UIScrollView's rubber band up to `detentReach`, so it strains harder the
+ * further it goes; let go there, the snap brings the scroll back and the wheel with it, the quicker
+ * the further it was. Once the scroll is `breakaway` off the row, past the snap's own midpoint so a
+ * hand resting there doesn't flicker between rows, the hold lets go and the wheel snaps on to the
+ * next row on `detentSnap`, which holds it from that side. A fast scroll (`detentFast`, rows a
+ * second) wears the hold away, so a flick rolls through smoothly rather than row by row. Our own,
+ * by eye: no app's wheel does this.
+ */
+const detentReach = 0.3
+const detentGive = 0.45
+const breakaway = 0.58
+const detentFast = [3, 10] as const
+/** How quickly a scroll's measured speed falls back, a time constant in ms. */
+const speedFalls = 80
+/** The snap on to the next row: quick, with a touch of give (the ratchet's, notes.md). */
+const detentSnap = toMotion(spring(0.18, 0.1))
+/** How far a wheel held on its row shows `off` rows of scroll off it. */
+const strained = (off: number) =>
+  Math.sign(off) * detentReach * (1 - 1 / ((Math.abs(off) * detentGive) / detentReach + 1))
+/** How much a scroll at `speed` (rows a second) is held: 1 when slow, none when fast. */
+export const holdAt = (speed: number) => {
+  const t = Math.min(Math.max((speed - detentFast[0]) / (detentFast[1] - detentFast[0]), 0), 1)
+  return 1 - t * t * (3 - 2 * t)
+}
+/**
+ * The row a wheel held on `row` is held on once its scroll is at `scroll` (rows), and where it
+ * shows, the hold `hold` strong.
+ */
+export const detent = (scroll: number, row: number, hold: number) => {
+  const held = Math.abs(scroll - row) > breakaway ? Math.round(scroll) : row
+  return { row: held, shown: heldOn(scroll, held, hold) }
+}
+/** Where a wheel held on `row`, the hold `hold` strong, shows a scroll at `scroll`. */
+export const heldOn = (scroll: number, row: number, hold: number) => {
+  const off = scroll - row
+  return row + off + (strained(off) - off) * hold
+}
+
 /** A list going out: the row it showed, the row the new list rolls in from, and its width. */
 type Leaving = { from: number; start: number; width: number }
 
@@ -929,6 +975,36 @@ export class PickerWheels {
       let speed = 0
       let elapsed = 0
       let still = true
+      // The hold on a row (`detent`): the row it holds, where that puts the wheel, the snap on to a
+      // new row (`snap`, added to `target` and springing to none), and the scroll's speed.
+      let held = 0
+      let target = 0
+      const snap = motionValue(0)
+      let snapping: AnimationPlaybackControls | undefined
+      let scrollAt = 0
+      let scrollWas = 0
+      let scrollSpeed = 0
+      unsubscribe.push(
+        snap.on('change', (now) => {
+          if (this.turning.has(key) && !mode) values.position.set(target + now)
+        }),
+      )
+      // A turn starts held on the row the wheel shows.
+      const begin = () => {
+        if (this.turning.has(key)) return
+        this.startTurning(key)
+        held = Math.round(values.position.get())
+        target = held
+        scrollSpeed = 0
+        scrollAt = 0
+      }
+      // A turn is landing: any snap still going lands with it.
+      const release = () => {
+        const going = snapping
+        snapping = undefined
+        going?.stop()
+        snap.jump(0)
+      }
       // The wheel stream: which way, when its last event came, its last event's size, how many
       // events in a row have been no bigger than the one before, its biggest, and whether it has
       // bounced, after which the rest of it is ignored.
@@ -941,7 +1017,9 @@ export class PickerWheels {
       let bounced = false
       const stretch = () =>
         mode === 'push' ? stretched(pushed) : mode === 'bounce' ? bounceAt(from, speed, elapsed) : 0
-      const show = (now = stretch()) => values.position.set(base + side * now)
+      // A snap on to the end row still going carries on under the stretch, or the wheel would jump
+      // the rest of the way as it reached the end.
+      const show = (now = stretch()) => values.position.set(base + side * now + snap.get())
       // Motion schedules a step once however often it's asked, and cancelling one that isn't
       // scheduled does nothing.
       const stop = () => cancelFrame(step)
@@ -954,6 +1032,7 @@ export class PickerWheels {
         side = 0
         values.position.set(base)
         if (!this.turning.has(key) || !(atEnd || still)) return
+        release()
         this.stopTurning(key, atEnd ? end : Math.round(base))
       }
       const bounce = (rowsPerSecond: number) => {
@@ -981,7 +1060,17 @@ export class PickerWheels {
         window.clearTimeout(quiet)
         still = true
         if (!this.turning.has(key) || mode) return
+        // A snap still going lands first (a scroll ends at once on reaching an end, mid-snap), unless
+        // a scroll comes in the meantime.
+        const going = snapping
+        if (going && snap.get() !== 0) {
+          void going.finished.then(() => {
+            if (snapping === going && still) ended()
+          })
+          return
+        }
         const row = Math.round(scroller.scrollTop / rowScroll(scroller))
+        release()
         this.stopTurning(key, Math.min(Math.max(row, 0), this.lastRow(key)))
       }
       const scrolled = () => {
@@ -996,16 +1085,45 @@ export class PickerWheels {
           window.clearTimeout(quiet)
           quiet = window.setTimeout(ended, scrollQuiet)
         }
-        if (!this.turning.has(key)) this.startTurning(key)
+        begin()
         const raw = top / rowScroll(scroller)
+        // The scroll's speed, rows a second: up at once with a quicker event, so a sudden fast
+        // move lets go straight away, and down over about 80 ms, so a slowing one is held again
+        // gradually rather than flickering between held and let go from one event to the next.
+        const at = performance.now()
+        if (scrollAt) {
+          const gap = Math.max(at - scrollAt, 1)
+          const now = (Math.abs(raw - scrollWas) * 1000) / gap
+          scrollSpeed =
+            now > scrollSpeed ? now : now + (scrollSpeed - now) * Math.exp(-gap / speedFalls)
+        }
+        scrollAt = at
+        scrollWas = raw
+        const hold = this.reduceMotion ? 0 : holdAt(scrollSpeed)
+        const next = detent(raw, held, hold)
+        const stayed = heldOn(raw, held, hold)
+        target = next.shown
+        if (next.row !== held) {
+          // The hold let go: the wheel snaps from where it showed on to the next row.
+          // A snap caught by the next goes on at the speed it had, so a quick run of them rolls on
+          // rather than starting from rest at each row.
+          held = next.row
+          const velocity = snap.getVelocity()
+          snapping?.stop()
+          // The snap is the hold's own step, where the old row would show the wheel to where the
+          // new one does, at this scroll: none when the hold has worn away, so a fast scroll isn't
+          // trailed by a spring.
+          snap.jump(this.reduceMotion ? 0 : snap.get() + stayed - target)
+          snapping = animate(snap, 0, { ...detentSnap, velocity })
+        }
         // Scrolled back while stretched, the wheel follows the scroll and the stretch goes on
         // over it, so nothing jumps; within a fiftieth of a row of the end it's still at the end.
         // (A stretch's frame loop shows it.)
         if (mode) {
-          base = Math.abs(raw - end) < 0.02 ? end : raw
+          base = Math.abs(target - end) < 0.02 ? end : target
           return
         }
-        values.position.set(raw)
+        values.position.set(target + snap.get())
       }
       // The browser stops a scroll at the wheel's ends (`overscroll-none`). A wheel event there,
       // the way the scroller can't go, stretches the wheel past the end instead.
@@ -1054,7 +1172,7 @@ export class PickerWheels {
           side = way
           mode = null
         }
-        if (!this.turning.has(key)) this.startTurning(key)
+        begin()
         end = way > 0 ? this.lastRow(key) : 0
         base = end
         // Momentum bounces, and the rest of its stream is ignored. A lone event, a notch, bounces
@@ -1077,6 +1195,7 @@ export class PickerWheels {
       unsubscribe.push(() => {
         window.clearTimeout(quiet)
         stop()
+        snapping?.stop()
         scroller.removeEventListener('scroll', scrolled)
         scroller.removeEventListener('wheel', wheeled)
         scroller.removeEventListener('scrollend', ended)
