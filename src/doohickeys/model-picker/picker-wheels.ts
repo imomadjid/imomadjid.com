@@ -1156,14 +1156,6 @@ export class PickerWheels {
       }
     }
 
-    // A scroll over the open picker between its wheels scrolls nothing, not the page; over a wheel
-    // its scroller takes it.
-    const onWheel = (event: WheelEvent) => {
-      if (event.ctrlKey || !this.open) return
-      const target = event.target
-      if (target instanceof Element && target.closest('[data-wheel-scroller]')) return
-      event.preventDefault()
-    }
     const onMove = (event: PointerEvent) => {
       this.pointerX = event.clientX
       this.hover(this.open ? this.wheelAt(event.clientX) : null)
@@ -1173,7 +1165,6 @@ export class PickerWheels {
     // Only a picker with scrollers takes the pointer: the card's is a picture its demo drives.
     const pointable = wheelKeys.some((key) => elements.scrollers[key])
     if (pointable) {
-      elements.button.addEventListener('wheel', onWheel, { passive: false })
       elements.button.addEventListener('pointermove', onMove)
       elements.button.addEventListener('pointerleave', onLeave)
     }
@@ -1187,7 +1178,6 @@ export class PickerWheels {
       for (const stop of unsubscribe) stop()
       for (const motion of this.rollMotions.values()) motion.stop()
       this.rollMotions.clear()
-      elements.button.removeEventListener('wheel', onWheel)
       elements.button.removeEventListener('pointermove', onMove)
       elements.button.removeEventListener('pointerleave', onLeave)
       elements.content.removeAttribute('data-drawn')

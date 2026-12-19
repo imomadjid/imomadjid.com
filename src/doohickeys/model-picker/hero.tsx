@@ -2,7 +2,7 @@ import { useRouterState } from '@tanstack/react-router'
 import { LazyMotion, animate, domAnimation, m, useMotionValue, useTransform } from 'motion/react'
 import type { MotionStyle, MotionValue } from 'motion/react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { CSSProperties, ReactNode } from 'react'
+import type { CSSProperties, ReactNode, RefObject } from 'react'
 
 import { cardOnWall, type HeroPlace } from '#/doohickeys/list'
 import { runDemo } from '#/doohickeys/model-picker/demo'
@@ -81,12 +81,15 @@ export function ModelPickerScene({
   const inCard = shownIn !== 'view'
   // How far open the picker is (0 to 1), which the wall behind it follows too.
   const grown = useMotionValue(0)
+  const frame = useRef<HTMLDivElement>(null)
+  useScrollGuard(inCard ? null : frame)
   // The card and the cover crop the composer; the view leaves that to the flight's clip-path,
   // which follows the card as it grows (see ComposerScene).
   return (
     <LazyMotion features={domAnimation}>
       <div
-        className={`[container-type:size] absolute inset-0 rounded-[inherit] ${inCard ? 'overflow-hidden' : ''}`}
+        ref={frame}
+        className={`[container-type:size] absolute inset-0 rounded-[inherit] ${inCard ? 'overflow-hidden' : 'touch-none'}`}
       >
         {/* The open card's clip makes it the backdrop root of the popover's frost, which so sees only
           what's inside the card: the card's 4% fill is the flying frame behind it, so the frost
@@ -114,6 +117,29 @@ export function ModelPickerScene({
       </div>
     </LazyMotion>
   )
+}
+
+/**
+ * Keeps a scroll over the open picker's frame from scrolling the page, Imo's ask ("I don't want to
+ * accidentally scroll the page"): the picker is turned by scrolling, so a scroll meant for a wheel
+ * that lands beside it shouldn't carry the page away. A wheel scroller still takes its own (and,
+ * `overscroll-none`, never passes it on); anything else over the frame is dropped, a pinch zoom
+ * aside. A touch is held by `touch-none` on the frame: a wheel scroller is the nearest scroll
+ * container of a touch on it, so the frame's `touch-action` doesn't reach it.
+ */
+function useScrollGuard(frame: RefObject<HTMLDivElement | null> | null) {
+  useEffect(() => {
+    const element = frame?.current
+    if (!element) return
+    const onWheel = (event: WheelEvent) => {
+      if (event.ctrlKey) return
+      const target = event.target
+      if (target instanceof Element && target.closest('[data-wheel-scroller]')) return
+      event.preventDefault()
+    }
+    element.addEventListener('wheel', onWheel, { passive: false })
+    return () => element.removeEventListener('wheel', onWheel)
+  }, [frame])
 }
 
 // The box's left edge, along the frame: the composer fades in from there over the first third of
