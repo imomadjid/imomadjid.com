@@ -1104,6 +1104,11 @@ export class PickerWheels {
           // Scroll events at the place a pick put the scroller are the pick's, not a turn.
           const synced = this.synced.get(key)
           if (synced !== undefined && Math.abs(top - synced) < 1) return
+          // Nor is a scroll of a closed picker, which no one can turn, unless it closed mid-turn:
+          // as it closed, Chrome snapped a wheel back to the row it had last snapped to before a
+          // turn, and that landed as a pick, undoing the turn (back on the homepage, the card
+          // showed the pick before the last).
+          if (!this.open && !this.turning.has(key)) return
           this.synced.delete(key)
           if (!scroller.clientHeight) return
           const unit = rowScroll(scroller)
@@ -1112,7 +1117,7 @@ export class PickerWheels {
           queue({ kind: 'scroll', at, top: top / unit, endRow, shown: 0, velocity: 0 })
         }
         const ended = () => {
-          if (!scroller.clientHeight) return
+          if (!scroller.clientHeight || (!this.open && !this.turning.has(key))) return
           const top = scroller.scrollTop / rowScroll(scroller)
           queue({ kind: 'scrollend', at: performance.now(), top })
         }
