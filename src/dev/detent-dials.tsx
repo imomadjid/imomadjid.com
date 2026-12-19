@@ -23,6 +23,8 @@ const detentControls = {
   /** Rows a second where a fast scroll starts to wear the hold away, and where it's gone. */
   fastFrom: [defaults.fastFrom, 0, 20, 0.5],
   fastTo: [defaults.fastTo, 1, 40, 0.5],
+  /** How much scroll a row takes, in rows' height: the distance a hand goes to change rows. */
+  scrollPerRow: [defaults.scrollPerRow, 1, 6, 0.1],
 } satisfies DialConfig
 
 /** DialKit's spring control can switch to an easing; the snap stays a spring. */
@@ -37,7 +39,7 @@ const asSpring = (motion: TransitionConfig) =>
  * Persisted, so a tuning survives a reload.
  */
 export function DetentDials() {
-  const { give, reach, breakaway, snap, fastFrom, fastTo } = useDialKit(
+  const { give, reach, breakaway, snap, fastFrom, fastTo, scrollPerRow } = useDialKit(
     'Model picker wheels',
     detentControls,
     { persist: true },
@@ -45,5 +47,13 @@ export function DetentDials() {
   useLayoutEffect(() => {
     Object.assign(detentTuning, { give, reach, breakaway, fastFrom, fastTo, snap: asSpring(snap) })
   }, [give, reach, breakaway, snap, fastFrom, fastTo])
+  // The scrollers' spacing is layout, so it goes through a CSS variable rather than the object.
+  useLayoutEffect(() => {
+    const root = document.documentElement.style
+    root.setProperty('--wheel-scroll-per-row', String(scrollPerRow))
+    return () => {
+      root.removeProperty('--wheel-scroll-per-row')
+    }
+  }, [scrollPerRow])
   return null
 }

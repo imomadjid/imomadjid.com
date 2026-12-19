@@ -23,7 +23,7 @@ import {
   versionOf,
 } from '#/doohickeys/better-model-picker/models'
 import type { LabId } from '#/doohickeys/better-model-picker/models'
-import { PickerWheels } from '#/doohickeys/better-model-picker/picker-wheels'
+import { detentTuning, PickerWheels } from '#/doohickeys/better-model-picker/picker-wheels'
 import type { WheelKey } from '#/doohickeys/better-model-picker/picker-wheels'
 import {
   attach,
@@ -490,30 +490,38 @@ type WheelScrollerProps = {
 }
 
 /**
- * A wheel's own scroller, unseen, over its column: a snap point a row, each two rows' pitch apart,
- * so a row takes two rows' height of scroll (at one, a light trackpad flick ran on a row too
- * easily). It is one snap point tall, so its scroll in snap points is the wheel's position, which
+ * A wheel's own scroller, unseen, over its column: a snap point a row, each `scrollPerRow` rows'
+ * pitch apart (two; at one, a light trackpad flick ran on a row too easily), so a row takes that
+ * much scroll. It is one snap point tall, so its scroll in snap points is the wheel's position, which
  * `PickerWheels` follows. The browser does the rest: the trackpad's momentum, a mouse wheel's
  * notches, the snap once a scroll ends, and keeping a scroll on the wheel it started on. At its ends
  * it stops dead and scrolls nothing else (`overscroll-none`), and `PickerWheels` stretches the
  * wheel by the wheel events that push on; a touch, which sends none, gets the platform's own
  * overscroll there instead (`overscroll-contain` for a coarse pointer).
- * It takes no pointer while the picker is closed, so a scroll over the pill scrolls the page.
+ * It takes no pointer while the picker is closed, so a scroll over the pill scrolls the page. Its
+ * reach stays two rows' pitch tall whatever the spacing (clipped, which clips the pointer too), so
+ * a taller scroller doesn't take scrolls from above or below the popover.
  */
 function WheelScroller({ rows, pitch, open, ref }: WheelScrollerProps) {
-  // One snap point: two rows' pitch.
-  const height = pt(2 * (wheelRow.height + pitch))
+  const reach = pt(2 * (wheelRow.height + pitch))
+  // One snap point; the dev tools' panel sets the variable.
+  const height = `calc(var(--wheel-scroll-per-row, ${detentTuning.scrollPerRow}) * ${pt(wheelRow.height + pitch)})`
   return (
     <span
-      ref={ref}
-      data-wheel-scroller
-      tabIndex={-1}
-      className="absolute top-1/2 left-0 block w-full -translate-y-1/2 snap-y snap-mandatory [scrollbar-width:none] overflow-y-scroll overscroll-none pointer-coarse:overscroll-contain [&::-webkit-scrollbar]:hidden"
-      style={{ height, pointerEvents: open ? 'auto' : 'none' }}
+      className="pointer-events-none absolute top-1/2 left-0 block w-full -translate-y-1/2 overflow-hidden"
+      style={{ height: reach }}
     >
-      {Array.from({ length: rows }, (_, index) => (
-        <span key={index} className="block snap-start" style={{ height }} />
-      ))}
+      <span
+        ref={ref}
+        data-wheel-scroller
+        tabIndex={-1}
+        className="absolute top-1/2 left-0 block w-full -translate-y-1/2 snap-y snap-mandatory [scrollbar-width:none] overflow-y-scroll overscroll-none pointer-coarse:overscroll-contain [&::-webkit-scrollbar]:hidden"
+        style={{ height, pointerEvents: open ? 'auto' : 'none' }}
+      >
+        {Array.from({ length: rows }, (_, index) => (
+          <span key={index} className="block snap-start" style={{ height }} />
+        ))}
+      </span>
     </span>
   )
 }
