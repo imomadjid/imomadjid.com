@@ -725,6 +725,9 @@ feel physical: real springs and elasticity.
     lean it by how far they push and hold. With wheel events in Chromium: a hard flick home in
     0.42 s rather than 1.75, a soft one in 0.42 s rather than 1.5, a push let go in 0.77 s rather
     than 1.3; peaks 5 to 7 pt rather than 6 to 8; three flicks in a row bump it three times.
+  - _Scroll Per Row at four_ (Imo: "we changed it from 6 to 3, right? Now set it to 4"). A row
+    takes four rows' height of scroll, a third more than at three, so the hold and the click come a
+    little later under the fingers and a flick covers three quarters of the rows it did.
 
 ## The drum
 
