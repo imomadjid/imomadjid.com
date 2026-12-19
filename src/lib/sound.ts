@@ -36,8 +36,15 @@ export function playOpenRun() {
   }
 }
 
-/** How long after load the audio warm-up waits, past the homepage's entrance. */
+/**
+ * How long after load the audio warm-up waits, past the homepage's entrance. A page opened on a
+ * doohickey has no entrance to wait out, and its visitor scrolls the doohickey within a second or
+ * two: at 2.5 s the warm-up, or the first cue's own context when it came first, held a frame for
+ * about 150 ms in the middle of the model picker's first scroll (measured in Chrome on an M4 Pro),
+ * so there it warms at the first idle moment instead.
+ */
 const WARM_AFTER_MS = 2500
+const opensOnDoohickey = () => location.pathname.startsWith('/doohickeys/')
 
 /**
  * Starts Chromium's audio service ahead of the first press. Its first AudioContext takes about
@@ -56,10 +63,13 @@ function warmAudio(signal: AbortSignal) {
       // Audio unavailable: cuelume finds the same and stays silent.
     }
   }
-  const timer = setTimeout(() => {
-    if ('requestIdleCallback' in window) requestIdleCallback(warm, { timeout: 2000 })
-    else warm()
-  }, WARM_AFTER_MS)
+  const timer = setTimeout(
+    () => {
+      if ('requestIdleCallback' in window) requestIdleCallback(warm, { timeout: 2000 })
+      else warm()
+    },
+    opensOnDoohickey() ? 0 : WARM_AFTER_MS,
+  )
   signal.addEventListener('abort', () => clearTimeout(timer), { once: true })
 }
 
