@@ -3,17 +3,22 @@ import { animate, cancelFrame, frame, motionValue } from 'motion/react'
 import type { AnimationPlaybackControls, MotionValue } from 'motion/react'
 
 import { subscribeSceneTone } from '#/components/about/shared/scene-dark'
-import { Drum } from '#/doohickeys/better-model-picker/drum'
-import type { DrumWheel, DrumWheelFrame } from '#/doohickeys/better-model-picker/drum'
-import { markPaths } from '#/doohickeys/better-model-picker/marks'
-import { firstPick, itemsOf, labs, turn } from '#/doohickeys/better-model-picker/models'
-import type { LabId, Pick } from '#/doohickeys/better-model-picker/models'
-import { picker, popover, popoverContent, wheelRow } from '#/doohickeys/better-model-picker/scene'
+import { Drum } from '#/doohickeys/trackpad-first-model-picker/drum'
+import type { DrumWheel, DrumWheelFrame } from '#/doohickeys/trackpad-first-model-picker/drum'
+import { markPaths } from '#/doohickeys/trackpad-first-model-picker/marks'
+import { firstPick, itemsOf, labs, turn } from '#/doohickeys/trackpad-first-model-picker/models'
+import type { LabId, Pick } from '#/doohickeys/trackpad-first-model-picker/models'
+import {
+  picker,
+  popover,
+  popoverContent,
+  wheelRow,
+} from '#/doohickeys/trackpad-first-model-picker/scene'
 import { watchCanvasPixels } from '#/lib/gallery-gpu'
 import { spring, swiftui, toMotion } from '#/lib/transition'
 import { wheelUnit } from '#/lib/wheel-unit'
 
-// The Better Model Picker's wheels (src/doohickeys/better-model-picker/hero.tsx): what each one
+// The Trackpad-first Model Picker's wheels (src/doohickeys/trackpad-first-model-picker/hero.tsx): what each one
 // shows and where, drawn on the drum (`drum.ts`), turned by the browser's own scroll snap (each
 // wheel's `WheelScroller`, hero.tsx), ticking as the hold lets go on to each row, and each row's width,
 // as the wheel turns through it, setting the popover's.

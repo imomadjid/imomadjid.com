@@ -10,8 +10,8 @@ import {
   startOf,
   turn,
   versionOf,
-} from '#/doohickeys/better-model-picker/models'
-import type { Pick } from '#/doohickeys/better-model-picker/models'
+} from '#/doohickeys/trackpad-first-model-picker/models'
+import type { Pick } from '#/doohickeys/trackpad-first-model-picker/models'
 
 const lab = (id: string) => labs.findIndex((each) => each.id === id)
 const claude = lab('claude')

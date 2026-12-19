@@ -2,7 +2,7 @@ import { useDialKit } from 'dialkit'
 import type { DialConfig, TransitionConfig } from 'dialkit'
 import { useLayoutEffect } from 'react'
 
-import { detentTuning } from '#/doohickeys/better-model-picker/picker-wheels'
+import { detentTuning } from '#/doohickeys/trackpad-first-model-picker/picker-wheels'
 import { spring } from '#/lib/transition'
 
 // The hold's defaults, as production keeps them.

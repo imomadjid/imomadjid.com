@@ -1,6 +1,6 @@
 /**
- * The Better Model Picker doohickey's hero: a desktop AI chat composer with the model picker beside
- * its send button (src/doohickeys/better-model-picker/hero.tsx). The composer is no one app's: it
+ * The Trackpad-first Model Picker doohickey's hero: a desktop AI chat composer with the model picker beside
+ * its send button (src/doohickeys/trackpad-first-model-picker/hero.tsx). The composer is no one app's: it
  * is the common shape of the ones that keep the picker in the composer, read off Mobbin's web
  * captures of Claude, Perplexity, Langdock, Plane, Notion, Cursor, v0 and Gemini (screenshots 768
  * px wide of a 1440 px window, so each length is about 1.875 times what the capture shows). Those
