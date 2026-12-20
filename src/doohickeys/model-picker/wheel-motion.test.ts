@@ -234,6 +234,7 @@ void test('fingers pushing past an end lean the popover by how far, hold, then s
   assert.equal(w.lean, held, 'held while the stream may go on')
   w.wait(60)
   assert.equal(w.lean, 0, 'springs back once it has stopped')
+  assert.equal(w.leans.at(-1)?.quick, true, 'on the quicker spring')
 })
 
 void test('momentum past an end bumps the popover once and springs straight back', () => {

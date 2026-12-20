@@ -1068,3 +1068,7 @@ Imo: "whenever my cursor is on top of the demo section at the top, the demo fram
 ## Less fade at the glass's edge
 
 Imo: "Decrease the fade a bit from the fade blur of the edges of the popover." The rows dissolving into the glass's bevel at its top and bottom edges now take 70% of that fade (`edgeFade` in `drum.ts`), so a little more of each refracted row shows before it goes. Screenshots of the hovered tier wheel, light and dark, differ only along the two edges, by up to about 48 colour levels.
+
+## A snappier spring back after a push at an end
+
+Imo: "make the push spring back snappier". Once a push past a wheel's first or last row stops, the popover now springs home on the quicker `momentumSpring` (0.2 s, no bounce), as a flick's bump already did, instead of `leanSpring` (0.35 s). The in-list lean keeps `leanSpring`.

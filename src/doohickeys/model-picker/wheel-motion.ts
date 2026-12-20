@@ -26,8 +26,8 @@ const rubberBand = (x: number, d: number) => Math.sign(x) * d * (1 - 1 / (Math.a
  * first or last item there should also be a lean instead of the elastic that we made for the
  * wheel"), by how far the scroll has pushed past the end, through the rubber band with x scaled by
  * 0.55, as UIScrollView's is, and d `endReach` (rows): it holds while the fingers keep pushing and
- * goes no further than `endReach`. It springs back on `leanSpring`, as the in-list lean does, once
- * the push stops.
+ * goes no further than `endReach`. It springs back on the quicker `momentumSpring` once the push
+ * stops.
  *
  * A wheel event has no phase, so the wheel reads one from the stream of them: a stream ends after
  * `streamGap` without an event, or turned back, and its push with it (a web page can't tell fingers
@@ -460,9 +460,12 @@ function land(m: WheelMotion, top: number, at: number, context: WheelContext, ou
   out.land = row
 }
 
-/** The stream past the end is over: the popover springs back, on the quicker spring after a bump. */
+/**
+ * The stream past the end is over: the popover springs back on the quicker spring, after a push as
+ * after a bump (Imo: "make the push spring back snappier"; it was `leanSpring`'s 0.35 s).
+ */
 function release(m: WheelMotion, out: WheelOutput) {
-  if (m.end !== 'none') out.lean = { rows: 0, quick: m.end === 'bump' }
+  if (m.end !== 'none') out.lean = { rows: 0, quick: true }
   m.end = 'none'
   m.stream.pushed = 0
 }
