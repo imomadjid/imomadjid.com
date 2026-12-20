@@ -12,6 +12,7 @@ import {
   MapPin,
   MousePointer2,
   Moon,
+  PenLine,
   Sparkles,
   Stamp,
 } from 'lucide-react'
@@ -117,5 +118,12 @@ export const devPages = [
     label: 'Surfaces',
     icon: Layers,
     description: 'The eight-level surface and shadow ladder, with nested elevation.',
+  },
+  {
+    to: '/dev/writing-blocks',
+    label: 'Writing blocks',
+    icon: PenLine,
+    description:
+      "Every kind of block a doohickey's essay could use, each with a proposed rule, to pick from.",
   },
 ] as const

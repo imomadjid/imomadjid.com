@@ -29,6 +29,7 @@ import { Route as DevSleepRouteImport } from './routes/dev/sleep'
 import { Route as DevStampsRouteImport } from './routes/dev/stamps'
 import { Route as DevStoryRouteImport } from './routes/dev/story'
 import { Route as DevSurfacesRouteImport } from './routes/dev/surfaces'
+import { Route as DevWritingBlocksRouteImport } from './routes/dev/writing-blocks'
 import { Route as HomeDoohickeysIdRouteImport } from './routes/_home/doohickeys.$id'
 
 const HomeRoute = HomeRouteImport.update({
@@ -130,6 +131,11 @@ const DevSurfacesRoute = DevSurfacesRouteImport.update({
   path: '/surfaces',
   getParentRoute: () => DevRouteRoute,
 } as any)
+const DevWritingBlocksRoute = DevWritingBlocksRouteImport.update({
+  id: '/writing-blocks',
+  path: '/writing-blocks',
+  getParentRoute: () => DevRouteRoute,
+} as any)
 const HomeDoohickeysIdRoute = HomeDoohickeysIdRouteImport.update({
   id: '/doohickeys/$id',
   path: '/doohickeys/$id',
@@ -155,6 +161,7 @@ export interface FileRoutesByFullPath {
   '/dev/stamps': typeof DevStampsRoute
   '/dev/story': typeof DevStoryRoute
   '/dev/surfaces': typeof DevSurfacesRoute
+  '/dev/writing-blocks': typeof DevWritingBlocksRoute
   '/dev/': typeof DevIndexRoute
   '/doohickeys/$id': typeof HomeDoohickeysIdRoute
 }
@@ -175,6 +182,7 @@ export interface FileRoutesByTo {
   '/dev/stamps': typeof DevStampsRoute
   '/dev/story': typeof DevStoryRoute
   '/dev/surfaces': typeof DevSurfacesRoute
+  '/dev/writing-blocks': typeof DevWritingBlocksRoute
   '/': typeof HomeIndexRoute
   '/dev': typeof DevIndexRoute
   '/doohickeys/$id': typeof HomeDoohickeysIdRoute
@@ -199,6 +207,7 @@ export interface FileRoutesById {
   '/dev/stamps': typeof DevStampsRoute
   '/dev/story': typeof DevStoryRoute
   '/dev/surfaces': typeof DevSurfacesRoute
+  '/dev/writing-blocks': typeof DevWritingBlocksRoute
   '/_home/': typeof HomeIndexRoute
   '/dev/': typeof DevIndexRoute
   '/_home/doohickeys/$id': typeof HomeDoohickeysIdRoute
@@ -224,6 +233,7 @@ export interface FileRouteTypes {
     | '/dev/stamps'
     | '/dev/story'
     | '/dev/surfaces'
+    | '/dev/writing-blocks'
     | '/dev/'
     | '/doohickeys/$id'
   fileRoutesByTo: FileRoutesByTo
@@ -244,6 +254,7 @@ export interface FileRouteTypes {
     | '/dev/stamps'
     | '/dev/story'
     | '/dev/surfaces'
+    | '/dev/writing-blocks'
     | '/'
     | '/dev'
     | '/doohickeys/$id'
@@ -267,6 +278,7 @@ export interface FileRouteTypes {
     | '/dev/stamps'
     | '/dev/story'
     | '/dev/surfaces'
+    | '/dev/writing-blocks'
     | '/_home/'
     | '/dev/'
     | '/_home/doohickeys/$id'
@@ -420,6 +432,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DevSurfacesRouteImport
       parentRoute: typeof DevRouteRoute
     }
+    '/dev/writing-blocks': {
+      id: '/dev/writing-blocks'
+      path: '/writing-blocks'
+      fullPath: '/dev/writing-blocks'
+      preLoaderRoute: typeof DevWritingBlocksRouteImport
+      parentRoute: typeof DevRouteRoute
+    }
     '/_home/doohickeys/$id': {
       id: '/_home/doohickeys/$id'
       path: '/doohickeys/$id'
@@ -446,6 +465,7 @@ interface DevRouteRouteChildren {
   DevStampsRoute: typeof DevStampsRoute
   DevStoryRoute: typeof DevStoryRoute
   DevSurfacesRoute: typeof DevSurfacesRoute
+  DevWritingBlocksRoute: typeof DevWritingBlocksRoute
   DevIndexRoute: typeof DevIndexRoute
 }
 
@@ -465,6 +485,7 @@ const DevRouteRouteChildren: DevRouteRouteChildren = {
   DevStampsRoute: DevStampsRoute,
   DevStoryRoute: DevStoryRoute,
   DevSurfacesRoute: DevSurfacesRoute,
+  DevWritingBlocksRoute: DevWritingBlocksRoute,
   DevIndexRoute: DevIndexRoute,
 }
 
