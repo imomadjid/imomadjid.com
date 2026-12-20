@@ -63,13 +63,22 @@ const pseudoGlass: readonly WritingBlock[] = [
 
 const modelPicker: readonly WritingBlock[] = [
   paragraph(
-    'Model pickers usually work with dropdowns and sliders. There are approaches where they’re heavy with descriptions, so laypeople can understand what each model can do and what it costs. But for advanced users, who more often than not already know these details, it doesn’t make sense to tuck the choice away behind a surface that takes several clicks just to select a model.',
+    'Most model pickers work with dropdowns and sliders. There are approaches where they’re heavy with descriptions, so laypeople can understand what each model can do and what it costs. But for advanced users, who more often than not already know these details, it doesn’t make sense to tuck the choice away behind a surface that takes several clicks just to change a model or its effort.',
   ),
   paragraph(
-    'This one rethinks all of that. I wanted it to come off a lot “lighter”, with really large text when it’s open, in contrast to the text- and information-dense pickers of old. Each setting is picked with a satisfying scroll and tick of its wheel, which bends like a real drum and morphs to fit each name.',
+    'So this is a fun little experiment: what if a picker prioritized speed and the experience itself, the interaction and the motion, for power users, instead of explaining what each model is good at or what an effort level means?',
   ),
   paragraph(
-    'It’s completely click-free, while still keeping each control clearly separate. My implementation here purposely sacrifices intuitiveness at first in favor of usability in the long run. But once you’ve got the hang of it, changing a model or its thinking effort is a mere flick away.',
+    'I wanted it to come off a lot “lighter”, with really large text when it’s open, in contrast to the usual text- and information-dense pickers. Each setting is picked with a satisfying scroll and tick of its wheel, which bends like a real drum and morphs to fit each name. Hover over the picker above, or tap it on a phone, and scroll any of its wheels to try it.',
+  ),
+  paragraph(
+    'There are lots of small details in the interaction and motion that make it more usable. Whenever you’re scrolling on a wheel, the width changes originate from that wheel, so the content changing width never shifts it out from under your cursor. On hover, each wheel shows a faded edge of its previous and next rows, lensed through the glass, to hint that it’s scrollable and to show when you’re at the end. And at the end of a wheel, instead of stretching, the whole popover gives a little bounce.',
+  ),
+  paragraph(
+    'Each wheel snaps like one of those combination locks, holding on its row until you push past it. Turning slowly updates the other wheels at every row, but a quick flick waits until it settles, so they don’t churn through every row on the way. And switching labs takes you back to the last model you picked there.',
+  ),
+  paragraph(
+    'It’s completely click-free, while still keeping each control clearly separate. My implementation here purposely sacrifices intuitiveness at first in favor of usability in the long run. It’s not that serious, and I’m not going to ship this to anyone. But if you’re someone like me who uses AI and moves between models a lot, it starts to feel very usable and very nice. Once you’ve got the hang of it, changing a model or its thinking effort is a mere flick away.',
   ),
 ]
 
