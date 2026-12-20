@@ -86,10 +86,10 @@ function useWidths(ref: RefObject<HTMLElement | null>) {
 }
 
 /** The drawing's own size; the stage scales it down to fit a narrower column. */
-const [paneWidth, paneHeight] = [440, 152]
+const [paneWidth, paneHeight] = [440, 200]
 const middle = paneWidth / 2
 /** The popover sits low enough that its tag, top left, stays clear of it and of its outline. */
-const rowMiddle = paneHeight / 2 + 14
+const rowMiddle = paneHeight / 2 + 12
 
 /** A wheel's rows in a window one row tall, turned to `position`. */
 function Wheel({
@@ -202,18 +202,29 @@ function Pane({
           {effort}
         </span>
       </span>
-      {/* The still: where the popover stood before the turn, dashed. */}
+      {/* The still: where the popover stood before the turn, dashed: drawn, so its dashes are
+          longer and further apart than a CSS border's. */}
       {still && (
-        <span
+        <svg
           aria-hidden="true"
-          className={cn('absolute rounded-full border-[1.5px] border-dashed border-current', guide)}
-          style={{
-            left: startLeft - 4,
-            top: top - 4,
-            width: startWidth + 8,
-            height: popover.height + 8,
-          }}
-        />
+          className={cn('absolute overflow-visible', guide)}
+          style={{ left: startLeft - 4, top: top - 4 }}
+          width={startWidth + 8}
+          height={popover.height + 8}
+        >
+          <rect
+            x={0.75}
+            y={0.75}
+            width={startWidth + 6.5}
+            height={popover.height + 6.5}
+            rx={(popover.height + 6.5) / 2}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.5}
+            strokeDasharray="7 6"
+            strokeLinecap="round"
+          />
+        </svg>
       )}
       {/* The point the popover keeps where it is. */}
       <span

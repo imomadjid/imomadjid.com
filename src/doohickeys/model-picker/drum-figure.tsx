@@ -97,6 +97,8 @@ const camera = 452
 /** The camera's icon, in drawing units, its lens (at 12, 13 on Tabler's 24 grid) where the lines
  *  of sight meet. */
 const cameraIcon = 22
+/** How thick a row shows on the rim from the side. */
+const rimWidth = 5
 const lens = { x: (12 / 24) * cameraIcon, y: (13 / 24) * cameraIcon }
 const face = camera - r * cameraDistance
 const centre = face - r
@@ -146,6 +148,82 @@ export function DrumFigure() {
     return [{ name, row, angles, top, bottom }]
   })
 
+  // The rows on the drum's rim from the side, all but those right round the back.
+  const rims = rows.flatMap((name, row) => {
+    const angles = rowAngles(row, position)
+    if (Math.abs(angles.middle) > Math.PI - 0.3) return []
+    const lit = Math.abs(angles.middle) < horizon
+    const opacity = lit ? 0.25 + 0.75 * drumLight(angles.middle) : 0.15
+    return [{ name, d: arc(angles.top, angles.bottom), opacity }]
+  })
+  const rimMask = (fill: string) =>
+    rims.map(({ name, d }) => (
+      <path
+        key={name}
+        d={d}
+        fill="none"
+        stroke={fill}
+        strokeWidth={rimWidth}
+        strokeLinecap="round"
+      />
+    ))
+  // What lies behind the rows: the drum's outline and, with Layers, the lines of sight.
+  const behind = (
+    <>
+      <circle
+        cx={centre}
+        cy={cy}
+        r={r}
+        fill="none"
+        strokeWidth={1.25}
+        strokeDasharray="3 4"
+        className="stroke-neutral-300 dark:stroke-neutral-600"
+      />
+      {layers && (
+        <g className={guide} fill="none" stroke="currentColor" strokeWidth={1}>
+          {/* The popover's face, where the drum is seen. */}
+          <line
+            x1={face}
+            x2={face}
+            y1={cy - faceHalf}
+            y2={cy + faceHalf}
+            strokeWidth={1.5}
+            strokeLinecap="round"
+          />
+          {/* Each visible row edge: its line of sight to the camera, and across to where
+              it shows. */}
+          {shown.flatMap(({ name, top, bottom }) =>
+            [top, bottom].map((angle, edge) => {
+              const point = onDrum(angle)
+              const y = seen(angle)
+              return (
+                <g key={`${name}-${edge}`}>
+                  <line x1={point.x} y1={point.y} x2={camera} y2={cy} opacity={0.45} />
+                  <line
+                    x1={front.right + 6}
+                    x2={face}
+                    y1={y}
+                    y2={y}
+                    strokeDasharray="1 4"
+                    strokeLinecap="round"
+                    opacity={0.7}
+                  />
+                </g>
+              )
+            }),
+          )}
+          <IconCameraFilled
+            x={camera - lens.x}
+            y={cy - lens.y}
+            size={cameraIcon}
+            stroke="none"
+            aria-hidden="true"
+          />
+        </g>
+      )}
+    </>
+  )
+
   return (
     <Figure
       label="The effort wheel on its drum, as it shows and from the side"
@@ -163,6 +241,38 @@ export function DrumFigure() {
                   rx={faceHalf}
                 />
               </clipPath>
+              {/* Where the rows lie on the rim, to frost what's behind them, and everywhere else. */}
+              <mask
+                id={`${clipId}-rows`}
+                maskUnits="userSpaceOnUse"
+                x={0}
+                y={0}
+                width={width}
+                height={height}
+              >
+                {rimMask('white')}
+              </mask>
+              <mask
+                id={`${clipId}-open`}
+                maskUnits="userSpaceOnUse"
+                x={0}
+                y={0}
+                width={width}
+                height={height}
+              >
+                <rect width={width} height={height} fill="white" />
+                {rimMask('black')}
+              </mask>
+              <filter
+                id={`${clipId}-frost`}
+                x={0}
+                y={0}
+                width={width}
+                height={height}
+                filterUnits="userSpaceOnUse"
+              >
+                <feGaussianBlur stdDeviation={2} />
+              </filter>
             </defs>
 
             {/* As it shows: the popover's face, and each row in it, squashed and dimmed. */}
@@ -194,78 +304,23 @@ export function DrumFigure() {
               })}
             </g>
 
-            {/* From the side: the drum, its rows on its rim, the lit ones the camera sees. */}
-            <circle
-              cx={centre}
-              cy={cy}
-              r={r}
-              fill="none"
-              strokeWidth={1.25}
-              strokeDasharray="3 4"
-              className="stroke-neutral-300 dark:stroke-neutral-600"
-            />
-            {rows.map((name, row) => {
-              const angles = rowAngles(row, position)
-              if (Math.abs(angles.middle) > Math.PI - 0.3) return null
-              return (
-                <path
-                  key={name}
-                  d={arc(angles.top, angles.bottom)}
-                  fill="none"
-                  strokeWidth={4}
-                  strokeLinecap="round"
-                  opacity={
-                    Math.abs(angles.middle) < horizon
-                      ? 0.25 + 0.75 * drumLight(angles.middle)
-                      : 0.15
-                  }
-                  className="stroke-neutral-900 dark:stroke-neutral-100"
-                />
-              )
-            })}
-
-            {layers && (
-              <g className={guide} fill="none" stroke="currentColor" strokeWidth={1}>
-                {/* The popover's face, where the drum is seen. */}
-                <line
-                  x1={face}
-                  x2={face}
-                  y1={cy - faceHalf}
-                  y2={cy + faceHalf}
-                  strokeWidth={1.5}
-                  strokeLinecap="round"
-                />
-                {/* Each visible row edge: its line of sight to the camera, and across to where
-                    it shows. */}
-                {shown.flatMap(({ name, top, bottom }) =>
-                  [top, bottom].map((angle, edge) => {
-                    const point = onDrum(angle)
-                    const y = seen(angle)
-                    return (
-                      <g key={`${name}-${edge}`}>
-                        <line x1={point.x} y1={point.y} x2={camera} y2={cy} opacity={0.45} />
-                        <line
-                          x1={front.right + 6}
-                          x2={face}
-                          y1={y}
-                          y2={y}
-                          strokeDasharray="1 4"
-                          strokeLinecap="round"
-                          opacity={0.7}
-                        />
-                      </g>
-                    )
-                  }),
-                )}
-                <IconCameraFilled
-                  x={camera - lens.x}
-                  y={cy - lens.y}
-                  size={cameraIcon}
-                  stroke="none"
-                  aria-hidden="true"
-                />
-              </g>
-            )}
+            {/* From the side: the drum and the lines of sight, sharp outside its rows, and seen
+                frosted through them; then its rows on its rim, the lit ones the camera sees. */}
+            <g mask={`url(#${clipId}-open)`}>{behind}</g>
+            <g mask={`url(#${clipId}-rows)`}>
+              <g filter={`url(#${clipId}-frost)`}>{behind}</g>
+            </g>
+            {rims.map(({ name, d, opacity }) => (
+              <path
+                key={name}
+                d={d}
+                fill="none"
+                strokeWidth={rimWidth}
+                strokeLinecap="round"
+                opacity={opacity}
+                className="stroke-neutral-900 dark:stroke-neutral-100"
+              />
+            ))}
           </svg>
           {layers && (
             <span

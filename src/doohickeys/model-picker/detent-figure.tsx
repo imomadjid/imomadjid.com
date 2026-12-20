@@ -66,9 +66,9 @@ function shownAt(scroll: number) {
   }
 }
 
-const height = 220
-const top = 26
-const bottom = 190
+const height = 272
+const top = 48
+const bottom = 212
 const rowY = (row: number) => top + ((bottom - top) * row) / span
 /** The names' column, their right edge, and the plot's left edge. */
 const namesRight = 92
