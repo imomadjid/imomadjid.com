@@ -63,22 +63,22 @@ const pseudoGlass: readonly WritingBlock[] = [
 
 const modelPicker: readonly WritingBlock[] = [
   paragraph(
-    'Most model pickers work with dropdowns and sliders. There are approaches where they’re heavy with descriptions, so laypeople can understand what each model can do and what it costs. But for advanced users, who more often than not already know these details, it doesn’t make sense to tuck the choice away behind a surface that takes several clicks just to change a model or its effort.',
+    'Most model pickers work with dropdowns and sliders. Some are heavy with descriptions, so laypeople can understand what each model can do and what it costs. But for advanced users, who more often than not already know these details, it doesn’t make sense to tuck the choice away behind a surface that takes several clicks just to change a model or its effort.',
   ),
   paragraph(
-    'So this is a fun little experiment: what if a picker prioritized speed and the experience itself, the interaction and the motion, for power users, instead of explaining what each model is good at or what an effort level means?',
+    'This one goes the other way. It’s an experiment in what a picker could be for people who already know what they want, where speed and how it feels come first.',
   ),
   paragraph(
     'I wanted it to come off a lot “lighter”, with really large text when it’s open, in contrast to the usual text- and information-dense pickers. Each setting is picked with a satisfying scroll and tick of its wheel, which bends like a real drum and morphs to fit each name. Hover over the picker above, or tap it on a phone, and scroll any of its wheels to try it.',
   ),
   paragraph(
-    'There are lots of small details in the interaction and motion that make it more usable. Whenever you’re scrolling on a wheel, the width changes originate from that wheel, so the content changing width never shifts it out from under your cursor. On hover, each wheel shows a faded edge of its previous and next rows, lensed through the glass, to hint that it’s scrollable and to show when you’re at the end. And at the end of a wheel, instead of stretching, the whole popover gives a little bounce.',
+    'A lot of the work went into the small details. As a wheel’s width changes, the popover grows around the wheel you’re scrolling, so it never slides out from under your cursor. Hovering a wheel shows the rows above and below it, faded and lensed through the glass, which hints that it scrolls and shows when there’s nothing left. And past the first or last row, the wheel doesn’t stretch. The whole popover gives a little bounce instead.',
   ),
   paragraph(
-    'Each wheel snaps like one of those combination locks, holding on its row until you push past it. Turning slowly updates the other wheels at every row, but a quick flick waits until it settles, so they don’t churn through every row on the way. And switching labs takes you back to the last model you picked there.',
+    'Each wheel holds on its row until you push past it, then snaps onto the next, like a combination lock. Turning slowly updates the wheels after it at every row, but a quick flick waits until it settles, so they don’t churn through every row on the way. And switching labs takes you back to the last model you picked there.',
   ),
   paragraph(
-    'It’s completely click-free, while still keeping each control clearly separate. My implementation here purposely sacrifices intuitiveness at first in favor of usability in the long run. It’s not that serious, and I’m not going to ship this to anyone. But if you’re someone like me who uses AI and moves between models a lot, it starts to feel very usable and very nice. Once you’ve got the hang of it, changing a model or its thinking effort is a mere flick away.',
+    'On a desktop it’s completely click-free, while still keeping each control clearly separate. My implementation here purposely sacrifices intuitiveness at first in favor of usability in the long run. Once you’ve got the hang of it, changing a model or its thinking effort is a mere flick away.',
   ),
 ]
 
