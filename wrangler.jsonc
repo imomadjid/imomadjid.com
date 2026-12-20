@@ -24,11 +24,13 @@
     "bindings": [
       { "name": "POSTMARKS", "class_name": "PostmarkLedger" },
       { "name": "SLEEP", "class_name": "SleepFocus" },
+      { "name": "PICKER_TALLY", "class_name": "PickerTally" },
     ],
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["PostmarkLedger"] },
     { "tag": "v2", "new_sqlite_classes": ["SleepFocus"] },
+    { "tag": "v3", "new_sqlite_classes": ["PickerTally"] },
   ],
   "env": {
     // dev.imomadjid.com: a separate Worker built with `CLOUDFLARE_ENV=dev`, from the dev branch.
@@ -40,11 +42,13 @@
         "bindings": [
           { "name": "POSTMARKS", "class_name": "PostmarkLedger" },
           { "name": "SLEEP", "class_name": "SleepFocus" },
+          { "name": "PICKER_TALLY", "class_name": "PickerTally" },
         ],
       },
       "migrations": [
         { "tag": "v1", "new_sqlite_classes": ["PostmarkLedger"] },
         { "tag": "v2", "new_sqlite_classes": ["SleepFocus"] },
+        { "tag": "v3", "new_sqlite_classes": ["PickerTally"] },
       ],
     },
   },

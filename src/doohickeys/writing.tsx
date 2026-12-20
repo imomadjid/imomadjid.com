@@ -3,6 +3,7 @@ import type { ReactElement, ReactNode } from 'react'
 import { CodeBlock } from '#/components/code-block'
 import { DetentFigure } from '#/doohickeys/model-picker/detent-figure'
 import { DrumFigure } from '#/doohickeys/model-picker/drum-figure'
+import { TallyCount } from '#/doohickeys/model-picker/tally-count'
 import { WidthFigure } from '#/doohickeys/model-picker/width-figure'
 import { GlassCompare } from '#/doohickeys/pseudo-glass/glass-compare'
 import { highlightedSnippet } from '#/doohickeys/pseudo-glass/highlighted'
@@ -91,6 +92,17 @@ const modelPicker: readonly WritingBlock[] = [
   ),
   paragraph(
     'On a desktop it’s completely click-free, while still keeping each control clearly separate. My implementation here purposely sacrifices intuitiveness at first in favor of usability in the long run. Once you’ve got the hang of it, changing a model or its thinking effort is a mere flick away.',
+  ),
+  paragraph(
+    'Between everyone who’s tried it, its wheels have ticked on to a new row ',
+    <TallyCount of="total" />,
+    ' times so far: ',
+    <TallyCount of="lab" />,
+    ' on the lab, ',
+    <TallyCount of="model" />,
+    ' on the model and ',
+    <TallyCount of="effort" />,
+    ' on the effort.',
   ),
 ]
 
