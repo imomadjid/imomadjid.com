@@ -8,16 +8,18 @@ import { cn } from '#/lib/utils'
 import { Figure, Pill, Segmented, guide, ink, useFigureClock, useReducedMotionLive } from './kit'
 import { at } from './spring-math'
 
+// Decimals, not the font's ½ and ¼: its fraction glyphs set their numerals at half size, about
+// 6 px tall in a 12 px control, too small to read on a phone and smaller than the 1 beside them.
 const speeds = [
   { value: '1', label: '1×' },
-  { value: '0.5', label: '½×' },
-  { value: '0.25', label: '¼×' },
+  { value: '0.5', label: '0.5×' },
+  { value: '0.25', label: '0.25×' },
 ] as const
 
 type Speed = (typeof speeds)[number]['value']
 
 const tagClass =
-  'absolute top-3 left-3 rounded-full bg-black/6 px-2.5 py-0.5 text-xs font-medium text-neutral-600 dark:bg-white/8 dark:text-neutral-300'
+  'absolute top-3 left-3 rounded-full bg-black/6 backdrop-blur-[10px] px-2.5 py-0.5 text-xs font-medium text-neutral-600 dark:bg-white/8 dark:text-neutral-300'
 
 const popOpen = spring(0.35)
 /** The trigger springs back from its press as the panel opens: a quicker spring of its own. */
@@ -79,7 +81,8 @@ function OriginPane({
         )}
         style={{ transformOrigin: origin, scale: now.scale, opacity: now.opacity }}
       >
-        <span className="absolute inset-x-3.5 top-3.5 grid gap-2">
+        {/* Faded under the still's guide marks, so the outline and the dot read first. */}
+        <span className={cn('absolute inset-x-3.5 top-3.5 grid gap-2', still && 'opacity-40')}>
           <span className="h-2 w-3/4 rounded-full bg-neutral-200 dark:bg-neutral-600" />
           <span className="h-2 w-1/2 rounded-full bg-neutral-200 dark:bg-neutral-600" />
           <span className="h-2 w-2/3 rounded-full bg-neutral-200 dark:bg-neutral-600" />
@@ -163,7 +166,7 @@ const trigger = {
 
 /**
  * The same open twice, side by side: from the panel's centre and from its trigger, after Emil
- * Kowalski's origin-aware animations. Replay plays both together; ½× and ¼× slow them down.
+ * Kowalski's origin-aware animations. Replay plays both together; 0.5× and 0.25× slow them down.
  */
 export function ABSlowMo() {
   const ref = useRef<HTMLDivElement>(null)

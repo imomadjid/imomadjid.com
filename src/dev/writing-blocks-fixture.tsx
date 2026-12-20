@@ -219,6 +219,10 @@ const crossCutting: readonly [string, ReactNode][] = [
     'The subject in the text’s ink; what’s hidden (outlines, springs, targets, trails, pins) in iOS’s system blue. Nothing else is coloured.',
   ],
   [
+    'Nothing see-through over content without frost.',
+    'A tag, pin or badge that sits over the drawing is either solid or frosts what’s under it (a 10 px backdrop blur, as the comparison’s tags do), so shapes never show through it as overlapping outlines. Never fade one by opacity alone.',
+  ],
+  [
     'Plays once, then waits.',
     'A figure plays once the first time it comes on screen, after its entrance, then waits for Replay. No endless loops in the essay; the card above is the one thing that plays by itself.',
   ],
@@ -288,11 +292,11 @@ const existing = {
     exists: true,
     verdict: 'Keep',
     for: 'Switching a figure between a few named states (backdrop, variant, spring, speed).',
-    wrong: 'More than four options, or a continuous value: that’s a slider.',
+    wrong: 'More than five options, or a continuous value: that’s a slider.',
     reduced: 'The highlight jumps.',
     touch: 'Each option is a 28 px tall tap.',
     still: 'Shows the state the figure opens in.',
-    rule: 'The one control style for choices: two to four options, as wide as each other, one highlight sliding between them, centred under the figure. This page’s Segmented generalises BackdropToggle.',
+    rule: 'The one control style for choices: two to five options (five only for numbered moments, as in the step-through), as wide as each other, one highlight sliding between them, centred under the figure. This page’s Segmented generalises BackdropToggle.',
   },
 } satisfies Record<string, Spec>
 
@@ -308,7 +312,7 @@ const comparing = {
     touch: 'Replay and the speed are taps; the halves stay side by side on a phone.',
     still:
       'Each half’s end state, with its starting outline dashed and lines from the point it grows from (a dot) through to the panel’s corners, so the origin shows.',
-    rule: 'Both halves run on one clock, so they start together; label them A and B with what differs. Speeds are 1×, ½× and ¼×, slowing the spring itself, not dropping frames.',
+    rule: 'Both halves run on one clock, so they start together; label them A and B with what differs. Speeds are 1×, 0.5× and 0.25×, slowing the spring itself, not dropping frames.',
     after: [
       { href: 'https://emilkowal.ski/ui/origin-aware-animations', label: 'Emil Kowalski' },
       { href: 'https://benji.org/family-values', label: 'Benji Taylor' },
@@ -328,7 +332,7 @@ const takingApart = {
     touch: 'Drag the playhead sideways; Play and Layers are taps.',
     still:
       'The end state with its layers on: start and end outlines, the target, and a dot where the box was every 50 ms.',
-    rule: 'Starts with its layers on, at the end. One switch for the layers, a playhead, Play. A readout of time, value and speed under the subject, from the code.',
+    rule: 'Starts with its layers on, at the end. One switch for the layers, a playhead, Play. A readout of time, progress and speed under the subject, from the code.',
     after: [
       { href: 'https://www.raphaelsalaja.com/work/glass-menu', label: 'Glass menu' },
       { href: 'https://www.raphaelsalaja.com/work/genie', label: 'Genie' },
@@ -344,7 +348,7 @@ const takingApart = {
     reduced: 'Each step jumps to its state.',
     touch: 'Numbers, previous and next are taps.',
     still:
-      'Its first moment, with all the moments numbered under it and its name and sentence as the caption, the scroll and the wheel each read out in rows. Better: start on the most telling one.',
+      'Its most telling moment, the click, with all the moments numbered under it and its name and sentence as the caption, the scroll and the wheel each read out in rows, what changed in blue.',
     rule: 'Three to five moments, each a number and a name of a word or two, with one placeholder-free sentence of what changes. Could merge into the debugger as marks on its timeline.',
   },
   anatomy: {
@@ -371,7 +375,7 @@ const takingApart = {
     reduced: 'A recording doesn’t autoplay; it shows its poster frame and a Play pill.',
     touch: 'Tap a note to mark its pin.',
     still: 'The poster with its pins; the notes are text under it.',
-    rule: 'Only for what can’t run in the page. At most three pins, numbered, each with one line under the stage. A recording is muted, plays inline, only on screen.',
+    rule: 'Only for what can’t run in the page. At most three pins, numbered, each with one short sentence under the stage. A recording is muted, plays inline, only on screen.',
     after: [{ href: 'https://rauno.me/craft/interaction-design', label: 'Rauno Freiberg' }],
   },
 } satisfies Record<string, Spec>
@@ -387,8 +391,8 @@ const tuning = {
     reduced: 'The plot and its trail are the still; Replay still runs the dot.',
     touch: 'Taps only.',
     still:
-      'The whole curve, its dots, the overshoot marked and printed at its peak, time ticked along the foot, the trail on the track.',
-    rule: 'Time across, value up, the demo on the plot’s own vertical scale so the two line up. Dots every 50 ms; overshoot printed at its peak, computed; the spring’s name and settings in a legend. Up to three named springs in a toggle.',
+      'The whole curve, its dots, the overshoot marked and printed at its peak where it is 1% or more, time ticked along the foot, the trail on the track.',
+    rule: 'Time across, value up, the demo on the plot’s own vertical scale so the two line up. Dots every 50 ms; overshoot printed at its peak, computed (or “no overshoot” when there is none, “no visible overshoot” under 1%); the spring’s name and settings in a legend. Up to three named springs in a toggle.',
     after: [
       { href: 'https://www.raphaelsalaja.com/work/apple', label: 'Raphael Salaja' },
       { href: 'https://www.joshwcomeau.com/animation/css-transitions/', label: 'Josh Comeau' },
@@ -425,7 +429,8 @@ const textLevel = {
     wrong:
       'Two or three facts (a sentence holds them), or anything the reader should feel rather than look up.',
     reduced: 'Nothing moves.',
-    touch: 'Scrolls sideways inside itself on a phone.',
+    touch:
+      'Fits the phone’s column, its last column wrapping; it scrolls sideways, with its edge fading, only if it can’t.',
     still: 'It is one.',
     rule: 'Only where the essay’s argument is the comparison. Figures tabular, its data from the code (models.ts), no more than four columns.',
   },

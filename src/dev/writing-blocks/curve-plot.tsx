@@ -22,7 +22,9 @@ const ticks = [0, 0.4, 0.8, 1.2]
 /** The stage's height; its width is the column's, measured, so the drawing's text and strokes
  *  keep their size on a phone instead of scaling down with a fixed viewBox. */
 const height = 232
-const track = 28
+/** The demo's track, in its own column left of the plot, a faint rule between them. */
+const track = 22
+const divider = 46
 const top = 44
 const bottom = height - 40
 // 0 at the foot, 1 a fifth of the way down, so overshoot has room.
@@ -60,7 +62,7 @@ export function CurvePlot() {
   const config = spring.config
   const clock = useFigureClock(ref, { duration: plotSpan, autoplay: !reduced })
   const width = useWidth(ref, 480)
-  const left = width < 420 ? 60 : 76
+  const left = width < 420 ? 72 : 80
   const right = width - 20
   const plotX = (t: number) => left + ((right - left) * t) / plotSpan
 
@@ -83,7 +85,9 @@ export function CurvePlot() {
   const moving = clock.t < plotSpan
   const now = at(config, clock.t).value
   const trail = moving ? dots.filter((dot) => dot.t <= clock.t) : dots
-  const overshoots = peak.overshoot > 0.0005
+  // Under 1% the peak sits on the target line and a marker there is only clutter, so the plot
+  // says so in words instead.
+  const overshoots = peak.overshoot >= 0.01
   const peakX = plotX(peak.when)
   const peakY = plotY(1 + peak.overshoot)
 
@@ -113,7 +117,15 @@ export function CurvePlot() {
             {`  ${config.visualDuration} s · bounce ${(config.bounce ?? 0).toFixed(2)}`}
           </text>
 
-          {/* The live demo: a dot on a track, on the plot's own vertical scale. */}
+          {/* The live demo: a dot on a track, on the plot's own vertical scale, in a column of
+              its own so the track doesn't read as the plot's axis. */}
+          <line
+            x1={divider}
+            x2={divider}
+            y1={plotY(1.2) - 8}
+            y2={plotY(0) + 8}
+            className="stroke-black/8 dark:stroke-white/10"
+          />
           <line
             x1={track}
             x2={track}
@@ -145,12 +157,32 @@ export function CurvePlot() {
             strokeLinecap="round"
           />
           <line x1={left} x2={right} y1={plotY(0)} y2={plotY(0)} className={hairline} />
-          <text x={left - 10} y={plotY(1) + 4} textAnchor="end" fontSize={11} className={small}>
-            1
-          </text>
-          <text x={left - 10} y={plotY(0) + 4} textAnchor="end" fontSize={11} className={small}>
-            0
-          </text>
+          <line x1={left} x2={left} y1={plotY(0)} y2={plotY(1.2)} className={hairline} />
+          {[0, 1].map((value) => (
+            <g key={value}>
+              <line
+                x1={left - 5}
+                x2={left}
+                y1={plotY(value)}
+                y2={plotY(value)}
+                className={hairline}
+              />
+              <text
+                x={left - 9}
+                y={plotY(value) + 4}
+                textAnchor="end"
+                fontSize={11}
+                className={small}
+              >
+                {value}
+              </text>
+            </g>
+          ))}
+          {!overshoots && (
+            <text x={right} y={plotY(1) - 12} textAnchor="end" fontSize={11} className={small}>
+              {peak.overshoot > 0 ? 'no visible overshoot' : 'no overshoot'}
+            </text>
+          )}
           {ticks.map((tick, i) => (
             <g key={tick}>
               <line
@@ -163,12 +195,13 @@ export function CurvePlot() {
               <text
                 x={plotX(tick)}
                 y={plotY(0) + 21}
-                textAnchor={i === 0 ? 'start' : i === ticks.length - 1 ? 'end' : 'middle'}
-                dx={i === 0 ? -3 : i === ticks.length - 1 ? 3 : 0}
+                textAnchor={i === ticks.length - 1 ? 'end' : 'middle'}
+                dx={i === ticks.length - 1 ? 3 : 0}
                 fontSize={11}
                 className={small}
               >
-                {i === ticks.length - 1 ? `${tick} s` : tick}
+                {/* The value axis's 0 names the corner, so time's starts at its first tick. */}
+                {tick === 0 ? null : i === ticks.length - 1 ? `${tick} s` : tick}
               </text>
             </g>
           ))}
@@ -197,7 +230,8 @@ export function CurvePlot() {
             </g>
           )}
 
-          {/* The curve and its 50 ms dots: faint ahead of the playhead, drawn in behind it. */}
+          {/* The curve and its 50 ms dots: faint ahead of the playhead, drawn in behind it. On a narrow
+              column the dots shrink so the settled tail still reads as separate beads. */}
           <path
             d={path}
             fill="none"
@@ -219,7 +253,7 @@ export function CurvePlot() {
               key={dot.t}
               cx={plotX(dot.t)}
               cy={plotY(dot.value)}
-              r={2.75}
+              r={width < 420 ? 2 : 2.75}
               className={cn('fill-current', guide)}
               opacity={moving && dot.t > clock.t ? 0.25 : 1}
             />
@@ -244,15 +278,22 @@ export function CurvePlot() {
                 y2={plotY(0)}
                 className="stroke-neutral-400 dark:stroke-neutral-500"
               />
-              <line
-                x1={track + 12}
-                x2={plotX(clock.t) - 6}
-                y1={plotY(now)}
-                y2={plotY(now)}
-                className="stroke-neutral-400 dark:stroke-neutral-500"
-                strokeDasharray="2 4"
-                strokeLinecap="round"
-              />
+              {/* The dot joined to the playhead, broken over the axis labels' column. */}
+              {[
+                [track + 12, divider - 4],
+                [left + 4, plotX(clock.t) - 6],
+              ].map(([x1, x2]) => (
+                <line
+                  key={x1}
+                  x1={x1}
+                  x2={Math.max(x1, x2)}
+                  y1={plotY(now)}
+                  y2={plotY(now)}
+                  className="stroke-neutral-400 dark:stroke-neutral-500"
+                  strokeDasharray="2 4"
+                  strokeLinecap="round"
+                />
+              ))}
               <circle
                 cx={plotX(clock.t)}
                 cy={plotY(now)}

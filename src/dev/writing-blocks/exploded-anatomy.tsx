@@ -11,15 +11,16 @@ import { Figure, Pill, guide, ink, useReducedMotionLive } from './kit'
 const anatomy = [
   { name: 'Content', note: 'a dot, two bars, 12 px in' },
   { name: 'Rim', note: '1 px hairline, outside' },
-  { name: 'Fill', note: '144 × 40, radius 20' },
+  { name: 'Fill', note: '40 high, radius 20' },
   { name: 'Shadow', note: 'y 4, blur 16, black' },
 ] as const
 
 type LayerName = (typeof anatomy)[number]['name']
 
-/** How far apart the layers' centres sit, and how far the stack moves left to make room for the
- *  labels, so the whole diagram is centred apart and the pill is centred together. */
-const gap = 72
+/** Where each layer's centre sits apart, from the stack's middle: 12 px between pills, and more
+ *  under the Fill for its width. And how far the stack moves left to make room for the labels,
+ *  so the whole diagram is centred apart and the pill is centred together. */
+const offsets = { Content: -89, Rim: -37, Fill: 15, Shadow: 89 } satisfies Record<LayerName, number>
 const shift = 72
 
 /** One layer of the placeholder pill, drawn alone. Content has no edge of its own, so a dashed
@@ -28,14 +29,28 @@ function Layer({ name, apart }: { name: LayerName; apart: boolean }) {
   const pill = 'absolute inset-0 rounded-full'
   if (name === 'Shadow')
     return (
-      <span
-        className={cn(
-          pill,
-          'shadow-[0_4px_16px_rgb(0_0_0/0.12)] dark:shadow-[0_4px_16px_rgb(0_0_0/0.5)]',
-        )}
-      />
+      <>
+        <span
+          className={cn(
+            pill,
+            'shadow-[0_4px_16px_rgb(0_0_0/0.12)] dark:shadow-[0_4px_16px_rgb(0_0_0/0.5)]',
+          )}
+        />
+        {/* Apart, a black shadow can't be seen on the dark stage, so it's drawn as a light halo
+            of the same offset and blur, under a dashed outline of the pill that casts it. */}
+        <span
+          aria-hidden="true"
+          className={cn(
+            'transition-opacity duration-300 motion-reduce:duration-150',
+            apart ? 'opacity-100' : 'opacity-0',
+          )}
+        >
+          <span className={cn(pill, 'hidden translate-y-1 bg-white/10 blur-[8px] dark:block')} />
+          <span className={cn(pill, 'border border-dashed border-black/20 dark:border-white/25')} />
+        </span>
+      </>
     )
-  if (name === 'Fill') return <span className={cn(pill, 'bg-white/90 dark:bg-neutral-700/90')} />
+  if (name === 'Fill') return <span className={cn(pill, 'bg-white dark:bg-neutral-600')} />
   if (name === 'Rim')
     return <span className={cn(pill, 'ring-1 ring-black/12 dark:ring-white/20')} />
   return (
@@ -49,19 +64,19 @@ function Layer({ name, apart }: { name: LayerName; apart: boolean }) {
       />
       <span className="absolute inset-0 flex items-center gap-2 px-3">
         <span className={cn('size-4 rounded-full', ink)} />
-        <span className="h-2 w-14 rounded-full bg-neutral-400 dark:bg-neutral-500" />
-        <span className="h-2 w-8 rounded-full bg-neutral-300 dark:bg-neutral-600" />
+        <span className="h-2 w-14 rounded-full bg-neutral-400" />
+        <span className="h-2 w-8 rounded-full bg-neutral-300 dark:bg-neutral-500" />
       </span>
     </>
   )
 }
 
-/** The Fill's width, drawn as a dimension line just above it. */
+/** The Fill's width, drawn as a dimension line just under it. */
 function Width() {
   return (
     <span
       className={cn(
-        'absolute inset-x-0 bottom-full mb-1.5 flex h-3 items-center text-[0.6875rem] leading-none font-medium',
+        'absolute inset-x-0 top-full mt-1 flex h-3 items-center text-[0.6875rem] leading-none font-medium',
         guide,
         figuresClass,
       )}
@@ -91,7 +106,7 @@ export function ExplodedAnatomy() {
       <Figure
         label="A pill's layers pulled apart and labelled"
         stage={
-          <div className="relative h-88">
+          <div className="relative h-68">
             <m.div
               className="absolute top-1/2 left-1/2 -mt-5 -ml-18 h-10 w-36"
               initial={false}
@@ -99,7 +114,7 @@ export function ExplodedAnatomy() {
               transition={move}
             >
               {drawn.map(({ name, note, index }) => {
-                const offset = (index - (anatomy.length - 1) / 2) * gap
+                const offset = offsets[name]
                 // Labels come in once their layers have spread, and go at once when put together.
                 const labelDelay = apart && !reduced ? 160 + index * 40 : 0
                 return (
@@ -155,6 +170,21 @@ export function ExplodedAnatomy() {
                   </m.div>
                 )
               })}
+              {/* Together, what the diagram took apart, in one line under the pill. */}
+              <span
+                aria-hidden={apart}
+                className={cn(
+                  'absolute inset-x-0 top-full mt-3 text-center text-[0.6875rem] leading-4 font-medium text-neutral-500 transition-[opacity,translate] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:translate-y-0 motion-reduce:duration-150 dark:text-neutral-400',
+                  figuresClass,
+                  apart
+                    ? 'translate-y-1 opacity-0 duration-150'
+                    : 'translate-y-0 opacity-100 duration-300',
+                )}
+                // It rises in once the layers have landed, so it never shows through one closing.
+                style={{ transitionDelay: apart || reduced ? '0ms' : '440ms' }}
+              >
+                4 layers, 144 × 40
+              </span>
             </m.div>
           </div>
         }

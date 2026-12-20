@@ -18,8 +18,9 @@ const lineup = [
 ] as const
 
 /**
- * A small table in the column, its figures tabular, scrolling sideways on a narrow screen. While
- * it runs past an edge, that edge fades, so it reads as more to scroll rather than cut off.
+ * A small table in the column, its figures tabular. It fits a phone's column, its last column
+ * wrapping; only if it still can't does it scroll sideways, and while it runs past an edge, that
+ * edge fades, so it reads as more to scroll rather than cut off.
  */
 export function DataTable() {
   const [edges, setEdges] = useState({ start: false, end: false })
@@ -44,12 +45,12 @@ export function DataTable() {
         className="overflow-x-auto overscroll-x-contain"
         style={{ maskImage: mask, WebkitMaskImage: mask }}
       >
-        <table className="w-full min-w-[28rem] text-left text-sm leading-normal">
+        <table className="w-full text-left text-sm leading-normal">
           <thead>
             <tr className="border-b border-black/8 text-[0.8125rem] text-neutral-500 dark:border-white/10">
-              <th className="pt-0 pr-4 pb-2 font-medium">Model</th>
-              <th className="pt-0 pr-4 pb-2 font-medium">Tier</th>
-              <th className="pt-0 pr-6 pb-2 text-right font-medium">Versions</th>
+              <th className="pt-0 pr-3 pb-2 font-medium whitespace-nowrap sm:pr-4">Model</th>
+              <th className="pt-0 pr-3 pb-2 font-medium sm:pr-4">Tier</th>
+              <th className="pt-0 pr-4 pb-2 text-right font-medium sm:pr-6">Versions</th>
               <th className="pt-0 pb-2 font-medium">Effort</th>
             </tr>
           </thead>
@@ -59,12 +60,14 @@ export function DataTable() {
                 key={row.name}
                 className="border-b border-black/5 last:border-b-0 dark:border-white/6"
               >
-                <td className="py-2.5 pr-4 font-medium text-neutral-900 dark:text-neutral-100">
+                <td className="py-2.5 pr-3 align-baseline font-medium whitespace-nowrap text-neutral-900 sm:pr-4 dark:text-neutral-100">
                   {row.name}
                 </td>
-                <td className="py-2.5 pr-4">{row.tier}</td>
-                <td className={cn('py-2.5 pr-6 text-right', figuresClass)}>{row.versions}</td>
-                <td className="py-2.5">{row.effort}</td>
+                <td className="py-2.5 pr-3 align-baseline sm:pr-4">{row.tier}</td>
+                <td className={cn('py-2.5 pr-4 text-right align-baseline sm:pr-6', figuresClass)}>
+                  {row.versions}
+                </td>
+                <td className="py-2.5 align-baseline text-pretty">{row.effort}</td>
               </tr>
             ))}
           </tbody>
@@ -107,35 +110,40 @@ export function ScrubNumber() {
   }
   return (
     <p>
-      <PlaceholderTag />A spring with a response of{' '}
-      <span className="relative inline-block">
-        {/* The keyboard's and screen reader's way in: a range input, unseen. */}
-        <input
-          type="range"
-          aria-label="Response in seconds"
-          min={0.1}
-          max={1.5}
-          step={0.01}
-          value={response}
-          onChange={(event) => setResponse(clamp(Number(event.currentTarget.value)))}
-          className="peer sr-only"
-        />
-        {/* Coloured like the quantity it is rather than underlined like a link, on a faint fill
+      <PlaceholderTag />A spring with a response{' '}
+      {/* The value is kept on the line with the word before it, so the chip never starts a line,
+          where its fill would hang past the column and push its figures in from the text edge. */}
+      <span className="whitespace-nowrap">
+        of{' '}
+        <span className="relative inline-block">
+          {/* The keyboard's and screen reader's way in: a range input, unseen. */}
+          <input
+            type="range"
+            aria-label="Response in seconds"
+            min={0.1}
+            max={1.5}
+            step={0.01}
+            value={response}
+            onChange={(event) => setResponse(clamp(Number(event.currentTarget.value)))}
+            className="peer sr-only"
+          />
+          {/* Coloured like the quantity it is rather than underlined like a link, on a faint fill
             that says it can be moved (darker under the pointer and while held), with a hit area
             taller than the line. */}
-        <span
-          aria-hidden="true"
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerEnd}
-          onPointerCancel={onPointerEnd}
-          className={cn(
-            "relative -mx-0.5 cursor-ew-resize touch-pan-y rounded-md bg-blue-500/8 px-1 py-0.5 font-semibold text-blue-600 transition-colors duration-180 select-none peer-focus-visible:ring-1 peer-focus-visible:ring-focus-ring before:absolute before:-inset-x-1 before:-inset-y-2 before:content-[''] hover:bg-blue-500/14 motion-reduce:transition-none dark:bg-blue-400/10 dark:text-blue-400 dark:hover:bg-blue-400/16",
-            dragging && 'bg-blue-500/18 dark:bg-blue-400/22',
-            figuresClass,
-          )}
-        >
-          {response.toFixed(2)} s
+          <span
+            aria-hidden="true"
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerEnd}
+            onPointerCancel={onPointerEnd}
+            className={cn(
+              "relative cursor-ew-resize touch-pan-y rounded-md bg-blue-500/8 px-1 py-0.5 font-semibold text-blue-600 transition-colors duration-180 select-none peer-focus-visible:ring-1 peer-focus-visible:ring-focus-ring peer-focus-visible:ring-inset before:absolute before:-inset-x-1 before:-inset-y-2 before:content-[''] hover:bg-blue-500/14 motion-reduce:transition-none dark:bg-blue-400/10 dark:text-blue-400 dark:hover:bg-blue-400/16",
+              dragging && 'bg-blue-500/18 dark:bg-blue-400/22',
+              figuresClass,
+            )}
+          >
+            {response.toFixed(2)} s
+          </span>
         </span>
       </span>{' '}
       and no bounce settles to within a thousandth of its target in{' '}
@@ -161,8 +169,10 @@ const sources = [
 ] as const
 
 /**
- * A note's number in the sentence: small and raised without opening up the line, its hit area
- * grown past the glyph to a finger's size.
+ * A note's number in the sentence: small and raised without opening up the line, a blue figure
+ * whose box hugs it, so it sits as tight to its word as to the punctuation after it. Under the
+ * pointer a faint circle is drawn round it, centred on the figure rather than sizing its box;
+ * keyboard focus rings the figure's own box. Its hit area grows past the glyph to a finger's size.
  */
 function NoteMark({ number }: { number: number }) {
   return (
@@ -170,7 +180,7 @@ function NoteMark({ number }: { number: number }) {
       href={`#writing-blocks-source-${number}`}
       aria-label={`Source ${number}`}
       className={cn(
-        "relative -top-[0.45em] ml-0.5 inline-grid h-4 min-w-4 place-items-center rounded-full bg-blue-500/10 px-1 align-baseline text-[0.6875rem] leading-none font-semibold text-blue-600 no-underline transition-colors duration-180 outline-none before:absolute before:-inset-x-1.5 before:-inset-y-2 before:content-[''] hover:bg-blue-500/18 focus-visible:ring-1 focus-visible:ring-focus-ring motion-reduce:transition-none dark:bg-blue-400/14 dark:text-blue-300 dark:hover:bg-blue-400/22",
+        "relative -top-[0.45em] rounded-sm px-px align-baseline text-[0.6875rem] leading-none font-semibold text-blue-600 no-underline outline-none before:absolute before:-inset-2 before:content-[''] after:pointer-events-none after:absolute after:top-1/2 after:left-1/2 after:size-4 after:-translate-1/2 after:rounded-full after:bg-blue-500/12 after:opacity-0 after:transition-opacity after:duration-180 after:content-[''] hover:after:opacity-100 focus-visible:ring-1 focus-visible:ring-focus-ring motion-reduce:after:transition-none dark:text-blue-300 dark:after:bg-blue-400/18",
         figuresClass,
       )}
     >
@@ -210,7 +220,11 @@ export function Sources() {
   )
 }
 
-/** A line of the essay lifted out and set large, its opening quote hung in the margin. */
+/**
+ * A line of the essay lifted out and set large, its opening quote hung in the margin at about
+ * three times the line's size, faint, its top on the cap height. No closing quote, which reads as
+ * a stray mark after the full stop; and none on a phone, whose gutter is too narrow to hang it in.
+ */
 export function PullQuote() {
   return (
     <figure className="py-4">
@@ -218,14 +232,11 @@ export function PullQuote() {
       <blockquote className="relative mt-3 text-[1.375rem] leading-[1.4] font-medium tracking-[-0.01em] text-balance text-neutral-900 dark:text-neutral-100">
         <span
           aria-hidden="true"
-          className="absolute right-full pr-[0.08em] text-neutral-400 dark:text-neutral-500"
+          className="absolute top-0 right-full pr-[0.04em] text-[4rem] leading-none text-neutral-300 select-none max-sm:hidden dark:text-neutral-600"
         >
           “
         </span>
         Lorem ipsum dolor sit amet, consectetur adipiscing.
-        <span aria-hidden="true" className="text-neutral-400 dark:text-neutral-500">
-          ”
-        </span>
       </blockquote>
     </figure>
   )

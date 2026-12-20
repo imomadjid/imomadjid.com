@@ -1,4 +1,4 @@
-import type { ReactNode, RefObject } from 'react'
+import type { KeyboardEvent, ReactNode, RefObject } from 'react'
 import {
   isValidElement,
   useCallback,
@@ -307,6 +307,10 @@ export function Segmented<Value extends string>({
  * track, so a pointer, a finger and the arrow keys all move it. A 2 px line, the part played in
  * ink, and a 14 px round thumb that grows a little under the pointer and while held; its marks
  * (numbered moments) sit along the line. The thumb and the played part move by transforms only.
+ *
+ * A drag moves by the fine `step`; an arrow key moves by `keyStep` (a 24th of the timeline unless
+ * given, five times that with Shift), so a press visibly moves the figure. Home and End stay
+ * native. `format` gives the value its words for a screen reader, seconds unless given.
  */
 export function Scrub({
   label,
@@ -315,6 +319,8 @@ export function Scrub({
   onChange,
   marks = [],
   step = 0.001,
+  keyStep = max / 24,
+  format = (seconds) => `${seconds.toFixed(2)} seconds`,
   className,
 }: {
   label: string
@@ -323,9 +329,25 @@ export function Scrub({
   onChange: (value: number) => void
   marks?: readonly { at: number; label: string }[]
   step?: number
+  keyStep?: number
+  format?: (value: number) => string
   className?: string
 }) {
   const share = max > 0 ? Math.min(1, Math.max(0, value / max)) : 0
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    const direction =
+      event.key === 'ArrowRight' || event.key === 'ArrowUp'
+        ? 1
+        : event.key === 'ArrowLeft' || event.key === 'ArrowDown'
+          ? -1
+          : 0
+    if (direction === 0) return
+    event.preventDefault()
+    const by = keyStep * (event.shiftKey ? 5 : 1)
+    // Round to the step so repeated presses land on whole key steps, not float drift.
+    const next = Math.round((value + direction * by) / step) * step
+    onChange(Math.min(max, Math.max(0, next)))
+  }
   return (
     <div
       className={cn(
@@ -360,6 +382,8 @@ export function Scrub({
         max={max}
         step={step}
         value={value}
+        aria-valuetext={format(value)}
+        onKeyDown={onKeyDown}
         onChange={(event) => onChange(Number(event.currentTarget.value))}
         className="absolute inset-0 size-full cursor-ew-resize touch-pan-y opacity-0"
       />
