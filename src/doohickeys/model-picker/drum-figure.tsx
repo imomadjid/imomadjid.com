@@ -94,25 +94,21 @@ const [width, height] = [480, 168]
 const k = 40 / radius
 const r = radius * k
 const cy = height / 2
-const camera = 452
+const camera = 442
 /** The camera's icon, in drawing units: Tabler's video camera, flipped to face the drum, with the
- *  lines of sight meeting where its lens meets its body (15, 12 on Tabler's 24 grid). */
+ *  lens (15, 12 on Tabler's 24 grid) the point it is placed by. */
 const cameraIcon = 22
 /** How thick a row shows on the rim from the side. */
 const rimWidth = 5
 const lens = { x: (15 / 24) * cameraIcon, y: (12 / 24) * cameraIcon }
 /** The middle and the foot of the camera's body (2 to 16 across, 5 to 19 down), from the lens. */
 const body = { x: (6 / 24) * cameraIcon, bottom: (7 / 24) * cameraIcon }
-/** Where the lines of sight stop, short of the lens's open end (6 units out from the lens). */
-const sightEnd = camera - (6 / 24) * cameraIcon - 4
-/** A line of sight from a point on the drum toward the lens, stopped at `sightEnd`. */
-const sight = (point: { x: number; y: number }) => ({
-  x: sightEnd,
-  y: point.y + ((cy - point.y) * (sightEnd - point.x)) / (camera - point.x),
-})
+/** Where the camera's icon sits: its lens's open end a little past the point the lines of sight
+ *  meet, so they meet in the open and don't run into it. */
+const iconAt = camera + 4 + (6 / 24) * cameraIcon
 const face = camera - r * cameraDistance
 const centre = face - r
-const front = { left: 24, right: 196 }
+const front = { left: 14, right: 186 }
 const frontMiddle = (front.left + front.right) / 2
 const faceHalf = half * k
 
@@ -208,19 +204,13 @@ export function DrumFigure() {
               const y = seen(angle)
               return (
                 <g key={`${name}-${edge}`}>
-                  <line
-                    x1={point.x}
-                    y1={point.y}
-                    x2={sight(point).x}
-                    y2={sight(point).y}
-                    opacity={0.45}
-                  />
+                  <line x1={point.x} y1={point.y} x2={camera} y2={cy} opacity={0.45} />
                   <line x1={front.right + 6} x2={face} y1={y} y2={y} {...dashed} opacity={0.7} />
                 </g>
               )
             }),
           )}
-          <g transform={`translate(${camera} ${cy}) scale(-1 1)`}>
+          <g transform={`translate(${iconAt} ${cy}) scale(-1 1)`}>
             <IconVideoFilled
               x={-lens.x}
               y={-lens.y}
@@ -337,7 +327,7 @@ export function DrumFigure() {
               aria-hidden="true"
               className={cn(label, guide, '-translate-x-1/2')}
               style={{
-                left: `${((camera + body.x) / width) * 100}%`,
+                left: `${((iconAt + body.x) / width) * 100}%`,
                 top: `${((cy + body.bottom + 4) / height) * 100}%`,
               }}
             >
