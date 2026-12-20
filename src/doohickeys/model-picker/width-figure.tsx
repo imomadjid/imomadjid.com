@@ -9,6 +9,7 @@ import {
   guide,
   useFigureClock,
   useReducedMotionLive,
+  dashed,
 } from '#/doohickeys/figures/kit'
 import { at } from '#/doohickeys/figures/spring-math'
 import { spring } from '#/lib/transition'
@@ -220,9 +221,7 @@ function Pane({
             rx={(popover.height + 6.5) / 2}
             fill="none"
             stroke="currentColor"
-            strokeWidth={1.5}
-            strokeDasharray="7 6"
-            strokeLinecap="round"
+            {...dashed}
           />
         </svg>
       )}

@@ -7,6 +7,7 @@ import {
   guide,
   useFigureClock,
   useReducedMotionLive,
+  dashed,
 } from '#/doohickeys/figures/kit'
 import { figuresClass } from '#/lib/figures'
 import { springOf, springStep } from '#/lib/flight-springs'
@@ -251,9 +252,7 @@ export function DetentFigure() {
             y1={rowY(0)}
             x2={plotX(span)}
             y2={rowY(span)}
-            strokeWidth={1.5}
-            strokeDasharray="4 4"
-            strokeLinecap="round"
+            {...dashed}
             className={cn('stroke-current', guide)}
           />
           {rows.slice(0, -1).map((name, row) => (

@@ -8,6 +8,7 @@ import {
   guide,
   useFigureClock,
   useReducedMotionLive,
+  dashed,
 } from '#/doohickeys/figures/kit'
 import { springOf, springStep } from '#/lib/flight-springs'
 import { cn } from '#/lib/utils'
@@ -199,15 +200,7 @@ export function DrumFigure() {
               return (
                 <g key={`${name}-${edge}`}>
                   <line x1={point.x} y1={point.y} x2={camera} y2={cy} opacity={0.45} />
-                  <line
-                    x1={front.right + 6}
-                    x2={face}
-                    y1={y}
-                    y2={y}
-                    strokeDasharray="1 4"
-                    strokeLinecap="round"
-                    opacity={0.7}
-                  />
+                  <line x1={front.right + 6} x2={face} y1={y} y2={y} {...dashed} opacity={0.7} />
                 </g>
               )
             }),

@@ -29,6 +29,13 @@ export const ink = tw('bg-neutral-900 dark:bg-neutral-100')
 /** What a figure draws its hidden layers in (outlines, springs, targets): iOS's system blue. */
 export const guide = tw('text-blue-500 dark:text-blue-400')
 
+/** One dashed line for every guide a figure draws: long round-capped dashes. */
+export const dashed = {
+  strokeWidth: 1.5,
+  strokeDasharray: '7 6',
+  strokeLinecap: 'round',
+} as const
+
 const reducedQuery = '(prefers-reduced-motion: reduce)'
 
 function subscribeReduced(onChange: () => void) {
