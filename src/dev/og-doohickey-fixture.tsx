@@ -1,29 +1,28 @@
-import { useMemo } from 'react'
-
-import { AmbientLight } from '#/components/ambient-light'
 import { Logo } from '#/components/logo'
 import { DoohickeyHero } from '#/doohickeys/hero'
 import { cardFill, doohickeyById } from '#/doohickeys/list'
-import { defaultAmbientSettings } from '#/lib/ambient-settings'
-import type { AmbientSettings } from '#/lib/ambient-settings'
 
-import { tunedSettings, useTuningQuery } from './scene-tuning'
+import { useTuningQuery } from './scene-tuning'
 
-// The homepage card's light (`src/dev/og-fixture.tsx`), lit from the right, without its shadows:
-// the blinds opened past their spacing (at 1 the slats' soft edges still meet) with no rails, and
-// no leaves, so only the sunlight's warm beam is left.
-const cardSettings: AmbientSettings = {
-  ...defaultAmbientSettings,
-  light: {
-    ...defaultAmbientSettings.light,
-    intensity: 1,
-    softness: 0.35,
-    progressiveSoftness: 3,
-    beamWidth: 0.3,
-  },
-  blinds: { ...defaultAmbientSettings.blinds, opening: 1.5, railWidth: 0 },
-  foliage: { ...defaultAmbientSettings.foliage, density: 0 },
-}
+// The Sunlit wall's warm beam from the right, as the card used to render it with the scene's
+// shader (the blinds opened past their spacing, no rails or leaves, the beam aimed at 0.9, 0.4).
+// With nothing left to cast a shadow, all the light did was tint what it fell on: it lowers blue
+// to 0.936 and green to 0.984 toward the right, along lines tilted 7 degrees off upright, and
+// leaves red alone, so a multiply gradient is the same light, measured off the shader's capture.
+// It needs no WebGPU, so the card can be shot anywhere headless Chromium runs.
+const sunlight = `linear-gradient(83.2deg, ${[
+  'rgb(255 255 255) 323px',
+  'rgb(255 255 254) 373px',
+  'rgb(255 255 253) 472px',
+  'rgb(255 254.2 251.7) 571px',
+  'rgb(255 253.7 249.9) 671px',
+  'rgb(255 253 247.9) 770px',
+  'rgb(255 252.2 245.1) 869px',
+  'rgb(255 251.7 242.5) 969px',
+  'rgb(255 251.3 240.5) 1018px',
+  'rgb(255 251 239.2) 1068px',
+  'rgb(255 250.9 238.9) 1118px',
+].join(', ')})`
 
 /**
  * A doohickey's social card, laid out as its open page is: its card with its hero on top, its name
@@ -33,11 +32,9 @@ const cardSettings: AmbientSettings = {
  */
 export function OgDoohickeyFixture() {
   const query = useTuningQuery()
-  const settings = useMemo(() => tunedSettings(cardSettings, query), [query])
   const doohickey = doohickeyById(query.get('id') ?? 'pseudo-glass')
   return (
-    <main data-og className="fixed inset-0 isolate z-50 overflow-hidden">
-      <AmbientLight settings={settings} />
+    <main data-og className="fixed inset-0 isolate z-50 overflow-hidden bg-surface-1">
       <div data-og-layout className="absolute top-0 left-0 h-[630px] w-[1200px]">
         <div
           className={`absolute top-10 left-1/2 h-[440px] w-[760px] -translate-x-1/2 rounded-[32px] ${cardFill}`}
@@ -51,6 +48,11 @@ export function OgDoohickeyFixture() {
           <Logo aria-label="Imo Madjid" className="h-6 text-neutral-500" />
         </div>
       </div>
+      <div
+        aria-hidden
+        className="pointer-events-none absolute top-0 left-0 h-[630px] w-[1200px] mix-blend-multiply"
+        style={{ backgroundImage: sunlight }}
+      />
     </main>
   )
 }
