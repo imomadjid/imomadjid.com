@@ -86,7 +86,7 @@ export function ModelPickerScene({
   bare?: boolean
   /**
    * The picker's wheels, for the dev tools' capture page to turn them as the card's demo does
-   * (`/dev/model-picker-video`).
+   * (`/dev/model-picker-video`); its turns, a script's, aren't counted in the essay's tally.
    */
   wheelsRef?: Ref<PickerWheels>
 }) {
@@ -355,7 +355,7 @@ function Picker({ interactive, demo, grown, wheelsRef }: PickerProps) {
         leaned,
         onPick: interactive ? setLastPick : showPick,
         silent: !interactive,
-        onClick: interactive ? tallyClick : undefined,
+        onClick: interactive && !wheelsRef ? tallyClick : undefined,
       }),
   )
   const { woken, hidden } = useCardDemo(demo, picture, wheels, setOpen, reduceMotion)
