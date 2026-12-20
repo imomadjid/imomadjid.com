@@ -21,6 +21,7 @@ import { Route as DevGlassRouteImport } from './routes/dev/glass'
 import { Route as DevInlineRouteImport } from './routes/dev/inline'
 import { Route as DevLiveGlassRouteImport } from './routes/dev/live-glass'
 import { Route as DevModelPickerTraceRouteImport } from './routes/dev/model-picker-trace'
+import { Route as DevModelPickerVideoRouteImport } from './routes/dev/model-picker-video'
 import { Route as DevOgRouteImport } from './routes/dev/og'
 import { Route as DevOgDoohickeyRouteImport } from './routes/dev/og-doohickey'
 import { Route as DevPostmarkFooterRouteImport } from './routes/dev/postmark-footer'
@@ -91,6 +92,11 @@ const DevModelPickerTraceRoute = DevModelPickerTraceRouteImport.update({
   path: '/model-picker-trace',
   getParentRoute: () => DevRouteRoute,
 } as any)
+const DevModelPickerVideoRoute = DevModelPickerVideoRouteImport.update({
+  id: '/model-picker-video',
+  path: '/model-picker-video',
+  getParentRoute: () => DevRouteRoute,
+} as any)
 const DevOgRoute = DevOgRouteImport.update({
   id: '/og',
   path: '/og',
@@ -153,6 +159,7 @@ export interface FileRoutesByFullPath {
   '/dev/inline': typeof DevInlineRoute
   '/dev/live-glass': typeof DevLiveGlassRoute
   '/dev/model-picker-trace': typeof DevModelPickerTraceRoute
+  '/dev/model-picker-video': typeof DevModelPickerVideoRoute
   '/dev/og': typeof DevOgRoute
   '/dev/og-doohickey': typeof DevOgDoohickeyRoute
   '/dev/postmark-footer': typeof DevPostmarkFooterRoute
@@ -174,6 +181,7 @@ export interface FileRoutesByTo {
   '/dev/inline': typeof DevInlineRoute
   '/dev/live-glass': typeof DevLiveGlassRoute
   '/dev/model-picker-trace': typeof DevModelPickerTraceRoute
+  '/dev/model-picker-video': typeof DevModelPickerVideoRoute
   '/dev/og': typeof DevOgRoute
   '/dev/og-doohickey': typeof DevOgDoohickeyRoute
   '/dev/postmark-footer': typeof DevPostmarkFooterRoute
@@ -199,6 +207,7 @@ export interface FileRoutesById {
   '/dev/inline': typeof DevInlineRoute
   '/dev/live-glass': typeof DevLiveGlassRoute
   '/dev/model-picker-trace': typeof DevModelPickerTraceRoute
+  '/dev/model-picker-video': typeof DevModelPickerVideoRoute
   '/dev/og': typeof DevOgRoute
   '/dev/og-doohickey': typeof DevOgDoohickeyRoute
   '/dev/postmark-footer': typeof DevPostmarkFooterRoute
@@ -225,6 +234,7 @@ export interface FileRouteTypes {
     | '/dev/inline'
     | '/dev/live-glass'
     | '/dev/model-picker-trace'
+    | '/dev/model-picker-video'
     | '/dev/og'
     | '/dev/og-doohickey'
     | '/dev/postmark-footer'
@@ -246,6 +256,7 @@ export interface FileRouteTypes {
     | '/dev/inline'
     | '/dev/live-glass'
     | '/dev/model-picker-trace'
+    | '/dev/model-picker-video'
     | '/dev/og'
     | '/dev/og-doohickey'
     | '/dev/postmark-footer'
@@ -270,6 +281,7 @@ export interface FileRouteTypes {
     | '/dev/inline'
     | '/dev/live-glass'
     | '/dev/model-picker-trace'
+    | '/dev/model-picker-video'
     | '/dev/og'
     | '/dev/og-doohickey'
     | '/dev/postmark-footer'
@@ -376,6 +388,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DevModelPickerTraceRouteImport
       parentRoute: typeof DevRouteRoute
     }
+    '/dev/model-picker-video': {
+      id: '/dev/model-picker-video'
+      path: '/model-picker-video'
+      fullPath: '/dev/model-picker-video'
+      preLoaderRoute: typeof DevModelPickerVideoRouteImport
+      parentRoute: typeof DevRouteRoute
+    }
     '/dev/og': {
       id: '/dev/og'
       path: '/og'
@@ -457,6 +476,7 @@ interface DevRouteRouteChildren {
   DevInlineRoute: typeof DevInlineRoute
   DevLiveGlassRoute: typeof DevLiveGlassRoute
   DevModelPickerTraceRoute: typeof DevModelPickerTraceRoute
+  DevModelPickerVideoRoute: typeof DevModelPickerVideoRoute
   DevOgRoute: typeof DevOgRoute
   DevOgDoohickeyRoute: typeof DevOgDoohickeyRoute
   DevPostmarkFooterRoute: typeof DevPostmarkFooterRoute
@@ -477,6 +497,7 @@ const DevRouteRouteChildren: DevRouteRouteChildren = {
   DevInlineRoute: DevInlineRoute,
   DevLiveGlassRoute: DevLiveGlassRoute,
   DevModelPickerTraceRoute: DevModelPickerTraceRoute,
+  DevModelPickerVideoRoute: DevModelPickerVideoRoute,
   DevOgRoute: DevOgRoute,
   DevOgDoohickeyRoute: DevOgDoohickeyRoute,
   DevPostmarkFooterRoute: DevPostmarkFooterRoute,

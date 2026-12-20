@@ -43,6 +43,7 @@
     "tools/glass-live/shoot.ts",
     "tools/glass-live/motion.ts",
     "tools/glass-live/lag.ts",
+    "tools/model-picker-video/record.ts",
     "tools/og/shoot.ts",
     "tools/pseudo-glass/highlight.ts",
     "tools/postmarks/metrics.ts",

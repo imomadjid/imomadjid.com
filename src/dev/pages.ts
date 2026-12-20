@@ -76,6 +76,13 @@ export const devPages = [
       "The model picker with live graphs of the trackpad's wheel events and what its wheels made of them.",
   },
   {
+    to: '/dev/model-picker-video',
+    label: 'Model picker video',
+    icon: Clapperboard,
+    description:
+      'A choreographed, looping demo of the model picker with a macOS pointer, recorded by tools/model-picker-video.',
+  },
+  {
     to: '/dev/og',
     label: 'Social card',
     icon: Image,

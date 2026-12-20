@@ -1,8 +1,8 @@
 import { useRouterState } from '@tanstack/react-router'
 import { LazyMotion, animate, domAnimation, m, useMotionValue, useTransform } from 'motion/react'
 import type { MotionStyle, MotionValue } from 'motion/react'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { CSSProperties, ReactNode, RefObject } from 'react'
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
+import type { CSSProperties, ReactNode, Ref, RefObject } from 'react'
 
 import { cardOnWall, type HeroPlace } from '#/doohickeys/list'
 import { runDemo } from '#/doohickeys/model-picker/demo'
@@ -74,9 +74,15 @@ const bareFrameStyle: CSSProperties & { '--pt': string } = {
 export function ModelPickerScene({
   place: shownIn,
   bare = false,
+  wheelsRef,
 }: {
   place: HeroPlace
   bare?: boolean
+  /**
+   * The picker's wheels, for the dev tools' capture page to turn them as the card's demo does
+   * (`/dev/model-picker-video`).
+   */
+  wheelsRef?: Ref<PickerWheels>
 }) {
   const inCard = shownIn !== 'view'
   // How far open the picker is (0 to 1), which the wall behind it follows too.
@@ -112,7 +118,12 @@ export function ModelPickerScene({
           style={bare ? bareFrameStyle : frameStyle}
         >
           {bare ? null : <Outlines described={!inCard} />}
-          <Picker interactive={!inCard} demo={shownIn === 'card'} grown={grown} />
+          <Picker
+            interactive={!inCard}
+            demo={shownIn === 'card'}
+            grown={grown}
+            wheelsRef={wheelsRef}
+          />
         </div>
       </div>
     </LazyMotion>
@@ -272,6 +283,13 @@ type PickerOpening = {
 }
 let cardOpening: PickerOpening | null = null
 
+type PickerProps = {
+  interactive: boolean
+  demo: boolean
+  grown: MotionValue<number>
+  wheelsRef?: Ref<PickerWheels>
+}
+
 /**
  * The model picker. Closed, a pill of the lab's logo, the model and its effort; open, a popover in
  * static glass over the composer with the same at twice the size, laid out at the open size and
@@ -288,15 +306,7 @@ let cardOpening: PickerOpening | null = null
  * (and in the card, which is only a picture).
  */
 
-function Picker({
-  interactive,
-  demo,
-  grown,
-}: {
-  interactive: boolean
-  demo: boolean
-  grown: MotionValue<number>
-}) {
+function Picker({ interactive, demo, grown, wheelsRef }: PickerProps) {
   const [open, setOpen] = useState(false)
   // The last pick, shared with the card (`last-pick.ts`).
   const pick = useLastPick()
@@ -367,6 +377,8 @@ function Picker({
       shift: from.shift.getVelocity(),
     }
   }, [interactive, grown, slid, shift])
+
+  useImperativeHandle(wheelsRef, () => wheels, [wheels])
 
   useEffect(() => {
     wheels.setState(open, reduceMotion)
