@@ -4,7 +4,6 @@ import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   Figure,
   PlayPause,
-  Scrub,
   guide,
   useFigureClock,
   useReducedMotionLive,
@@ -13,17 +12,23 @@ import { figuresClass } from '#/lib/figures'
 import { springOf, springStep } from '#/lib/flight-springs'
 import { cn } from '#/lib/utils'
 
+import { widthAt } from './picker-wheels'
 import { detent, detentTuning, snapSpring } from './wheel-motion'
 
 // The essay's figure of a wheel's hold (src/doohickeys/writing.tsx): what the effort wheel shows as
 // a hand scrolls it slowly down its list, worked out by the wheel's own `detent`, beside where a
 // plain scroll would have it. The scroll goes 1 row a second, slow enough that the hold is whole
 // (`holdAt`), and the snap on to each row plays on the wheel's own spring (`snapSpring`), a second
-// of it to a row of scroll, so playing it and scrubbing it draw the same thing.
+// of it to a row of scroll, so the plot and the playing wheel draw the same thing.
 
 /** The rows it turns through: Opus 5.5's efforts, top down (`models.ts`). */
 const rows = ['Max', 'Extra high', 'High', 'Medium'] as const
 const span = rows.length - 1
+/** How long it rests on its last row before it starts again from the top, in seconds. */
+const restAtEnd = 1
+/** The highlight's room either side of its word, and the names' size. */
+const bandPadding = 10
+const nameSize = 13
 const snap = springOf(snapSpring)
 
 /**
@@ -72,6 +77,28 @@ function pathFor(width: number) {
   return `M${points.join(' L')}`
 }
 
+/** Each row's name's width, in the stage's font, measured once it has loaded (`widthAt` turns
+ *  between them, as the picker's wheels go from one row's width to the next's). */
+function useNameWidths(ref: RefObject<HTMLElement | null>) {
+  const [widths, setWidths] = useState<number[]>(() => rows.map((name) => name.length * 7))
+  useLayoutEffect(() => {
+    let live = true
+    const measure = () => {
+      const element = ref.current
+      const context = document.createElement('canvas').getContext('2d')
+      if (!element || !context || !live) return
+      context.font = `500 ${nameSize}px ${getComputedStyle(element).fontFamily}`
+      setWidths(rows.map((name) => context.measureText(name).width))
+    }
+    measure()
+    void document.fonts.ready.then(measure)
+    return () => {
+      live = false
+    }
+  }, [ref])
+  return widths
+}
+
 /** The column's width, following it (a ResizeObserver reports before paint). */
 function useWidth(ref: RefObject<HTMLDivElement | null>, fallback: number) {
   const [width, setWidth] = useState(fallback)
@@ -91,20 +118,24 @@ const small = cn('fill-neutral-500 dark:fill-neutral-400', figuresClass)
 /**
  * A slow scroll down the effort wheel, and what the wheel shows of it: its rows as the plot's
  * scale down the left, a band on the row it shows, and the plot of it against the scroll, the
- * hold's steps over a plain scroll's straight line. Play scrolls it; the scrubber is the scroll.
+ * hold's steps over a plain scroll's straight line. It scrolls down again and again while it's on
+ * screen, resting on the last row before starting over; Play and Pause stop it.
  */
 export function DetentFigure() {
   const ref = useRef<HTMLDivElement>(null)
   const clipId = useId()
   const reduced = useReducedMotionLive()
-  const clock = useFigureClock(ref, { duration: span, autoplay: !reduced })
+  const clock = useFigureClock(ref, { duration: span + restAtEnd, autoplay: !reduced, loop: true })
+  const nameWidths = useNameWidths(ref)
   const width = useWidth(ref, 480)
   const right = width - 18
   const plotX = (scroll: number) => plotXIn(width, scroll)
   const path = useMemo(() => pathFor(width), [width])
 
-  const scroll = clock.t
+  // Held still with reduced motion, it shows the whole scroll.
+  const scroll = reduced && !clock.playing ? span : Math.min(clock.t, span)
   const shown = shownAt(scroll)
+  const bandWidth = widthAt(nameWidths, shown) + bandPadding * 2
   const moving = scroll < span
   const nearest = Math.round(shown)
 
@@ -128,9 +159,9 @@ export function DetentFigure() {
 
           {/* The wheel: its rows down the plot's scale, and the band on the row it shows. */}
           <rect
-            x={12}
+            x={namesRight - 4 + bandPadding - bandWidth}
             y={rowY(shown) - 14}
-            width={namesRight - 4}
+            width={bandWidth}
             height={28}
             rx={14}
             className="fill-black/6 dark:fill-white/9"
@@ -141,7 +172,7 @@ export function DetentFigure() {
               x={namesRight - 4}
               y={rowY(row) + 4.5}
               textAnchor="end"
-              fontSize={13}
+              fontSize={nameSize}
               className={cn(
                 'transition-[fill] duration-150 motion-reduce:transition-none',
                 row === nearest
@@ -248,13 +279,6 @@ export function DetentFigure() {
       controls={
         <>
           <PlayPause playing={clock.playing} onPlay={clock.play} onPause={clock.pause} />
-          <Scrub
-            label="Scroll"
-            value={scroll}
-            max={span}
-            onChange={clock.seek}
-            format={(value) => `${value.toFixed(2)} rows scrolled`}
-          />
         </>
       }
     />

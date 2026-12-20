@@ -4,15 +4,16 @@ import {
   Figure,
   PlayPause,
   Pill,
-  Scrub,
   guide,
   useFigureClock,
   useReducedMotionLive,
 } from '#/doohickeys/figures/kit'
+import { springOf, springStep } from '#/lib/flight-springs'
 import { cn } from '#/lib/utils'
 
 import { cameraDistance, drumLight, drumReach, drumScale, drumY, horizon } from './drum'
 import { popover, popoverContent, wheelRow } from './scene'
+import { detent, holdAt, snapSpring } from './wheel-motion'
 
 // The essay's figure of the drum (src/doohickeys/writing.tsx): the effort wheel turning on it, as
 // you see it on the left, and from the side on the right, where the camera's lines of sight run
@@ -22,7 +23,64 @@ import { popover, popoverContent, wheelRow } from './scene'
 
 /** Opus 5.5's efforts, top down (`models.ts`). */
 const rows = ['Max', 'Extra high', 'High', 'Medium', 'Low'] as const
-const duration = 3
+
+/**
+ * How the figure turns the wheel, round and round: a row at a time, Medium down to Low, back up to
+ * Max and down to Medium again, each a push of the scroll eased in and out over `push` seconds
+ * after a rest of `rest`. Slow enough that the hold is whole (`holdAt`), so the wheel strains on
+ * its row, lets go and snaps on to the next on its own spring, as the real one does on a slow turn.
+ */
+const route = [3, 4, 3, 2, 1, 0, 1, 2, 3]
+const rest = 0.5
+const push = 0.6
+const duration = (route.length - 1) * (rest + push)
+
+/** Where the scroll is `t` seconds into the loop, in rows. */
+function scrollAt(t: number) {
+  const move = Math.min(Math.floor(t / (rest + push)), route.length - 2)
+  const into = Math.min(Math.max((t - move * (rest + push) - rest) / push, 0), 1)
+  const eased = into * into * (3 - 2 * into)
+  return route[move] + (route[move + 1] - route[move]) * eased
+}
+
+/**
+ * Where the wheel shows, every 240th of a second round the loop: the scroll stepped through the
+ * wheel's own `detent`, held as `holdAt` holds it at the scroll's speed, each click on to a row
+ * eased in on `snapSpring`. Run round twice, keeping the second, so the loop starts as it ends.
+ */
+const turned = (() => {
+  const rate = 240
+  const count = Math.ceil(duration * rate)
+  const snap = springOf(snapSpring)
+  const out = new Float64Array(count + 1)
+  let held = { row: route[0], lock: 0 }
+  let shown = route[0]
+  let from = shown
+  // Long settled as it starts: a spring read at an infinite time is NaN.
+  let since = -60
+  let last = scrollAt(0)
+  for (let lap = 0; lap < 2; lap++)
+    for (let i = 0; i <= count; i++) {
+      const t = (i / rate) % duration
+      const scroll = scrollAt(t)
+      const speed = Math.abs(scroll - last) * rate
+      last = scroll
+      const next = detent(scroll, held, holdAt(speed))
+      const clock = lap * duration + i / rate
+      if (next.held.row !== held.row) {
+        from = shown
+        since = clock
+      }
+      held = next.held
+      shown = next.shown + (from - next.shown) * (1 - springStep(snap, clock - since).value)
+      if (lap === 1) out[i] = shown
+    }
+  return (t: number) => {
+    const at = (t / duration) * count
+    const i = Math.min(Math.floor(at), count - 1)
+    return out[i] + (out[i + 1] - out[i]) * (at - i)
+  }
+})()
 
 const half = popover.height / 2
 /** The drum's radius, in points: its silhouette is at the popover's top and bottom edges. */
@@ -64,15 +122,16 @@ const label =
 
 /**
  * The effort wheel turning on the drum: as it shows, and from the side, with the camera's lines of
- * sight. Play turns it; the scrubber is the turn; Layers shows or hides the lines of sight.
+ * sight. It turns round and round while it's on screen, as a slow hand turns the real one, held and
+ * snapping row to row; Play and Pause stop it, Layers shows or hides the lines of sight.
  */
 export function DrumFigure() {
   const ref = useRef<HTMLDivElement>(null)
   const clipId = useId()
   const reduced = useReducedMotionLive()
   const [layers, setLayers] = useState(true)
-  const clock = useFigureClock(ref, { duration, autoplay: !reduced })
-  const position = clock.t
+  const clock = useFigureClock(ref, { duration, autoplay: !reduced, loop: true })
+  const position = turned(clock.t)
 
   const shown = rows.flatMap((name, row) => {
     const angles = rowAngles(row, position)
@@ -211,13 +270,7 @@ export function DrumFigure() {
       controls={
         <>
           <PlayPause playing={clock.playing} onPlay={clock.play} onPause={clock.pause} />
-          <Scrub
-            label="Turn"
-            value={position}
-            max={duration}
-            onChange={clock.seek}
-            format={(value) => `${value.toFixed(2)} rows turned`}
-          />
+
           <Pill onClick={() => setLayers(!layers)} pressed={layers}>
             Layers
           </Pill>

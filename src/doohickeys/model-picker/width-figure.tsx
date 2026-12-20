@@ -85,9 +85,10 @@ function useWidths(ref: RefObject<HTMLElement | null>) {
 }
 
 /** The drawing's own size; the stage scales it down to fit a narrower column. */
-const [paneWidth, paneHeight] = [440, 128]
+const [paneWidth, paneHeight] = [440, 152]
 const middle = paneWidth / 2
-const rowMiddle = paneHeight / 2 + 4
+/** The popover sits low enough that its tag, top left, stays clear of it and of its outline. */
+const rowMiddle = paneHeight / 2 + 14
 
 /** A wheel's rows in a window one row tall, turned to `position`. */
 function Wheel({

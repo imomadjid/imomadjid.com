@@ -51,16 +51,22 @@ export function useReducedMotionLive() {
  * while it plays and `ref`'s figure is on screen (an IntersectionObserver, no layout reads), at
  * `rate` times real time (½ and ¼ for slow-mo). It stops at the end; `play` from the end starts
  * again; scrubbing sets `t` and pauses. With `autoplay` it plays once the first time the figure
- * comes on screen, unless the reader has pressed or scrubbed it first.
+ * comes on screen, unless the reader has pressed or scrubbed it first. With `loop` it starts at 0
+ * and runs round and round instead of stopping at the end.
  */
 export function useFigureClock(
   ref: RefObject<Element | null>,
-  { duration, rate = 1, autoplay = false }: { duration: number; rate?: number; autoplay?: boolean },
+  {
+    duration,
+    rate = 1,
+    autoplay = false,
+    loop = false,
+  }: { duration: number; rate?: number; autoplay?: boolean; loop?: boolean },
 ) {
-  const [t, setT] = useState(duration)
+  const [t, setT] = useState(loop ? 0 : duration)
   const [playing, setPlaying] = useState(false)
   const [onScreen, setOnScreen] = useState(false)
-  const time = useRef(duration)
+  const time = useRef(loop ? 0 : duration)
   const rateRef = useRef(rate)
   const autoplayRef = useRef(autoplay)
   // Any press or scrub counts as the reader's own, so the first autoplay never overrides it.
@@ -96,8 +102,8 @@ export function useFigureClock(
     const tick = (now: number) => {
       const next = time.current + ((now - last) / 1000) * rateRef.current
       last = now
-      if (next < duration) {
-        moveTo(next)
+      if (next < duration || loop) {
+        moveTo(next % duration)
         frame = requestAnimationFrame(tick)
       } else {
         moveTo(duration)
@@ -106,7 +112,7 @@ export function useFigureClock(
     }
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
-  }, [playing, onScreen, duration, moveTo])
+  }, [playing, onScreen, duration, loop, moveTo])
 
   const play = useCallback(() => {
     touched.current = true
