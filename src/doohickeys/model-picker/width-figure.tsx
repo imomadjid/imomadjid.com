@@ -38,6 +38,8 @@ const turn = spring(0.35)
 const versionStart = 0.2
 const effortStart = 0.3
 const duration = 1.1
+/** How long the outline of where the popover stood takes to fade in, once it starts to narrow. */
+const outlineFade = 0.25
 
 /** The words it measures, top to bottom on their wheels. */
 const tier = 'Haiku'
@@ -146,17 +148,7 @@ const tagClass = tw(
 )
 
 /** One half of the A/B: the popover at `t`, keeping its middle or the point under the pointer. */
-function Pane({
-  keep,
-  t,
-  widths,
-  still,
-}: {
-  keep: 'middle' | 'pointer'
-  t: number
-  widths: Widths
-  still: boolean
-}) {
+function Pane({ keep, t, widths }: { keep: 'middle' | 'pointer'; t: number; widths: Widths }) {
   const versionAt = at(turn, t - versionStart).value
   const gone = at(turn, t - effortStart).value
   const versionWidth = widthAt(widths.versions, versionAt)
@@ -203,13 +195,18 @@ function Pane({
           {effort}
         </span>
       </span>
-      {/* The still: where the popover stood before the turn, dashed: drawn, so its dashes are
-          longer and further apart than a CSS border's. */}
-      {still && (
+      {/* Where the popover stood before the turn, dashed: left behind as the popover starts to
+          narrow, fading in as the effort goes. Drawn, so its dashes are longer and further apart
+          than a CSS border's. */}
+      {t > effortStart && (
         <svg
           aria-hidden="true"
           className={cn('absolute overflow-visible', guide)}
-          style={{ left: startLeft - 4, top: top - 4 }}
+          style={{
+            left: startLeft - 4,
+            top: top - 4,
+            opacity: Math.min(1, (t - effortStart) / outlineFade),
+          }}
           width={startWidth + 8}
           height={popover.height + 8}
         >
@@ -265,7 +262,6 @@ export function WidthFigure() {
   const clock = useFigureClock(ref, { duration, rate: Number(speed), autoplay: !reduced })
   const widths = useWidths(ref)
   const scale = useScale(ref)
-  const still = !clock.playing && clock.t >= duration
   return (
     <Figure
       label="Haiku's version wheel turned from 5.5 to 4.5 under the pointer, the popover keeping its middle, then the point under the pointer"
@@ -285,7 +281,7 @@ export function WidthFigure() {
                 className="absolute top-0 left-1/2 origin-top"
                 style={{ width: paneWidth, translate: '-50% 0', scale }}
               >
-                <Pane keep={keep} t={clock.t} widths={widths} still={still} />
+                <Pane keep={keep} t={clock.t} widths={widths} />
               </div>
               <span className={tagClass}>
                 {keep === 'middle' ? 'A · From its middle' : 'B · Around the pointer'}
