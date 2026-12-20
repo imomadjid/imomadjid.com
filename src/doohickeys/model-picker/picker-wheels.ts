@@ -128,6 +128,8 @@ type Options = {
   leaned: MotionValue<number>
   /** Plays no tick as a wheel clicks on to a row (the homepage card's demo is silent). */
   silent?: boolean
+  /** A wheel has clicked on to a row, by a hand's scroll: the essay's tally counts it. */
+  onClick?: (key: WheelKey) => void
 }
 
 /** Turns a wheel without its scroller (`drive`): to `top` rows, then ended there. */
@@ -1002,6 +1004,7 @@ export class PickerWheels {
           snapBy(out.begin.from - target, out.begin.velocity)
         }
         if (out.click) {
+          this.options.onClick?.(key)
           if (!this.options.silent && at - lastTick >= tickEvery) {
             lastTick = at
             play('select', {

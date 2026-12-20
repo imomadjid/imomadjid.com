@@ -36,6 +36,7 @@ import {
   send,
   wheelRow,
 } from '#/doohickeys/model-picker/scene'
+import { countClick } from '#/doohickeys/model-picker/tally-client'
 import { detentTuning } from '#/doohickeys/model-picker/wheel-motion'
 import { glassSurface } from '#/lib/glass'
 import { useMediaQuery } from '#/lib/media-query'
@@ -63,6 +64,11 @@ const bareFrameStyle: CSSProperties & { '--pt': string } = {
   '--pt': `calc(100cqw / ${fitted.width})`,
   top: `calc(50cqh - ${pt(pickerMiddle.y)})`,
 }
+
+/** The essay's tally counts a hand's ticks of the open page's picker (the model is the tier and
+ *  version wheels together), never the card's demo. */
+const tallyClick = (key: WheelKey) =>
+  countClick(key === 'tier' || key === 'version' ? 'model' : key)
 
 /**
  * The Model Picker doohickey's hero: the model picker, the one real control, beside the send
@@ -339,6 +345,7 @@ function Picker({
         leaned,
         onPick: interactive ? setLastPick : showPick,
         silent: !interactive,
+        onClick: interactive ? tallyClick : undefined,
       }),
   )
   const { woken, hidden } = useCardDemo(demo, picture, wheels, setOpen, reduceMotion)
