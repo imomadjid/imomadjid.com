@@ -90,6 +90,9 @@ const fadeTo = 0.75
  * gone (Imo: "You can go ahead and remove dial kit for this component"): these are the values he
  * settled on.
  */
+/** The snap on to the next row, for the essay's figure of the hold too (`detent-figure.tsx`). */
+export const snapSpring = spring(0.18, 0.1)
+
 export const detentTuning = {
   give: 0.45,
   reach: 0.3,
@@ -97,7 +100,7 @@ export const detentTuning = {
   fastFrom: 3,
   fastTo: 10,
   /** The snap on to the next row: quick, with a touch of give (the ratchet's, notes.md). */
-  snap: toMotion(spring(0.18, 0.1)),
+  snap: toMotion(snapSpring),
   /**
    * How much scroll a row takes, in rows' height: the scroller's snap points are this far apart
    * (`WheelScroller` in hero.tsx). The browser's snap decides the row at half of it, so this, not `breakaway`, is how

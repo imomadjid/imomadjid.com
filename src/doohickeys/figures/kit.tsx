@@ -1,3 +1,4 @@
+import { IconPlayerPauseFilled, IconPlayerPlayFilled } from '@tabler/icons-react'
 import type { KeyboardEvent, ReactNode, RefObject } from 'react'
 import {
   isValidElement,
@@ -9,17 +10,18 @@ import {
 } from 'react'
 
 import { cssSpring } from '#/lib/flight-springs'
+import { iconShown, iconSwap } from '#/lib/icon-swap'
 import { swiftui } from '#/lib/transition'
 import { tw } from '#/lib/tw'
 import { cn } from '#/lib/utils'
 
-// The shared pieces of /dev/writing-blocks: an entry's label, a figure's frame, the controls that
-// sit under a figure, and the clock that plays a figure only while it is on screen. Each demo is
-// a proposal for the essay's writing, so these mirror what the essay already has: the column and
-// type of `DoohickeyText`, the figure spacing of `GlassCompare` and the pills of its toggle.
+// The shared pieces of the essays' figures, and of the /dev/writing-blocks catalogue they were
+// proposed in: a figure's frame, the controls under it, and the clock that plays a figure only
+// while it's on screen. They mirror what the essay already has: the column and type of
+// `DoohickeyText`, the figure spacing of `GlassCompare` and the pills of its toggle.
 
 /** The doohickey card's faint fill (`cardFill`, src/doohickeys/list.ts), for a figure's stage. */
-export const stageFill = tw('bg-black/4 dark:bg-white/4')
+const stageFill = tw('bg-black/4 dark:bg-white/4')
 
 /** What a figure draws its subject in: the text's own ink. */
 export const ink = tw('bg-neutral-900 dark:bg-neutral-100')
@@ -240,6 +242,30 @@ export function Pill({
     >
       {children}
     </button>
+  )
+}
+
+/** Play or Pause for a figure's clock, one icon swapping for the other in place. */
+export function PlayPause({
+  playing,
+  onPlay,
+  onPause,
+}: {
+  playing: boolean
+  onPlay: () => void
+  onPause: () => void
+}) {
+  return (
+    <Pill onClick={playing ? onPause : onPlay} label={playing ? 'Pause' : 'Play'}>
+      <span className="relative grid size-4 place-items-center">
+        <span className={cn(iconSwap, 'inset-0 translate-x-px', !playing && iconShown)}>
+          <IconPlayerPlayFilled aria-hidden="true" />
+        </span>
+        <span className={cn(iconSwap, 'inset-0', playing && iconShown)}>
+          <IconPlayerPauseFilled aria-hidden="true" />
+        </span>
+      </span>
+    </Pill>
   )
 }
 

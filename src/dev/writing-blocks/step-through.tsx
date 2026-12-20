@@ -2,11 +2,10 @@ import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react'
 import { LazyMotion, domAnimation, m } from 'motion/react'
 import { useState } from 'react'
 
+import { Figure, Pill, Segmented, guide, ink, useReducedMotionLive } from '#/doohickeys/figures/kit'
 import { figuresClass } from '#/lib/figures'
 import { spring, swiftui, toMotion } from '#/lib/transition'
 import { cn } from '#/lib/utils'
-
-import { Figure, Pill, Segmented, guide, ink, useReducedMotionLive } from './kit'
 
 /** A sketch of a detent wheel's turn onto the next row, in rows of scroll and of wheel. */
 const moments = [

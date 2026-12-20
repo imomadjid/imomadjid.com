@@ -2,12 +2,18 @@ import { IconRefresh } from '@tabler/icons-react'
 import type { RefObject } from 'react'
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
+import {
+  Figure,
+  Pill,
+  Segmented,
+  guide,
+  useFigureClock,
+  useReducedMotionLive,
+} from '#/doohickeys/figures/kit'
+import { at, overshootOf, percent } from '#/doohickeys/figures/spring-math'
 import { figuresClass } from '#/lib/figures'
 import { swiftui } from '#/lib/transition'
 import { cn } from '#/lib/utils'
-
-import { Figure, Pill, Segmented, guide, useFigureClock, useReducedMotionLive } from './kit'
-import { at, overshootOf, percent } from './spring-math'
 
 const curveSprings = [
   { value: 'smooth', label: 'Smooth', config: swiftui.smooth },

@@ -1,12 +1,19 @@
 import { IconRefresh } from '@tabler/icons-react'
 import { useRef, useState } from 'react'
 
+import {
+  Figure,
+  Pill,
+  Segmented,
+  guide,
+  ink,
+  useFigureClock,
+  useReducedMotionLive,
+} from '#/doohickeys/figures/kit'
+import { at } from '#/doohickeys/figures/spring-math'
 import { spring } from '#/lib/transition'
 import { tw } from '#/lib/tw'
 import { cn } from '#/lib/utils'
-
-import { Figure, Pill, Segmented, guide, ink, useFigureClock, useReducedMotionLive } from './kit'
-import { at } from './spring-math'
 
 // Decimals, not the font's ½ and ¼: its fraction glyphs set their numerals at half size, about
 // 6 px tall in a 12 px control, too small to read on a phone and smaller than the 1 beside them.

@@ -1,13 +1,12 @@
 import type { ReactNode, RefObject } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
+import { Figure, guide, ink, useFigureClock, useReducedMotionLive } from '#/doohickeys/figures/kit'
+import { at, overshootOf, settleOf, percent, seconds } from '#/doohickeys/figures/spring-math'
 import { figuresClass } from '#/lib/figures'
 import { spring } from '#/lib/transition'
 import { tw } from '#/lib/tw'
 import { cn } from '#/lib/utils'
-
-import { Figure, guide, ink, useFigureClock, useReducedMotionLive } from './kit'
-import { at, overshootOf, settleOf, percent, seconds } from './spring-math'
 
 const duration = 1.6
 const min = 0

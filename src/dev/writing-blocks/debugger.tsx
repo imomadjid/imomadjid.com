@@ -1,14 +1,19 @@
-import { IconPlayerPauseFilled, IconPlayerPlayFilled } from '@tabler/icons-react'
 import { type RefObject, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
+import {
+  Figure,
+  PlayPause,
+  Pill,
+  Scrub,
+  guide,
+  useFigureClock,
+  useReducedMotionLive,
+} from '#/doohickeys/figures/kit'
+import { at, settleOf } from '#/doohickeys/figures/spring-math'
 import { figuresClass } from '#/lib/figures'
-import { iconShown, iconSwap } from '#/lib/icon-swap'
 import { spring } from '#/lib/transition'
 import { tw } from '#/lib/tw'
 import { cn } from '#/lib/utils'
-
-import { Figure, Pill, Scrub, guide, useFigureClock, useReducedMotionLive } from './kit'
-import { at, settleOf } from './spring-math'
 
 // SwiftUI's snappy shape (a 0.15 bounce) at 0.8 s, not its 0.5 s: slow enough that the move fills
 // most of the timeline, so the playhead has room to scrub through it. The timeline runs to where it
@@ -244,19 +249,7 @@ export function Debugger() {
       }
       controls={
         <>
-          <Pill
-            onClick={clock.playing ? clock.pause : clock.play}
-            label={clock.playing ? 'Pause' : 'Play'}
-          >
-            <span className="relative grid size-4 place-items-center">
-              <span className={cn(iconSwap, 'inset-0 translate-x-px', !clock.playing && iconShown)}>
-                <IconPlayerPlayFilled aria-hidden="true" />
-              </span>
-              <span className={cn(iconSwap, 'inset-0', clock.playing && iconShown)}>
-                <IconPlayerPauseFilled aria-hidden="true" />
-              </span>
-            </span>
-          </Pill>
+          <PlayPause playing={clock.playing} onPlay={clock.play} onPause={clock.pause} />
           <Scrub label="Time" value={clock.t} max={moveSpan} onChange={clock.seek} />
           <Pill onClick={() => setLayers(!layers)} pressed={layers}>
             Layers

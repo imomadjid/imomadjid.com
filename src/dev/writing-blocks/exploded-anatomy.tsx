@@ -1,11 +1,10 @@
 import { LazyMotion, domAnimation, m } from 'motion/react'
 import { useState } from 'react'
 
+import { Figure, Pill, guide, ink, useReducedMotionLive } from '#/doohickeys/figures/kit'
 import { figuresClass } from '#/lib/figures'
 import { swiftui, toMotion } from '#/lib/transition'
 import { cn } from '#/lib/utils'
-
-import { Figure, Pill, guide, ink, useReducedMotionLive } from './kit'
 
 /** The pill's layers, top to bottom as they stack, each with its one measurement from the code. */
 const anatomy = [

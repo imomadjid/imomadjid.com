@@ -1,10 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react'
 
+import { Figure } from '#/doohickeys/figures/kit'
 import { cssSpring } from '#/lib/flight-springs'
 import { swiftui } from '#/lib/transition'
 import { cn } from '#/lib/utils'
-
-import { Figure } from './kit'
 
 // The capture is drawn in a 480 by 248 box, of which a 340 by 218 window round the panel and the
 // pill is shown, so the subject fills over half the capture's width; each pin sits on what its note is about (the pill's

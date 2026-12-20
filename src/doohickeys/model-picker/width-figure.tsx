@@ -1,0 +1,300 @@
+import { IconRefresh } from '@tabler/icons-react'
+import type { RefObject } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
+
+import {
+  Figure,
+  Pill,
+  Segmented,
+  guide,
+  useFigureClock,
+  useReducedMotionLive,
+} from '#/doohickeys/figures/kit'
+import { at } from '#/doohickeys/figures/spring-math'
+import { spring } from '#/lib/transition'
+import { cn } from '#/lib/utils'
+
+import { ClaudeMark } from './marks'
+import { widthAt } from './picker-wheels'
+import { popover, popoverContent, wheelRow } from './scene'
+
+// The essay's figure of the popover's width (src/doohickeys/writing.tsx): Haiku's version wheel
+// turned from 5.5 down to 4.5 under the pointer, and the effort wheel going, since Haiku 4.5 has no
+// effort setting (`models.ts`), twice over: the popover keeping its middle, and keeping the point
+// under the pointer, as `PickerWheels.keep` has it. At the open picker's own sizes (`scene.ts`),
+// the turn and the effort wheel's going both on the picker's own spring (0.35 s, no bounce,
+// `follow` in picker-wheels.ts), the effort's a moment after, once the version clicks on.
+
+const speeds = [
+  { value: '1', label: '1×' },
+  { value: '0.5', label: '0.5×' },
+  { value: '0.25', label: '0.25×' },
+] as const
+type Speed = (typeof speeds)[number]['value']
+
+const turn = spring(0.35)
+const versionStart = 0.2
+const effortStart = 0.3
+const duration = 1.1
+
+/** The words it measures, top to bottom on their wheels. */
+const tier = 'Haiku'
+const versions = ['5.5', '4.5'] as const
+const effort = 'Medium'
+
+const { gap, nameGap, fontSize } = popoverContent
+const padding = (popover.height - popoverContent.height) / 2
+const logo = wheelRow.height
+const pitch = wheelRow.height + wheelRow.gap
+const between = nameGap * fontSize
+/** From the popover's left edge to the version wheel's, with the tier `tierWidth` wide. */
+const toVersion = (tierWidth: number) => padding + logo + gap + tierWidth + between
+
+type Widths = { tier: number; versions: number[]; effort: number }
+
+/** Rough widths for the first paint, in Allo at 28 px, before the font is measured. */
+const roughly: Widths = { tier: 72, versions: [42, 42], effort: 102 }
+
+/** The words' widths in the stage's own font, measured once it has loaded. */
+function useWidths(ref: RefObject<HTMLElement | null>) {
+  const [widths, setWidths] = useState(roughly)
+  useLayoutEffect(() => {
+    let live = true
+    const measure = () => {
+      const element = ref.current
+      const context = document.createElement('canvas').getContext('2d')
+      if (!element || !context || !live) return
+      const family = getComputedStyle(element).fontFamily
+      const width = (word: string, weight: number) => {
+        context.font = `${weight} ${fontSize}px ${family}`
+        return context.measureText(word).width
+      }
+      setWidths({
+        tier: width(tier, 500),
+        versions: versions.map((word) => width(word, 500)),
+        effort: width(effort, 400),
+      })
+    }
+    measure()
+    void document.fonts.ready.then(measure)
+    return () => {
+      live = false
+    }
+  }, [ref])
+  return widths
+}
+
+/** The drawing's own size; the stage scales it down to fit a narrower column. */
+const [paneWidth, paneHeight] = [440, 128]
+const middle = paneWidth / 2
+const rowMiddle = paneHeight / 2 + 4
+
+/** A wheel's rows in a window one row tall, turned to `position`. */
+function Wheel({
+  words,
+  position,
+  width,
+  className,
+}: {
+  words: readonly string[]
+  position: number
+  width: number
+  className?: string
+}) {
+  return (
+    <span className="relative block shrink-0 overflow-hidden" style={{ width, height: pitch }}>
+      {words.map((word, row) => (
+        <span
+          key={word}
+          className={cn('absolute left-0 flex items-center whitespace-nowrap', className)}
+          style={{ top: 0, height: pitch, translate: `0 ${(row - position) * pitch}px` }}
+        >
+          {word}
+        </span>
+      ))}
+    </span>
+  )
+}
+
+/** A macOS-style arrow pointer, its tip at its top left. */
+function Pointer({ x, y }: { x: number; y: number }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 16 22"
+      width={16}
+      height={22}
+      className="absolute drop-shadow-[0_1px_1px_rgb(0_0_0/0.25)]"
+      style={{ left: x - 1.5, top: y - 1 }}
+    >
+      <path
+        d="M1.5 1v16.5l4.2-4 2.7 6.3 2.6-1.1-2.7-6.2h5.7z"
+        className="fill-neutral-950 stroke-white"
+        strokeWidth={1.25}
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+const tagClass =
+  'absolute top-3 left-3 rounded-full bg-black/6 px-2.5 py-0.5 text-xs font-medium text-neutral-600 backdrop-blur-[10px] dark:bg-white/8 dark:text-neutral-300'
+
+/** One half of the A/B: the popover at `t`, keeping its middle or the point under the pointer. */
+function Pane({
+  name,
+  keep,
+  t,
+  widths,
+  still,
+}: {
+  name: string
+  keep: 'middle' | 'pointer'
+  t: number
+  widths: Widths
+  still: boolean
+}) {
+  const versionAt = at(turn, t - versionStart).value
+  const gone = at(turn, t - effortStart).value
+  const versionWidth = widthAt(widths.versions, versionAt)
+  const effortGap = gap * (1 - gone)
+  const effortWidth = widths.effort * (1 - gone)
+  const width = toVersion(widths.tier) + versionWidth + effortGap + effortWidth + padding
+  const startWidth = toVersion(widths.tier) + widths.versions[0] + gap + widths.effort + padding
+  const startLeft = middle - startWidth / 2
+  // The pointer rests on the middle of the version wheel as it starts.
+  const pointerX = startLeft + toVersion(widths.tier) + widths.versions[0] / 2
+  const left =
+    keep === 'middle' ? middle - width / 2 : pointerX - toVersion(widths.tier) - versionWidth / 2
+  const origin = keep === 'middle' ? left + width / 2 : pointerX
+  const top = rowMiddle - popover.height / 2
+  return (
+    <div className="relative" style={{ width: paneWidth, height: paneHeight }}>
+      <span
+        className="absolute flex items-center overflow-hidden rounded-full bg-white text-neutral-900 shadow-[0_0_0_1px_rgb(0_0_0/0.04),0_6px_20px_rgb(0_0_0/0.08)] dark:bg-neutral-700 dark:text-neutral-100 dark:shadow-[0_0_0_1px_rgb(255_255_255/0.06),0_6px_20px_rgb(0_0_0/0.4)]"
+        style={{
+          left,
+          top,
+          width,
+          height: popover.height,
+          paddingInline: padding,
+          gap,
+          fontSize,
+          lineHeight: 1,
+        }}
+      >
+        <ClaudeMark style={{ width: logo, height: logo }} />
+        <span className="flex items-center font-medium" style={{ gap: between }}>
+          <span>{tier}</span>
+          <Wheel words={versions} position={versionAt} width={versionWidth} />
+        </span>
+        {/* The effort wheel, going: narrowing to nothing, its gap with it, faded out first. */}
+        <span
+          className="block shrink-0 overflow-hidden whitespace-nowrap text-neutral-500 dark:text-neutral-400"
+          style={{
+            width: effortWidth,
+            marginLeft: effortGap - gap,
+            opacity: Math.max(0, 1 - gone * 2.5),
+          }}
+        >
+          {effort}
+        </span>
+      </span>
+      {/* The still: where the popover stood before the turn, dashed. */}
+      {still && (
+        <span
+          aria-hidden="true"
+          className={cn('absolute rounded-full border-[1.5px] border-dashed border-current', guide)}
+          style={{
+            left: startLeft - 4,
+            top: top - 4,
+            width: startWidth + 8,
+            height: popover.height + 8,
+          }}
+        />
+      )}
+      {/* The point the popover keeps where it is. */}
+      <span
+        aria-hidden="true"
+        className={cn(
+          'absolute size-2.5 -translate-1/2 rounded-full bg-current shadow-[0_0_0_2px_white] dark:shadow-[0_0_0_2px_var(--color-neutral-700)]',
+          guide,
+        )}
+        style={{ left: origin, top: top + popover.height - 10 }}
+      />
+      <Pointer x={pointerX} y={rowMiddle + 4} />
+      <span className={tagClass}>{name}</span>
+    </div>
+  )
+}
+
+/** The stage's width, so the drawing scales down to fit it. */
+function useScale(ref: RefObject<HTMLDivElement | null>) {
+  const [scale, setScale] = useState(1)
+  useLayoutEffect(() => {
+    const element = ref.current
+    if (!element) return
+    const observer = new ResizeObserver(([entry]) =>
+      setScale(Math.min(1, entry.contentRect.width / paneWidth)),
+    )
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [ref])
+  return scale
+}
+
+/**
+ * The same turn twice, one above the other: the popover keeping its middle, and keeping the point
+ * under the pointer. Replay plays both together; 0.5× and 0.25× slow them down.
+ */
+export function WidthFigure() {
+  const ref = useRef<HTMLDivElement>(null)
+  const reduced = useReducedMotionLive()
+  const [speed, setSpeed] = useState<Speed>('1')
+  const clock = useFigureClock(ref, { duration, rate: Number(speed), autoplay: !reduced })
+  const widths = useWidths(ref)
+  const scale = useScale(ref)
+  const still = !clock.playing && clock.t >= duration
+  return (
+    <Figure
+      label="Haiku's version wheel turned from 5.5 to 4.5 under the pointer, the popover keeping its middle, then the point under the pointer"
+      stageRef={ref}
+      stage={
+        <div
+          className="grid divide-y divide-black/6 dark:divide-white/8"
+          style={{ height: paneHeight * 2 * scale }}
+        >
+          {(['middle', 'pointer'] as const).map((keep) => (
+            <div
+              key={keep}
+              className="relative overflow-hidden"
+              style={{ height: paneHeight * scale }}
+            >
+              <div
+                className="absolute top-0 left-1/2 origin-top"
+                style={{ width: paneWidth, translate: '-50% 0', scale }}
+              >
+                <Pane
+                  name={keep === 'middle' ? 'A · From its middle' : 'B · Around the pointer'}
+                  keep={keep}
+                  t={clock.t}
+                  widths={widths}
+                  still={still}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      }
+      controls={
+        <>
+          <Pill onClick={clock.replay} label="Replay">
+            <IconRefresh size={16} stroke={2} aria-hidden="true" />
+            Replay
+          </Pill>
+          <Segmented legend="Speed" options={speeds} value={speed} onChange={setSpeed} />
+        </>
+      }
+    />
+  )
+}

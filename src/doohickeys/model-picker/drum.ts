@@ -49,7 +49,7 @@ const edgeFade = 0.7
 export const glassReach = knots[pulls.indexOf(0)]
 
 /** How far the camera stands in front of the drum, in radii. Our own, by eye. */
-const cameraDistance = 4
+export const cameraDistance = 4
 
 /**
  * How fast the light falls toward the rim: the facing share of the surface to this power, so the
@@ -71,6 +71,10 @@ export const drumY = (angle: number) => Math.sin(angle) * drumScale(angle)
 
 /** The angle where the camera's view grazes the drum, beyond which it shows nothing. */
 export const horizon = Math.acos(1 / (cameraDistance + 1))
+
+/** How lit a point on the drum at `angle` is: 1 facing the camera, 0 at the silhouette. */
+export const drumLight = (angle: number) =>
+  Math.max(0, (Math.cos(angle) - Math.cos(horizon)) / (1 - Math.cos(horizon))) ** lightFalloff
 
 /** How far from the middle the drum's silhouette shows, in radii. */
 export const drumReach = drumY(horizon)
@@ -104,7 +108,6 @@ export function scanlines(count: number, half: number) {
     squash: new Float64Array(count),
     light: new Float64Array(count),
   }
-  const darkAt = Math.cos(horizon)
   const step = 1e-4
   const squashAt = (angle: number) => {
     const slope = (drumY(angle + step) - drumY(angle - step)) / (2 * step)
@@ -117,7 +120,7 @@ export function scanlines(count: number, half: number) {
     lines.arc[line] = angle * radius
     lines.scale[line] = drumScale(angle)
     lines.squash[line] = squashAt(angle)
-    lines.light[line] = Math.max(0, (Math.cos(angle) - darkAt) / (1 - darkAt)) ** lightFalloff
+    lines.light[line] = drumLight(angle)
   }
   return lines
 }

@@ -1,12 +1,11 @@
 import type { PointerEvent } from 'react'
 import { useCallback, useRef, useState } from 'react'
 
+import { PlaceholderTag, SampleLink } from '#/doohickeys/figures/kit'
 import { figuresClass } from '#/lib/figures'
 import { springOf, springStep } from '#/lib/flight-springs'
 import { spring } from '#/lib/transition'
 import { cn } from '#/lib/utils'
-
-import { PlaceholderTag, SampleLink } from './kit'
 
 // The text-level pieces of /dev/writing-blocks: a table, a number you drag, sources, a pull quote
 // and an aside. All wording here is placeholder, not Imo's.
