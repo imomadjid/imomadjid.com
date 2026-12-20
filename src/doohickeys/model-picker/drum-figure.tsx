@@ -1,3 +1,4 @@
+import { IconCameraFilled } from '@tabler/icons-react'
 import { useId, useRef, useState } from 'react'
 
 import {
@@ -93,6 +94,10 @@ const k = 40 / radius
 const r = radius * k
 const cy = height / 2
 const camera = 452
+/** The camera's icon, in drawing units, its lens (at 12, 13 on Tabler's 24 grid) where the lines
+ *  of sight meet. */
+const cameraIcon = 22
+const lens = { x: (12 / 24) * cameraIcon, y: (13 / 24) * cameraIcon }
 const face = camera - r * cameraDistance
 const centre = face - r
 const front = { left: 24, right: 196 }
@@ -252,7 +257,13 @@ export function DrumFigure() {
                     )
                   }),
                 )}
-                <circle cx={camera} cy={cy} r={4} fill="currentColor" stroke="none" />
+                <IconCameraFilled
+                  x={camera - lens.x}
+                  y={cy - lens.y}
+                  size={cameraIcon}
+                  stroke="none"
+                  aria-hidden="true"
+                />
               </g>
             )}
           </svg>
@@ -260,7 +271,10 @@ export function DrumFigure() {
             <span
               aria-hidden="true"
               className={cn(label, guide, '-translate-x-1/2')}
-              style={{ left: `${(camera / width) * 100}%`, top: `${((cy + 10) / height) * 100}%` }}
+              style={{
+                left: `${(camera / width) * 100}%`,
+                top: `${((cy + cameraIcon - lens.y + 4) / height) * 100}%`,
+              }}
             >
               camera
             </span>
