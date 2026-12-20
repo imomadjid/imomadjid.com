@@ -1072,3 +1072,7 @@ Imo: "Decrease the fade a bit from the fade blur of the edges of the popover." T
 ## A snappier spring back after a push at an end
 
 Imo: "make the push spring back snappier". Once a push past a wheel's first or last row stops, the popover now springs home on the quicker `momentumSpring` (0.2 s, no bounce), as a flick's bump already did, instead of `leanSpring` (0.35 s). The in-list lean keeps `leanSpring`.
+
+## A snappier spring back after a click
+
+Imo: "Make in-list snappier". When a slow drag clicks the wheel on to its next row, and when a turn lands, the popover now springs home on the quicker `momentumSpring` (0.2 s, no bounce) instead of `leanSpring` (0.35 s). The lean following the hold's strain as you drag still uses `leanSpring`, so it still feels heavy on the way out; only the way home is quicker. Every spring back is now the 0.2 s one.

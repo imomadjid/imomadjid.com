@@ -155,6 +155,11 @@ void test('a slow drag strains the wheel and leans the popover, then clicks on t
   assert.deepEqual(w.clicks, [{ row: 3, live: true }], 'one click, and it picks there and then')
   assert.equal(w.motion.target, 3, 'right on the next row')
   assert.equal(w.lean, 0, 'the popover springs back')
+  assert.equal(w.leans.at(-1)?.quick, true, 'on the quicker spring')
+  assert.ok(
+    w.leans.slice(0, 33).every((lean) => !lean.quick),
+    'the strain’s lean on the slower one',
+  )
 })
 
 void test('a slow scroll whose speed hovers where the hold wears away still clicks once a row', () => {
