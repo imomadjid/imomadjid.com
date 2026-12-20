@@ -1064,3 +1064,7 @@ A simplification pass after that (four reviewers: reuse, simplification, efficie
 ## The frame doesn't scroll the page
 
 Imo: "whenever my cursor is on top of the demo section at the top, the demo frame, because I think it relies on scrolling, so I don't want to accidentally scroll the page." The open card's frame (`useScrollGuard` in `hero.tsx`) drops any wheel event over it that isn't on a wheel's scroller, a pinch zoom aside, and takes `touch-none`, so a drag on it doesn't pan the page on a phone. A wheel's scroller is the nearest scroll container of a touch on it, so the frame's `touch-action` doesn't stop the wheels turning. It replaces the picker button's own guard, which only covered the open popover. Measured in Chromium: a wheel over the frame or the closed pill used to scroll the page 120 px and now doesn't, a touch drag on it 140 px and now doesn't; the wheels still turn, and the text below still scrolls both ways.
+
+## Less fade at the glass's edge
+
+Imo: "Decrease the fade a bit from the fade blur of the edges of the popover." The rows dissolving into the glass's bevel at its top and bottom edges now take 70% of that fade (`edgeFade` in `drum.ts`), so a little more of each refracted row shows before it goes. Screenshots of the hovered tier wheel, light and dark, differ only along the two edges, by up to about 48 colour levels.
