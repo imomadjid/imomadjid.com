@@ -5,16 +5,14 @@ import { GlassCompare } from '#/doohickeys/pseudo-glass/glass-compare'
 import { highlightedSnippet } from '#/doohickeys/pseudo-glass/highlighted'
 import { cn } from '#/lib/utils'
 
+import { ABSlowMo } from './writing-blocks/ab-slow-mo'
+import { AnnotatedCapture } from './writing-blocks/annotated-capture'
+import { CurvePlot } from './writing-blocks/curve-plot'
+import { Debugger } from './writing-blocks/debugger'
+import { ExplodedAnatomy } from './writing-blocks/exploded-anatomy'
 import { PlaceholderTag, SampleLink } from './writing-blocks/kit'
-import {
-  ABSlowMo,
-  AnnotatedCapture,
-  CurvePlot,
-  Debugger,
-  ExplodedAnatomy,
-  OneSlider,
-  StepThrough,
-} from './writing-blocks/motion-demos'
+import { OneSlider } from './writing-blocks/one-slider'
+import { StepThrough } from './writing-blocks/step-through'
 import { Aside, DataTable, PullQuote, ScrubNumber, Sources } from './writing-blocks/text-pieces'
 
 // Every kind of block a doohickey's essay could use, each with a proposed rule, for Imo to pick
