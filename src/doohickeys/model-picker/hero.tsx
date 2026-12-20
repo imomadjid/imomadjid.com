@@ -145,8 +145,14 @@ function useScrollGuard(frame: RefObject<HTMLDivElement | null> | null) {
 // The box's left edge, along the frame: the composer fades in from there over the first third of
 // the box, so it runs off the left without a hard cut. Only the outlines fade, never the picker.
 const boxLeft = `calc(${pt(pickerMiddle.x)} - 50cqw)`
+// The fade masks a wrapper 4px bigger than the frame on every side, not the outlines' own svg:
+// Chrome clips a masked layer to its box in whole pixels, which shaved the bottom of the frame's
+// stroke, half a pixel inside its edge, to a faint line at the card's size. The gradient moves 4px
+// on with the wrapper's left edge.
+const fadeBleed = 4
 const fade: CSSProperties = {
-  maskImage: `linear-gradient(to right, transparent calc(${boxLeft} + 4cqw), black calc(${boxLeft} + 34cqw))`,
+  inset: -fadeBleed,
+  maskImage: `linear-gradient(to right, transparent calc(${boxLeft} + 4cqw + ${fadeBleed}px), black calc(${boxLeft} + 34cqw + ${fadeBleed}px))`,
 }
 
 /** The composer, its controls and its message, in thin lines and faint grey text. */
@@ -154,51 +160,53 @@ function Outlines({ described }: { described: boolean }) {
   const plusMiddle = { x: attach.left + attach.width / 2, y: attach.top + attach.height / 2 }
   const sendMiddle = { x: send.left + send.width / 2, y: send.top + send.height / 2 }
   return (
-    <svg
-      {...(described
-        ? { role: 'img', 'aria-label': 'An AI chat composer, drawn in outline.' }
-        : { 'aria-hidden': true })}
-      viewBox={`0 0 ${frame.width} ${frame.height}`}
-      className="absolute inset-0 size-full overflow-visible text-neutral-300 dark:text-neutral-700"
-      style={fade}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <rect
-        x={0.5}
-        y={0.5}
-        width={frame.width - 1}
-        height={frame.height - 1}
-        rx={frame.radius}
-        vectorEffect="non-scaling-stroke"
-      />
-      <path
-        d={`M${plusMiddle.x - 7} ${plusMiddle.y}h14M${plusMiddle.x} ${plusMiddle.y - 7}v14`}
-        vectorEffect="non-scaling-stroke"
-      />
-      <circle
-        cx={sendMiddle.x}
-        cy={sendMiddle.y}
-        r={send.width / 2 - 0.5}
-        vectorEffect="non-scaling-stroke"
-      />
-      <path
-        d={`M${sendMiddle.x} ${sendMiddle.y + 6}v-12m-5 5 5-5 5 5`}
-        vectorEffect="non-scaling-stroke"
-      />
-      <text
-        x={prompt.left}
-        y={prompt.baseline}
-        fontSize={prompt.size}
-        stroke="none"
-        className="fill-neutral-400 dark:fill-neutral-500"
+    <div className="absolute" style={fade}>
+      <svg
+        {...(described
+          ? { role: 'img', 'aria-label': 'An AI chat composer, drawn in outline.' }
+          : { 'aria-hidden': true })}
+        viewBox={`0 0 ${frame.width} ${frame.height}`}
+        className="absolute overflow-visible text-neutral-300 dark:text-neutral-700"
+        style={{ inset: fadeBleed }}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={1}
+        strokeLinecap="round"
+        strokeLinejoin="round"
       >
-        {prompt.text}
-      </text>
-    </svg>
+        <rect
+          x={0.5}
+          y={0.5}
+          width={frame.width - 1}
+          height={frame.height - 1}
+          rx={frame.radius}
+          vectorEffect="non-scaling-stroke"
+        />
+        <path
+          d={`M${plusMiddle.x - 7} ${plusMiddle.y}h14M${plusMiddle.x} ${plusMiddle.y - 7}v14`}
+          vectorEffect="non-scaling-stroke"
+        />
+        <circle
+          cx={sendMiddle.x}
+          cy={sendMiddle.y}
+          r={send.width / 2 - 0.5}
+          vectorEffect="non-scaling-stroke"
+        />
+        <path
+          d={`M${sendMiddle.x} ${sendMiddle.y + 6}v-12m-5 5 5-5 5 5`}
+          vectorEffect="non-scaling-stroke"
+        />
+        <text
+          x={prompt.left}
+          y={prompt.baseline}
+          fontSize={prompt.size}
+          stroke="none"
+          className="fill-neutral-400 dark:fill-neutral-500"
+        >
+          {prompt.text}
+        </text>
+      </svg>
+    </div>
   )
 }
 
