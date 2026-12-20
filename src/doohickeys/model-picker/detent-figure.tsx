@@ -25,7 +25,17 @@ import { detent, detentTuning, snapSpring } from './wheel-motion'
 const rows = ['Max', 'Extra high', 'High', 'Medium'] as const
 const span = rows.length - 1
 /** How long it rests on its last row before it starts again from the top, in seconds. */
-const restAtEnd = 1
+const restAtEnd = 0.8
+/**
+ * How long it takes to come round again, in seconds: the drawn line and the dot fade away, and the
+ * highlight carries on down past the last row as it fades, then comes in from above on to the
+ * first, the dot fading in at the start, as a wheel turning on round would.
+ */
+const wrap = 0.8
+const ease = (share: number) => {
+  const t = Math.min(Math.max(share, 0), 1)
+  return t * t * (3 - 2 * t)
+}
 /** The highlight's room either side of its word, and the names' size. */
 const bandPadding = 10
 const nameSize = 13
@@ -119,13 +129,17 @@ const small = cn('fill-neutral-500 dark:fill-neutral-400', figuresClass)
  * A slow scroll down the effort wheel, and what the wheel shows of it: its rows as the plot's
  * scale down the left, a band on the row it shows, and the plot of it against the scroll, the
  * hold's steps over a plain scroll's straight line. It scrolls down again and again while it's on
- * screen, resting on the last row before starting over; Play and Pause stop it.
+ * screen, resting on the last row, then coming round on to the first; Play and Pause stop it.
  */
 export function DetentFigure() {
   const ref = useRef<HTMLDivElement>(null)
   const clipId = useId()
   const reduced = useReducedMotionLive()
-  const clock = useFigureClock(ref, { duration: span + restAtEnd, autoplay: !reduced, loop: true })
+  const clock = useFigureClock(ref, {
+    duration: span + restAtEnd + wrap,
+    autoplay: !reduced,
+    loop: true,
+  })
   const nameWidths = useNameWidths(ref)
   const width = useWidth(ref, 480)
   const right = width - 18
@@ -135,9 +149,21 @@ export function DetentFigure() {
   // Held still with reduced motion, it shows the whole scroll.
   const scroll = reduced && !clock.playing ? span : Math.min(clock.t, span)
   const shown = shownAt(scroll)
-  const bandWidth = widthAt(nameWidths, shown) + bandPadding * 2
   const moving = scroll < span
-  const nearest = Math.round(shown)
+  // Coming round: the first half takes the highlight down and out, the second brings it in on to
+  // the top row, as the drawn line fades over the whole.
+  const round = reduced && !clock.playing ? 0 : (clock.t - span - restAtEnd) / wrap
+  const going = ease(round * 2)
+  const coming = ease(round * 2 - 1)
+  const leaving = round < 0.5
+  const bandRow = round <= 0 ? shown : leaving ? shown + going : coming - 1
+  const bandOpacity = round <= 0 ? 1 : leaving ? 1 - going : coming
+  const bandWidth = widthAt(nameWidths, bandRow) + bandPadding * 2
+  const drawnOpacity = 1 - ease(round / 0.6)
+  const dot = leaving
+    ? { x: plotX(scroll), y: rowY(shown), opacity: 1 - going }
+    : { x: plotX(0), y: rowY(0), opacity: coming }
+  const nearest = leaving && round > 0.25 ? -1 : Math.round(bandRow)
 
   return (
     <Figure
@@ -160,10 +186,11 @@ export function DetentFigure() {
           {/* The wheel: its rows down the plot's scale, and the band on the row it shows. */}
           <rect
             x={namesRight - 4 + bandPadding - bandWidth}
-            y={rowY(shown) - 14}
+            y={rowY(bandRow) - 14}
             width={bandWidth}
             height={28}
             rx={14}
+            opacity={bandOpacity}
             className="fill-black/6 dark:fill-white/9"
           />
           {rows.map((name, row) => (
@@ -250,7 +277,7 @@ export function DetentFigure() {
             strokeLinejoin="round"
             className="stroke-neutral-300 dark:stroke-neutral-700"
           />
-          <g clipPath={`url(#${clipId})`}>
+          <g clipPath={`url(#${clipId})`} opacity={drawnOpacity}>
             <path
               d={path}
               fill="none"
@@ -269,9 +296,10 @@ export function DetentFigure() {
             />
           )}
           <circle
-            cx={plotX(scroll)}
-            cy={rowY(shown)}
+            cx={dot.x}
+            cy={dot.y}
             r={4.5}
+            opacity={dot.opacity}
             className="fill-neutral-900 dark:fill-neutral-100"
           />
         </svg>

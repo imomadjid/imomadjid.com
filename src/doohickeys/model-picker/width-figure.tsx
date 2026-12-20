@@ -12,6 +12,7 @@ import {
 } from '#/doohickeys/figures/kit'
 import { at } from '#/doohickeys/figures/spring-math'
 import { spring } from '#/lib/transition'
+import { tw } from '#/lib/tw'
 import { cn } from '#/lib/utils'
 
 import { ClaudeMark } from './marks'
@@ -138,18 +139,18 @@ function Pointer({ x, y }: { x: number; y: number }) {
   )
 }
 
-const tagClass =
-  'absolute top-3 left-3 rounded-full bg-black/6 px-2.5 py-0.5 text-xs font-medium text-neutral-600 backdrop-blur-[10px] dark:bg-white/8 dark:text-neutral-300'
+/** Each half's name, plain, in its top left corner. */
+const tagClass = tw(
+  'pointer-events-none absolute top-3 left-4 text-xs font-medium text-neutral-500 dark:text-neutral-400',
+)
 
 /** One half of the A/B: the popover at `t`, keeping its middle or the point under the pointer. */
 function Pane({
-  name,
   keep,
   t,
   widths,
   still,
 }: {
-  name: string
   keep: 'middle' | 'pointer'
   t: number
   widths: Widths
@@ -224,7 +225,6 @@ function Pane({
         style={{ left: origin, top: top + popover.height - 10 }}
       />
       <Pointer x={pointerX} y={rowMiddle + 4} />
-      <span className={tagClass}>{name}</span>
     </div>
   )
 }
@@ -275,14 +275,11 @@ export function WidthFigure() {
                 className="absolute top-0 left-1/2 origin-top"
                 style={{ width: paneWidth, translate: '-50% 0', scale }}
               >
-                <Pane
-                  name={keep === 'middle' ? 'A · From its middle' : 'B · Around the pointer'}
-                  keep={keep}
-                  t={clock.t}
-                  widths={widths}
-                  still={still}
-                />
+                <Pane keep={keep} t={clock.t} widths={widths} still={still} />
               </div>
+              <span className={tagClass}>
+                {keep === 'middle' ? 'A · From its middle' : 'B · Around the pointer'}
+              </span>
             </div>
           ))}
         </div>
