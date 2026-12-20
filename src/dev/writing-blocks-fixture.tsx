@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { CodeBlock } from '#/components/code-block'
 import { GlassCompare } from '#/doohickeys/pseudo-glass/glass-compare'
 import { highlightedSnippet } from '#/doohickeys/pseudo-glass/highlighted'
+import { tw } from '#/lib/tw'
 import { cn } from '#/lib/utils'
 
 import { ABSlowMo } from './writing-blocks/ab-slow-mo'
@@ -35,16 +36,57 @@ type Spec = {
   after?: readonly { href: string; label: string }[]
 }
 
+/** The verdicts, each a tint of its own colour: green to keep, amber for maybe, red to cut. */
 const verdictClass = {
-  Keep: 'bg-green-500/12 text-green-700 dark:text-green-300',
-  Maybe: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
-  Cut: 'bg-red-500/12 text-red-700 dark:text-red-300',
+  Keep: 'bg-green-500/12 text-green-800 dark:bg-green-400/14 dark:text-green-300',
+  Maybe: 'bg-amber-500/15 text-amber-800 dark:bg-amber-400/14 dark:text-amber-300',
+  Cut: 'bg-red-500/10 text-red-700 dark:bg-red-400/14 dark:text-red-300',
 } satisfies Record<Verdict, string>
 
-const badge = 'rounded-full px-2 text-[0.6875rem] leading-5 font-semibold'
+const chip = tw(
+  'inline-flex h-6 shrink-0 items-center rounded-full px-2.5 text-xs leading-none font-semibold',
+)
 
-/** A block's label: what it is, whether it exists, and what it does in each case. */
-function Entry({ spec, children }: { spec: Spec; children: ReactNode }) {
+function VerdictChip({ verdict }: { verdict: Verdict }) {
+  return <span className={cn(chip, verdictClass[verdict])}>{verdict}</span>
+}
+
+/** Whether the block is already in the essay: a quiet outline, so the verdict carries the colour. */
+function StatusChip({ exists }: { exists: boolean }) {
+  return (
+    <span
+      className={cn(
+        chip,
+        'font-medium ring-1 ring-inset',
+        exists
+          ? 'text-blue-700 ring-blue-500/30 dark:text-blue-300 dark:ring-blue-400/35'
+          : 'text-neutral-500 ring-black/10 dark:text-neutral-400 dark:ring-white/14',
+      )}
+    >
+      {exists ? 'Exists' : 'Proposed'}
+    </span>
+  )
+}
+
+/** A small grey label over a block of the page: the index's groups, a card's rule, a demo. */
+const eyebrow = tw('text-xs leading-5 font-medium text-neutral-500 dark:text-neutral-400')
+
+/**
+ * A block's label: what it is, whether it exists, and what it does in each case, as a card on the
+ * page's wall, then the block as the essay would place it. Below `sm` each term sits over its
+ * detail, so the details keep the card's whole width.
+ */
+function Entry({
+  id,
+  number,
+  spec,
+  children,
+}: {
+  id: string
+  number: number
+  spec: Spec
+  children: ReactNode
+}) {
   const rows: [string, ReactNode][] = [
     ['For', spec.for],
     ['Wrong when', spec.wrong],
@@ -53,37 +95,31 @@ function Entry({ spec, children }: { spec: Spec; children: ReactNode }) {
     ['As a still', spec.still],
   ]
   return (
-    <section className="mt-20 first:mt-10" aria-label={spec.name}>
-      <div className="rounded-2xl border border-dashed border-black/12 p-4 text-sm leading-normal dark:border-white/14">
-        <div className="flex flex-wrap items-center gap-2">
-          <h3 className="mr-auto text-base font-semibold text-neutral-900 dark:text-neutral-100">
+    <section id={id} className="mt-24 scroll-mt-16 first-of-type:mt-10" aria-label={spec.name}>
+      <div className="overflow-hidden rounded-2xl bg-white text-sm leading-[1.6] shadow-[0_0_0_1px_rgb(0_0_0/0.07),0_1px_2px_rgb(0_0_0/0.04)] dark:bg-white/4 dark:shadow-[0_0_0_1px_rgb(255_255_255/0.08)]">
+        <div className="flex flex-col gap-2 px-5 pt-4 sm:flex-row sm:items-center sm:gap-3">
+          <h3 className="flex min-w-0 items-baseline gap-2.5 text-base leading-6 font-semibold text-neutral-900 dark:text-neutral-100">
+            <span className="text-sm font-medium text-neutral-400 tabular-nums dark:text-neutral-500">
+              {String(number).padStart(2, '0')}
+            </span>
             {spec.name}
           </h3>
-          <span
-            className={cn(
-              badge,
-              spec.exists
-                ? 'bg-blue-500/12 text-blue-700 dark:text-blue-300'
-                : 'bg-black/6 text-neutral-600 dark:bg-white/8 dark:text-neutral-300',
-            )}
-          >
-            {spec.exists ? 'Exists' : 'Proposed'}
-          </span>
-          <span className={cn(badge, verdictClass[spec.verdict])}>{spec.verdict}</span>
+          <div className="flex gap-1.5 sm:ml-auto">
+            <StatusChip exists={spec.exists} />
+            <VerdictChip verdict={spec.verdict} />
+          </div>
         </div>
-        <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
+        <dl className="mt-4 grid gap-y-3 px-5 pb-4 sm:grid-cols-[7.25rem_1fr] sm:gap-x-4 sm:gap-y-2">
           {rows.map(([term, detail]) => (
-            <div key={term} className="contents">
-              <dt className="text-xs leading-5 font-semibold whitespace-nowrap text-neutral-500">
-                {term}
-              </dt>
-              <dd>{detail}</dd>
+            <div key={term} className="grid gap-0.5 sm:contents">
+              <dt className={cn(eyebrow, 'sm:pt-px')}>{term}</dt>
+              <dd className="text-neutral-700 dark:text-neutral-300">{detail}</dd>
             </div>
           ))}
           {spec.after && (
-            <div className="contents">
-              <dt className="text-xs leading-5 font-semibold text-neutral-500">After</dt>
-              <dd className="flex flex-wrap gap-x-3">
+            <div className="grid gap-0.5 sm:contents">
+              <dt className={cn(eyebrow, 'sm:pt-px')}>After</dt>
+              <dd className="flex flex-wrap gap-x-4">
                 {spec.after.map((link) => (
                   <SampleLink key={link.href} href={link.href}>
                     {link.label}
@@ -93,11 +129,22 @@ function Entry({ spec, children }: { spec: Spec; children: ReactNode }) {
             </div>
           )}
         </dl>
-        <p className="mt-3 border-t border-black/8 pt-3 text-neutral-900 dark:border-white/10 dark:text-neutral-100">
-          <span className="font-semibold">Proposed rule. </span>
-          {spec.rule}
-        </p>
+        <div className="border-t border-black/6 bg-black/[0.025] px-5 pt-3 pb-4 dark:border-white/8 dark:bg-white/3">
+          <p className={eyebrow}>Proposed rule</p>
+          <p className="mt-0.5 text-[0.9375rem] text-neutral-900 dark:text-neutral-100">
+            {spec.rule}
+          </p>
+        </div>
       </div>
+      <p
+        className={cn(
+          eyebrow,
+          'mt-8 flex items-center gap-3 text-neutral-400 dark:text-neutral-500',
+        )}
+      >
+        As the essay would set it
+        <span aria-hidden="true" className="h-px flex-1 bg-black/6 dark:bg-white/8" />
+      </p>
       {children}
     </section>
   )
@@ -119,13 +166,24 @@ function Block({ children }: { children: ReactNode }) {
   return <div className="mt-5">{children}</div>
 }
 
-function Group({ title, intro, children }: { title: string; intro: string; children: ReactNode }) {
+/** A group of blocks: its name as a heading, what the blocks in it share, then each block. */
+function Group({
+  id,
+  title,
+  intro,
+  children,
+}: {
+  id: string
+  title: string
+  intro: string
+  children: ReactNode
+}) {
   return (
-    <div className="mt-24">
-      <h2 className="border-b border-black/8 pb-2 text-xs font-semibold tracking-wide text-neutral-500 uppercase dark:border-white/10">
+    <div id={id} className="mt-32 scroll-mt-16">
+      <h2 className="text-xl leading-snug font-medium text-neutral-900 dark:text-neutral-100">
         {title}
       </h2>
-      <p className="mt-3 text-sm leading-normal text-neutral-500">{intro}</p>
+      <p className="mt-1 text-neutral-500">{intro}</p>
       {children}
     </div>
   )
@@ -150,11 +208,11 @@ const crossCutting: readonly [string, ReactNode][] = [
   ],
   [
     'No captions.',
-    'The paragraph before a figure does a caption’s job, in Imo’s words. Tags inside the stage say which half is which; the figure’s aria-label says it for screen readers.',
+    'The paragraph before a figure does a caption’s job, in Imo’s words. Tags inside the stage say which half is which; the figure’s aria-label says it for screen readers. The one exception is words that change with the figure, such as a step’s name and sentence, set centred 12 px under its controls.',
   ],
   [
     'Controls under the figure, in one row.',
-    'Centred 12 px under the stage: 28 px pills in a faint track, 12 px semibold, as the Photo and Solid toggle is. Choices are one segmented control; Play and Replay one pill each, with a 14 px Tabler icon. Nothing sits on the subject but a handle you drag. Each press plays cuelume’s select, subtle.',
+    'Centred 12 px under the stage, each control 36 px tall so the row reads as one set, in the Photo and Solid toggle’s faint track and 12 px semibold. Choices are one segmented control, its 28 px options inside the track; a button with words is a pill, one with only an icon (Play, previous, next) a circle, never an oblong, its 16 px Tabler icon optically centred. Nothing sits on the subject but a handle you drag. Each press plays cuelume’s select, subtle.',
   ],
   [
     'Two colours.',
@@ -249,8 +307,8 @@ const comparing = {
     reduced: 'Doesn’t play by itself; rests on its still. Replay still plays, at the speed picked.',
     touch: 'Replay and the speed are taps; the halves stay side by side on a phone.',
     still:
-      'Each half’s end state with dashed outlines where it was a few moments in, so the origin shows.',
-    rule: 'Both halves run on one clock, so they start together; label them A and B with what differs. Speeds are 1x, ½x and ¼x, slowing the spring itself, not dropping frames.',
+      'Each half’s end state, with its starting outline dashed and lines from the point it grows from (a dot) through to the panel’s corners, so the origin shows.',
+    rule: 'Both halves run on one clock, so they start together; label them A and B with what differs. Speeds are 1×, ½× and ¼×, slowing the spring itself, not dropping frames.',
     after: [
       { href: 'https://emilkowal.ski/ui/origin-aware-animations', label: 'Emil Kowalski' },
       { href: 'https://benji.org/family-values', label: 'Benji Taylor' },
@@ -268,8 +326,9 @@ const takingApart = {
       'When the motion is simple enough to watch; when the layers would be most of the picture.',
     reduced: 'Doesn’t play by itself; scrubbing and Play still work.',
     touch: 'Drag the playhead sideways; Play and Layers are taps.',
-    still: 'The end state with its layers on: start and end outlines, the target.',
-    rule: 'Starts with its layers on, at the end. One switch for the layers, a playhead, Play. A readout of time and value under the subject, from the code.',
+    still:
+      'The end state with its layers on: start and end outlines, the target, and a dot where the box was every 50 ms.',
+    rule: 'Starts with its layers on, at the end. One switch for the layers, a playhead, Play. A readout of time, value and speed under the subject, from the code.',
     after: [
       { href: 'https://www.raphaelsalaja.com/work/glass-menu', label: 'Glass menu' },
       { href: 'https://www.raphaelsalaja.com/work/genie', label: 'Genie' },
@@ -285,7 +344,7 @@ const takingApart = {
     reduced: 'Each step jumps to its state.',
     touch: 'Numbers, previous and next are taps.',
     still:
-      'Its first moment, with all the moments numbered under it. Better: start on the most telling one.',
+      'Its first moment, with all the moments numbered under it and its name and sentence as the caption, the scroll and the wheel each read out in rows. Better: start on the most telling one.',
     rule: 'Three to five moments, each a number and a name of a word or two, with one placeholder-free sentence of what changes. Could merge into the debugger as marks on its timeline.',
   },
   anatomy: {
@@ -327,8 +386,9 @@ const tuning = {
       'An easing nobody will compare against another; a plot of something the reader can’t see move.',
     reduced: 'The plot and its trail are the still; Replay still runs the dot.',
     touch: 'Taps only.',
-    still: 'The whole curve, its dots, the overshoot printed, the trail on the track.',
-    rule: 'Time across, value up, the demo on the plot’s own vertical scale so the two line up. Dots every 50 ms; overshoot printed at its peak, computed. Up to three named springs in a toggle.',
+    still:
+      'The whole curve, its dots, the overshoot marked and printed at its peak, time ticked along the foot, the trail on the track.',
+    rule: 'Time across, value up, the demo on the plot’s own vertical scale so the two line up. Dots every 50 ms; overshoot printed at its peak, computed; the spring’s name and settings in a legend. Up to three named springs in a toggle.',
     after: [
       { href: 'https://www.raphaelsalaja.com/work/apple', label: 'Raphael Salaja' },
       { href: 'https://www.joshwcomeau.com/animation/css-transitions/', label: 'Josh Comeau' },
@@ -342,8 +402,9 @@ const tuning = {
     wrong:
       'Several values at once (that’s a tuning panel, not an essay), or one that has a single right answer.',
     reduced: 'The box jumps to where the value puts it.',
-    touch: 'The slider’s own drag and keys.',
-    still: 'The value Imo picked, with its readout.',
+    touch: 'The slider’s own drag and keys; the box plays when the drag lets go.',
+    still:
+      'The value Imo picked, with its readout, and the start, stop and furthest overshoot marked on the line.',
     rule: 'One slider, starting on the value the thing really uses, with its readout in a sentence of plain terms. Better still as the curve plot’s control than a figure of its own.',
     after: [
       {
@@ -374,11 +435,11 @@ const textLevel = {
     verdict: 'Cut',
     for: 'A number in a sentence you drag to see what follows from it.',
     wrong:
-      'Mostly: it’s easy to miss, a second underlined thing next to links, and a slider says the same more plainly.',
+      'Mostly: it’s easy to miss, a second marked word next to links, and a slider says the same more plainly.',
     reduced: 'Nothing moves but the numbers.',
     touch: 'Drag sideways; arrow keys step it.',
     still: 'The sentence with the value in use.',
-    rule: 'Leave it out; use the slider. If kept, one per essay, styled apart from links.',
+    rule: 'Leave it out; use the slider. If kept, one per essay, a coloured word on a faint fill, apart from links.',
     after: [{ href: 'https://worrydream.com/Tangle/', label: 'Tangle' }],
   },
   sources: {
@@ -389,7 +450,7 @@ const textLevel = {
     wrong:
       'Here: the essay already links the phrase itself, and a numbered note is an aside in another form.',
     reduced: 'Nothing moves.',
-    touch: 'The number is a tap target, but a small one.',
+    touch: 'The number is a tap target, small to look at but grown to a finger’s size.',
     still: 'Numbers and a list.',
     rule: 'Link the phrase itself, as now. No footnote numbers; at most a plain list of sources at the foot when there are many.',
   },
@@ -418,6 +479,294 @@ const textLevel = {
   },
 } satisfies Record<string, Spec>
 
+type GroupDef = {
+  id: string
+  title: string
+  intro: string
+  entries: readonly { id: string; spec: Spec; demo: ReactNode }[]
+}
+
+/** The page's blocks in order, so the index and the entries come from one list. */
+const groups: readonly GroupDef[] = [
+  {
+    id: 'today',
+    title: 'In the essay today',
+    intro: 'What Pseudo Glass already uses, shown as it is.',
+    entries: [
+      {
+        id: 'paragraph',
+        spec: existing.paragraph,
+        demo: (
+          <p className="mt-4">
+            <PlaceholderTag />
+            Lorem ipsum dolor sit amet, as{' '}
+            <SampleLink href="https://developer.apple.com/design/human-interface-guidelines/materials">
+              Apple’s guidelines
+            </SampleLink>{' '}
+            say, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore
+            magna aliqua.
+          </p>
+        ),
+      },
+      {
+        id: 'code',
+        spec: existing.code,
+        demo: (
+          <Block>
+            <CodeBlock label="Pseudo glass, CSS" snippet={highlightedSnippet} />
+          </Block>
+        ),
+      },
+      {
+        id: 'compare',
+        spec: existing.compare,
+        demo: (
+          <Block>
+            <GlassCompare />
+          </Block>
+        ),
+      },
+      {
+        id: 'toggle',
+        spec: existing.toggle,
+        demo: (
+          <p className="mt-4 text-neutral-500">
+            The Photo and Solid toggle under Drag to compare, just above, is the real one. Every
+            control on this page reuses its look.
+          </p>
+        ),
+      },
+    ],
+  },
+  {
+    id: 'comparing',
+    title: 'Comparing',
+    intro: 'Two versions of the same thing, for the reader to judge.',
+    entries: [
+      {
+        id: 'ab',
+        spec: comparing.ab,
+        demo: (
+          <>
+            <Lorem>
+              Lorem ipsum dolor sit amet. Watch where each panel grows from, then slow it down.
+            </Lorem>
+            <Block>
+              <ABSlowMo />
+            </Block>
+          </>
+        ),
+      },
+    ],
+  },
+  {
+    id: 'taking-apart',
+    title: 'Taking it apart',
+    intro: 'One thing, shown from the inside: its hidden layers, its moments, its parts.',
+    entries: [
+      {
+        id: 'debugger',
+        spec: takingApart.debugger,
+        demo: (
+          <>
+            <Lorem />
+            <Block>
+              <Debugger />
+            </Block>
+          </>
+        ),
+      },
+      {
+        id: 'steps',
+        spec: takingApart.steps,
+        demo: (
+          <>
+            <Lorem>Lorem ipsum dolor sit amet. Step through the turn one moment at a time.</Lorem>
+            <Block>
+              <StepThrough />
+            </Block>
+          </>
+        ),
+      },
+      {
+        id: 'anatomy',
+        spec: takingApart.anatomy,
+        demo: (
+          <>
+            <Lorem>Lorem ipsum dolor sit amet. Here is the pill, pulled apart.</Lorem>
+            <Block>
+              <ExplodedAnatomy />
+            </Block>
+          </>
+        ),
+      },
+      {
+        id: 'capture',
+        spec: takingApart.capture,
+        demo: (
+          <>
+            <Lorem>Lorem ipsum dolor sit amet. Three things to notice in the capture.</Lorem>
+            <Block>
+              <AnnotatedCapture />
+            </Block>
+          </>
+        ),
+      },
+    ],
+  },
+  {
+    id: 'tuning',
+    title: 'Tuning',
+    intro: 'How a value shapes a motion, plotted or put on a slider.',
+    entries: [
+      {
+        id: 'curve',
+        spec: tuning.curve,
+        demo: (
+          <>
+            <Lorem>Lorem ipsum dolor sit amet. Each dot is 50 ms apart.</Lorem>
+            <Block>
+              <CurvePlot />
+            </Block>
+          </>
+        ),
+      },
+      {
+        id: 'slider',
+        spec: tuning.slider,
+        demo: (
+          <>
+            <Lorem>Lorem ipsum dolor sit amet. Try a little more bounce.</Lorem>
+            <Block>
+              <OneSlider />
+            </Block>
+          </>
+        ),
+      },
+    ],
+  },
+  {
+    id: 'in-the-text',
+    title: 'In the text',
+    intro: 'Small pieces at the level of a sentence, worth deciding on.',
+    entries: [
+      {
+        id: 'table',
+        spec: textLevel.table,
+        demo: (
+          <Block>
+            <DataTable />
+          </Block>
+        ),
+      },
+      {
+        id: 'number',
+        spec: textLevel.number,
+        demo: (
+          <div className="mt-4">
+            <ScrubNumber />
+          </div>
+        ),
+      },
+      {
+        id: 'sources',
+        spec: textLevel.sources,
+        demo: (
+          <div className="mt-4">
+            <Sources />
+          </div>
+        ),
+      },
+      {
+        id: 'quote',
+        spec: textLevel.quote,
+        demo: (
+          <Block>
+            <PullQuote />
+          </Block>
+        ),
+      },
+      {
+        id: 'aside',
+        spec: textLevel.aside,
+        demo: (
+          <Block>
+            <Aside />
+          </Block>
+        ),
+      },
+    ],
+  },
+]
+
+/** Each entry's number down the page, counting on across the groups. */
+const numbered = groups.map((group, groupIndex) => {
+  const before = groups.slice(0, groupIndex).reduce((sum, { entries }) => sum + entries.length, 0)
+  return {
+    ...group,
+    entries: group.entries.map((entry, index) => ({ ...entry, number: before + index + 1 })),
+  }
+})
+
+const allSpecs = groups.flatMap((group) => group.entries.map((entry) => entry.spec))
+const tally = (['Keep', 'Maybe', 'Cut'] as const).map(
+  (verdict) => [verdict, allSpecs.filter((spec) => spec.verdict === verdict).length] as const,
+)
+
+const sectionHeading = tw(
+  'border-b border-black/8 pb-2 text-xs leading-5 font-semibold tracking-wide text-neutral-500 uppercase dark:border-white/10 dark:text-neutral-400',
+)
+
+/** Every block on one screen with its verdict, each a link to its entry. */
+function Index() {
+  return (
+    <nav className="mt-12" aria-labelledby="index">
+      <div className={cn(sectionHeading, 'flex items-baseline justify-between gap-4')}>
+        <h2 id="index">The blocks</h2>
+        <p className="font-medium tracking-normal normal-case tabular-nums">
+          {allSpecs.length} blocks:{' '}
+          {tally.map(([verdict, count], index) => (
+            <span key={verdict}>
+              {index > 0 && ', '}
+              {count} {verdict.toLowerCase()}
+            </span>
+          ))}
+        </p>
+      </div>
+      {numbered.map((group) => (
+        <div key={group.id} className="mt-5">
+          <p className={eyebrow}>{group.title}</p>
+          <ol className="mt-1">
+            {group.entries.map((entry) => (
+              <li key={entry.id}>
+                <a
+                  href={`#${entry.id}`}
+                  className="-mx-2 flex min-h-9 items-center gap-3 rounded-lg px-2 text-sm transition-colors duration-180 outline-none hover:bg-black/4 focus-visible:ring-1 focus-visible:ring-focus-ring motion-reduce:transition-none dark:hover:bg-white/5"
+                >
+                  <span className="w-5 shrink-0 text-xs text-neutral-400 tabular-nums dark:text-neutral-500">
+                    {String(entry.number).padStart(2, '0')}
+                  </span>
+                  <span className="min-w-0 flex-1 text-neutral-900 dark:text-neutral-100">
+                    {entry.spec.name}
+                  </span>
+                  {entry.spec.exists && (
+                    <span className="hidden text-xs text-neutral-400 sm:inline dark:text-neutral-500">
+                      Exists
+                    </span>
+                  )}
+                  <span className="flex w-14 justify-end">
+                    <VerdictChip verdict={entry.spec.verdict} />
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ol>
+        </div>
+      ))}
+    </nav>
+  )
+}
+
 export function WritingBlocksFixture() {
   return (
     <div className="mx-auto w-[min(100%,34rem)] pb-32 text-base leading-[1.8] text-neutral-600 dark:text-neutral-400">
@@ -434,146 +783,38 @@ export function WritingBlocksFixture() {
         </p>
       </header>
 
-      <section className="mt-12" aria-labelledby="cross-cutting">
-        <h2
-          id="cross-cutting"
-          className="border-b border-black/8 pb-2 text-xs font-semibold tracking-wide text-neutral-500 uppercase dark:border-white/10"
-        >
+      <Index />
+
+      <section className="mt-16" aria-labelledby="cross-cutting">
+        <h2 id="cross-cutting" className={sectionHeading}>
           Proposed rules for every figure
         </h2>
-        <ol className="mt-4 grid gap-3 text-sm leading-relaxed">
+        <ol className="mt-5 grid gap-4 text-sm leading-[1.65]">
           {crossCutting.map(([title, body], index) => (
-            <li key={title} className="flex gap-3">
-              <span className="w-5 shrink-0 text-right font-semibold text-neutral-400 tabular-nums">
+            <li key={title} className="grid grid-cols-[1.25rem_1fr] gap-x-3">
+              <span className="text-right text-neutral-400 tabular-nums dark:text-neutral-500">
                 {index + 1}
               </span>
-              <span>
+              <p>
                 <span className="font-semibold text-neutral-900 dark:text-neutral-100">
                   {title}
                 </span>{' '}
                 {body}
-              </span>
+              </p>
             </li>
           ))}
         </ol>
       </section>
 
-      <Group title="In the essay today" intro="What Pseudo Glass already uses, shown as it is.">
-        <Entry spec={existing.paragraph}>
-          <p className="mt-4">
-            <PlaceholderTag />
-            Lorem ipsum dolor sit amet, as{' '}
-            <SampleLink href="https://developer.apple.com/design/human-interface-guidelines/materials">
-              Apple’s guidelines
-            </SampleLink>{' '}
-            say, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore
-            magna aliqua.
-          </p>
-        </Entry>
-        <Entry spec={existing.code}>
-          <Block>
-            <CodeBlock label="Pseudo glass, CSS" snippet={highlightedSnippet} />
-          </Block>
-        </Entry>
-        <Entry spec={existing.compare}>
-          <Block>
-            <GlassCompare />
-          </Block>
-        </Entry>
-        <Entry spec={existing.toggle}>
-          <p className="mt-4 text-sm leading-normal text-neutral-500">
-            The Photo and Solid toggle above is the real one. Every control on this page reuses its
-            look.
-          </p>
-        </Entry>
-      </Group>
-
-      <Group title="Comparing" intro="Two versions of the same thing, for the reader to judge.">
-        <Entry spec={comparing.ab}>
-          <Lorem>
-            Lorem ipsum dolor sit amet. Watch where each panel grows from, then slow it down.
-          </Lorem>
-          <Block>
-            <ABSlowMo />
-          </Block>
-        </Entry>
-      </Group>
-
-      <Group
-        title="Taking it apart"
-        intro="One thing, shown from the inside: its hidden layers, its moments, its parts."
-      >
-        <Entry spec={takingApart.debugger}>
-          <Lorem />
-          <Block>
-            <Debugger />
-          </Block>
-        </Entry>
-        <Entry spec={takingApart.steps}>
-          <Lorem>Lorem ipsum dolor sit amet. Step through the turn one moment at a time.</Lorem>
-          <Block>
-            <StepThrough />
-          </Block>
-        </Entry>
-        <Entry spec={takingApart.anatomy}>
-          <Lorem>Lorem ipsum dolor sit amet. Here is the pill, pulled apart.</Lorem>
-          <Block>
-            <ExplodedAnatomy />
-          </Block>
-        </Entry>
-        <Entry spec={takingApart.capture}>
-          <Lorem>Lorem ipsum dolor sit amet. Three things to notice in the capture.</Lorem>
-          <Block>
-            <AnnotatedCapture />
-          </Block>
-        </Entry>
-      </Group>
-
-      <Group title="Tuning" intro="How a value shapes a motion, plotted or put on a slider.">
-        <Entry spec={tuning.curve}>
-          <Lorem>Lorem ipsum dolor sit amet. Each dot is 50 ms apart.</Lorem>
-          <Block>
-            <CurvePlot />
-          </Block>
-        </Entry>
-        <Entry spec={tuning.slider}>
-          <Lorem>Lorem ipsum dolor sit amet. Try a little more bounce.</Lorem>
-          <Block>
-            <OneSlider />
-          </Block>
-        </Entry>
-      </Group>
-
-      <Group
-        title="In the text"
-        intro="Small pieces at the level of a sentence, worth deciding on."
-      >
-        <Entry spec={textLevel.table}>
-          <Block>
-            <DataTable />
-          </Block>
-        </Entry>
-        <Entry spec={textLevel.number}>
-          <div className="mt-4">
-            <ScrubNumber />
-          </div>
-        </Entry>
-        <Entry spec={textLevel.sources}>
-          <div className="mt-4">
-            <Sources />
-          </div>
-        </Entry>
-        <Entry spec={textLevel.quote}>
-          <Block>
-            <PullQuote />
-          </Block>
-        </Entry>
-        <Entry spec={textLevel.aside}>
-          <Block>
-            <Aside />
-          </Block>
-        </Entry>
-      </Group>
+      {numbered.map((group) => (
+        <Group key={group.id} id={group.id} title={group.title} intro={group.intro}>
+          {group.entries.map((entry) => (
+            <Entry key={entry.id} id={entry.id} number={entry.number} spec={entry.spec}>
+              {entry.demo}
+            </Entry>
+          ))}
+        </Group>
+      ))}
     </div>
   )
 }

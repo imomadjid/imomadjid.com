@@ -1,5 +1,5 @@
 import type { PointerEvent } from 'react'
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 
 import { figuresClass } from '#/lib/figures'
 import { springOf, springStep } from '#/lib/flight-springs'
@@ -17,29 +17,54 @@ const lineup = [
   { name: 'Model C', tier: 'Small', versions: '1', effort: 'None' },
 ] as const
 
-/** A small table in the column, its figures tabular, scrolling sideways on a narrow screen. */
+/**
+ * A small table in the column, its figures tabular, scrolling sideways on a narrow screen. While
+ * it runs past an edge, that edge fades, so it reads as more to scroll rather than cut off.
+ */
 export function DataTable() {
+  const [edges, setEdges] = useState({ start: false, end: false })
+  const measure = (element: HTMLDivElement) => {
+    const { scrollLeft, scrollWidth, clientWidth } = element
+    const next = { start: scrollLeft > 1, end: scrollLeft + clientWidth < scrollWidth - 1 }
+    setEdges((now) => (now.start === next.start && now.end === next.end ? now : next))
+  }
+  const scroller = useCallback((element: HTMLDivElement | null) => {
+    if (!element) return
+    const observer = new ResizeObserver(() => measure(element))
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+  const fade = '1.5rem'
+  const mask = `linear-gradient(to right, ${edges.start ? 'transparent' : 'black'}, black ${fade}, black calc(100% - ${fade}), ${edges.end ? 'transparent' : 'black'})`
   return (
     <figure aria-label="A placeholder lineup">
-      <div className="overflow-x-auto">
+      <div
+        ref={scroller}
+        onScroll={(event) => measure(event.currentTarget)}
+        className="overflow-x-auto overscroll-x-contain"
+        style={{ maskImage: mask, WebkitMaskImage: mask }}
+      >
         <table className="w-full min-w-[28rem] text-left text-sm leading-normal">
           <thead>
-            <tr className="border-b border-black/8 text-xs text-neutral-500 dark:border-white/10">
-              <th className="py-2 pr-4 font-semibold">Model</th>
-              <th className="py-2 pr-4 font-semibold">Tier</th>
-              <th className="py-2 pr-4 text-right font-semibold">Versions</th>
-              <th className="py-2 font-semibold">Effort</th>
+            <tr className="border-b border-black/8 text-[0.8125rem] text-neutral-500 dark:border-white/10">
+              <th className="pt-0 pr-4 pb-2 font-medium">Model</th>
+              <th className="pt-0 pr-4 pb-2 font-medium">Tier</th>
+              <th className="pt-0 pr-6 pb-2 text-right font-medium">Versions</th>
+              <th className="pt-0 pb-2 font-medium">Effort</th>
             </tr>
           </thead>
           <tbody>
             {lineup.map((row) => (
-              <tr key={row.name} className="border-b border-black/4 dark:border-white/6">
-                <td className="py-2 pr-4 font-medium text-neutral-900 dark:text-neutral-100">
+              <tr
+                key={row.name}
+                className="border-b border-black/5 last:border-b-0 dark:border-white/6"
+              >
+                <td className="py-2.5 pr-4 font-medium text-neutral-900 dark:text-neutral-100">
                   {row.name}
                 </td>
-                <td className="py-2 pr-4">{row.tier}</td>
-                <td className={cn('py-2 pr-4 text-right', figuresClass)}>{row.versions}</td>
-                <td className="py-2">{row.effort}</td>
+                <td className="py-2.5 pr-4">{row.tier}</td>
+                <td className={cn('py-2.5 pr-6 text-right', figuresClass)}>{row.versions}</td>
+                <td className="py-2.5">{row.effort}</td>
               </tr>
             ))}
           </tbody>
@@ -63,16 +88,22 @@ function settleTime(response: number) {
  */
 export function ScrubNumber() {
   const [response, setResponse] = useState(0.5)
+  const [dragging, setDragging] = useState(false)
   const drag = useRef<{ x: number; from: number } | null>(null)
   const clamp = (value: number) => Math.min(1.5, Math.max(0.1, Math.round(value * 100) / 100))
 
   const onPointerDown = (event: PointerEvent<HTMLSpanElement>) => {
     event.currentTarget.setPointerCapture(event.pointerId)
     drag.current = { x: event.clientX, from: response }
+    setDragging(true)
   }
   const onPointerMove = (event: PointerEvent<HTMLSpanElement>) => {
     if (!drag.current) return
     setResponse(clamp(drag.current.from + (event.clientX - drag.current.x) / 200))
+  }
+  const onPointerEnd = () => {
+    drag.current = null
+    setDragging(false)
   }
   return (
     <p>
@@ -89,14 +120,18 @@ export function ScrubNumber() {
           onChange={(event) => setResponse(clamp(Number(event.currentTarget.value)))}
           className="peer sr-only"
         />
+        {/* Coloured like the quantity it is rather than underlined like a link, on a faint fill
+            that says it can be moved (darker under the pointer and while held), with a hit area
+            taller than the line. */}
         <span
           aria-hidden="true"
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
-          onPointerUp={() => (drag.current = null)}
-          onPointerCancel={() => (drag.current = null)}
+          onPointerUp={onPointerEnd}
+          onPointerCancel={onPointerEnd}
           className={cn(
-            'cursor-ew-resize touch-pan-y rounded-sm font-medium text-blue-600 underline decoration-dotted decoration-1 underline-offset-[0.25em] select-none peer-focus-visible:ring-1 peer-focus-visible:ring-focus-ring dark:text-blue-400',
+            "relative -mx-0.5 cursor-ew-resize touch-pan-y rounded-md bg-blue-500/8 px-1 py-0.5 font-semibold text-blue-600 transition-colors duration-180 select-none peer-focus-visible:ring-1 peer-focus-visible:ring-focus-ring before:absolute before:-inset-x-1 before:-inset-y-2 before:content-[''] hover:bg-blue-500/14 motion-reduce:transition-none dark:bg-blue-400/10 dark:text-blue-400 dark:hover:bg-blue-400/16",
+            dragging && 'bg-blue-500/18 dark:bg-blue-400/22',
             figuresClass,
           )}
         >
@@ -104,11 +139,43 @@ export function ScrubNumber() {
         </span>
       </span>{' '}
       and no bounce settles to within a thousandth of its target in{' '}
-      <span className={cn('font-medium text-neutral-900 dark:text-neutral-100', figuresClass)}>
+      <span className={cn('font-semibold text-neutral-900 dark:text-neutral-100', figuresClass)}>
         {settleTime(response).toFixed(2)} s
       </span>
       .
     </p>
+  )
+}
+
+const sources = [
+  {
+    href: 'https://developer.apple.com/design/human-interface-guidelines/materials',
+    title: 'Materials',
+    by: 'Apple',
+  },
+  {
+    href: 'https://www.raphaelsalaja.com/work/apple',
+    title: 'The Apple Doesn’t Fall Far From the Tree',
+    by: 'Raphael Salaja',
+  },
+] as const
+
+/**
+ * A note's number in the sentence: small and raised without opening up the line, its hit area
+ * grown past the glyph to a finger's size.
+ */
+function NoteMark({ number }: { number: number }) {
+  return (
+    <a
+      href={`#writing-blocks-source-${number}`}
+      aria-label={`Source ${number}`}
+      className={cn(
+        "relative -top-[0.45em] ml-0.5 inline-grid h-4 min-w-4 place-items-center rounded-full bg-blue-500/10 px-1 align-baseline text-[0.6875rem] leading-none font-semibold text-blue-600 no-underline transition-colors duration-180 outline-none before:absolute before:-inset-x-1.5 before:-inset-y-2 before:content-[''] hover:bg-blue-500/18 focus-visible:ring-1 focus-visible:ring-focus-ring motion-reduce:transition-none dark:bg-blue-400/14 dark:text-blue-300 dark:hover:bg-blue-400/22",
+        figuresClass,
+      )}
+    >
+      {number}
+    </a>
   )
 }
 
@@ -119,57 +186,55 @@ export function Sources() {
       <p>
         <PlaceholderTag />
         Lorem ipsum dolor sit amet, as the guidelines put it
-        <sup>
-          <a
-            href="#writing-blocks-source-1"
-            className="ml-0.5 text-[0.75em] font-semibold text-blue-600 no-underline dark:text-blue-400"
-          >
-            1
-          </a>
-        </sup>
-        , consectetur adipiscing elit, and the recordings show it too
-        <sup>
-          <a
-            href="#writing-blocks-source-2"
-            className="ml-0.5 text-[0.75em] font-semibold text-blue-600 no-underline dark:text-blue-400"
-          >
-            2
-          </a>
-        </sup>
-        .
+        <NoteMark number={1} />, consectetur adipiscing elit, and the recordings show it too
+        <NoteMark number={2} />.
       </p>
-      <ol className="mt-4 border-t border-black/8 pt-3 text-sm leading-normal dark:border-white/10">
-        <li id="writing-blocks-source-1" className="flex gap-2">
-          <span className={cn('text-neutral-500', figuresClass)}>1</span>
-          <SampleLink href="https://developer.apple.com/design/human-interface-guidelines/materials">
-            Apple, Materials
-          </SampleLink>
-        </li>
-        <li id="writing-blocks-source-2" className="flex gap-2">
-          <span className={cn('text-neutral-500', figuresClass)}>2</span>
-          <SampleLink href="https://www.raphaelsalaja.com/work/apple">
-            Raphael Salaja, The Apple Doesn’t Fall Far From the Tree
-          </SampleLink>
-        </li>
+      <ol className="mt-5 grid gap-1 border-t border-black/8 pt-3 text-sm leading-normal dark:border-white/10">
+        {sources.map((source, index) => (
+          <li
+            key={source.href}
+            id={`writing-blocks-source-${index + 1}`}
+            className="-mx-2 flex scroll-mt-24 gap-3 rounded-lg px-2 py-1 transition-colors duration-500 target:bg-blue-500/8 motion-reduce:transition-none dark:target:bg-blue-400/10"
+          >
+            <span className={cn('w-3 shrink-0 text-right text-neutral-400', figuresClass)}>
+              {index + 1}
+            </span>
+            <span>
+              <SampleLink href={source.href}>{source.title}</SampleLink>
+              <span className="text-neutral-500">, {source.by}</span>
+            </span>
+          </li>
+        ))}
       </ol>
     </>
   )
 }
 
-/** A line of the essay lifted out and set large. */
+/** A line of the essay lifted out and set large, its opening quote hung in the margin. */
 export function PullQuote() {
   return (
-    <blockquote className="py-4 text-xl leading-snug font-medium text-neutral-900 dark:text-neutral-100">
+    <figure className="py-4">
       <PlaceholderTag />
-      Lorem ipsum dolor sit amet, consectetur adipiscing.
-    </blockquote>
+      <blockquote className="relative mt-3 text-[1.375rem] leading-[1.4] font-medium tracking-[-0.01em] text-balance text-neutral-900 dark:text-neutral-100">
+        <span
+          aria-hidden="true"
+          className="absolute right-full pr-[0.08em] text-neutral-400 dark:text-neutral-500"
+        >
+          “
+        </span>
+        Lorem ipsum dolor sit amet, consectetur adipiscing.
+        <span aria-hidden="true" className="text-neutral-400 dark:text-neutral-500">
+          ”
+        </span>
+      </blockquote>
+    </figure>
   )
 }
 
 /** A short side note set apart from the text, in the card's faint fill. */
 export function Aside() {
   return (
-    <aside className="rounded-2xl bg-black/4 px-4 py-3 text-sm leading-relaxed dark:bg-white/4">
+    <aside className="rounded-2xl bg-black/4 p-4 text-sm leading-relaxed text-pretty sm:px-5 dark:bg-white/4">
       <PlaceholderTag />
       Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut
       labore.
