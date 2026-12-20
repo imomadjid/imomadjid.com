@@ -61,7 +61,20 @@ const pseudoGlass: readonly WritingBlock[] = [
   },
 ]
 
+const modelPicker: readonly WritingBlock[] = [
+  paragraph(
+    'Model pickers usually work with dropdowns and sliders. There are approaches where they’re heavy with descriptions, so laypeople can understand what each model can do and what it costs. But for advanced users, who more often than not already know these details, it doesn’t make sense to tuck the choice away behind a surface that takes several clicks just to select a model.',
+  ),
+  paragraph(
+    'This one rethinks all of that. I wanted it to come off a lot “lighter”, with really large text when it’s open, in contrast to the text- and information-dense pickers of old. Each setting is picked with a satisfying scroll and tick of its wheel, which bends like a real drum and morphs to fit each name.',
+  ),
+  paragraph(
+    'It’s completely click-free, while still keeping each control clearly separate. My implementation here purposely sacrifices intuitiveness at first in favor of usability in the long run. But once you’ve got the hang of it, changing a model or its thinking effort is a mere flick away.',
+  ),
+]
+
 /** What a doohickey says, by its id; none for the ones with nothing written yet. */
 export const writing: ReadonlyMap<string, readonly WritingBlock[]> = new Map([
   ['pseudo-glass', pseudoGlass],
+  ['model-picker', modelPicker],
 ])
