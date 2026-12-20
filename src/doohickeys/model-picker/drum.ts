@@ -39,6 +39,12 @@ export function glassPull(d: number) {
   return 0
 }
 
+/**
+ * How much of the bevel's fade the rows take as they go into the glass's edge: 1 dissolves them
+ * fully at the edge, less leaves more of them there. Imo asked for a bit less fade (0.7, by eye).
+ */
+const edgeFade = 0.7
+
 /** How deep the bevel is, in pt: where its pull reaches nothing. */
 export const glassReach = knots[pulls.indexOf(0)]
 
@@ -525,7 +531,7 @@ export class Drum {
     // out across the bevel besides: the rows dissolve into the edge, refracted. A line's fade serves across the ends too, where
     // the light varies with the height as it does along the straight edges.
     target.globalCompositeOperation = 'destination-out'
-    target.globalAlpha = strength
+    target.globalAlpha = strength * edgeFade
     const faded = this.drawn.target
     target.drawImage(
       this.fadeFor(scale, reach),

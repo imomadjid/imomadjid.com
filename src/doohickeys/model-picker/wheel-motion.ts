@@ -26,8 +26,8 @@ const rubberBand = (x: number, d: number) => Math.sign(x) * d * (1 - 1 / (Math.a
  * first or last item there should also be a lean instead of the elastic that we made for the
  * wheel"), by how far the scroll has pushed past the end, through the rubber band with x scaled by
  * 0.55, as UIScrollView's is, and d `endReach` (rows): it holds while the fingers keep pushing and
- * goes no further than `endReach`. It springs back on `leanSpring`, as the in-list lean does, once
- * the push stops.
+ * goes no further than `endReach`. It springs back on the quicker `momentumSpring` once the push
+ * stops.
  *
  * A wheel event has no phase, so the wheel reads one from the stream of them: a stream ends after
  * `streamGap` without an event, or turned back, and its push with it (a web page can't tell fingers
@@ -114,8 +114,7 @@ export const detentTuning = {
    */
   lean: 40,
   /**
-   * The popover's spring as it follows the lean, and back as the wheel clicks on or a push lets
-   * go: no bounce, the springing back is the bounce (Imo: "the snap to the return position is
+   * The popover's spring as it follows the strain's lean: no bounce, the springing back is the bounce (Imo: "the snap to the return position is
    * already the bounce, so there shouldn't be another bounce on top"). It was 0.5, past its place
    * by about 1 pt and back.
    */
@@ -130,8 +129,9 @@ export const detentTuning = {
   /**
    * The spring the popover follows a wheel's momentum on, quicker than `leanSpring`, so a flick
    * leans it at once and the lean comes off as the momentum does, rather than trailing it (Imo:
-   * "please make the momentum lean snappier"); the strain's lean and the spring back after a click
-   * keep `leanSpring`. Our own, by eye.
+   * "please make the momentum lean snappier"). The springs back, after a click on to a row and
+   * after a push or a bump at an end, take it too ("make the push spring back snappier", "Make
+   * in-list snappier"); only the strain's lean keeps `leanSpring`. Our own, by eye.
    */
   momentumSpring: toMotion(spring(0.2, 0)),
 }
@@ -380,7 +380,7 @@ function scrolled(
   if (over !== 0) {
     m.linger.rows = 0
     out.lean = { rows: rubberBand(over * 0.55, endReach), quick: false }
-  } else out.lean = { rows: lean, quick: m.flicked }
+  } else out.lean = { rows: lean, quick: m.flicked || m.held.lock !== 0 }
 }
 
 /**
@@ -414,7 +414,8 @@ function step(m: WheelMotion, raw: number, hold: number, at: number, out: WheelO
   m.lastHold = hold
   out.target = m.target
   out.step = (out.step ?? 0) + stayed - m.target
-  // The popover leans with the strain, none while the wheel is clicked on to its row, and with the
+  // The popover leans with the strain, none while the wheel is clicked on to its row (springing
+  // back on the quicker spring, Imo: "Make in-list snappier"; it was `leanSpring`'s 0.35 s), and with the
   // wheel's speed as the hold wears away with it, while it's still a flick (the hold under half
   // there): a flick leans it at once. Once its momentum has slowed to where the hold takes over,
   // the flick's lean is gone at once and the popover springs back on the quicker spring: easing
@@ -454,15 +455,18 @@ function land(m: WheelMotion, top: number, at: number, context: WheelContext, ou
       m.end = 'push'
       m.endAt = at
     }
-  } else if (m.end === 'none') out.lean = { rows: 0, quick: false }
+  } else if (m.end === 'none') out.lean = { rows: 0, quick: true }
   m.target = row
   out.target = row
   out.land = row
 }
 
-/** The stream past the end is over: the popover springs back, on the quicker spring after a bump. */
+/**
+ * The stream past the end is over: the popover springs back on the quicker spring, after a push as
+ * after a bump (Imo: "make the push spring back snappier"; it was `leanSpring`'s 0.35 s).
+ */
 function release(m: WheelMotion, out: WheelOutput) {
-  if (m.end !== 'none') out.lean = { rows: 0, quick: m.end === 'bump' }
+  if (m.end !== 'none') out.lean = { rows: 0, quick: true }
   m.end = 'none'
   m.stream.pushed = 0
 }

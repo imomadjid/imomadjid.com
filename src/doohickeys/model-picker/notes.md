@@ -1060,3 +1060,19 @@ A simplification pass after that (four reviewers: reuse, simplification, efficie
 - has the card, hidden under the open doohickey, jump to each pick made there (`show(pick, still)`) instead of playing every roll unseen, which had roughly doubled the drawing of a turn in the open doohickey;
 - starts the demo again when the card lands back (the flight's `data-lifted` goes), not when the address changes, and rests long only then: the long rest had stuck after the first return, so scrolling the card away and back waited three seconds;
 - shares the demo's random helpers with the sleep Z's (`randomBetween` and `generator` in `src/lib/seeded-random.ts`), merges each wheel's drive and its cancel, and the picker's three copies of its hover.
+
+## The frame doesn't scroll the page
+
+Imo: "whenever my cursor is on top of the demo section at the top, the demo frame, because I think it relies on scrolling, so I don't want to accidentally scroll the page." The open card's frame (`useScrollGuard` in `hero.tsx`) drops any wheel event over it that isn't on a wheel's scroller, a pinch zoom aside, and takes `touch-none`, so a drag on it doesn't pan the page on a phone. A wheel's scroller is the nearest scroll container of a touch on it, so the frame's `touch-action` doesn't stop the wheels turning. It replaces the picker button's own guard, which only covered the open popover. Measured in Chromium: a wheel over the frame or the closed pill used to scroll the page 120 px and now doesn't, a touch drag on it 140 px and now doesn't; the wheels still turn, and the text below still scrolls both ways.
+
+## Less fade at the glass's edge
+
+Imo: "Decrease the fade a bit from the fade blur of the edges of the popover." The rows dissolving into the glass's bevel at its top and bottom edges now take 70% of that fade (`edgeFade` in `drum.ts`), so a little more of each refracted row shows before it goes. Screenshots of the hovered tier wheel, light and dark, differ only along the two edges, by up to about 48 colour levels.
+
+## A snappier spring back after a push at an end
+
+Imo: "make the push spring back snappier". Once a push past a wheel's first or last row stops, the popover now springs home on the quicker `momentumSpring` (0.2 s, no bounce), as a flick's bump already did, instead of `leanSpring` (0.35 s). The in-list lean keeps `leanSpring`.
+
+## A snappier spring back after a click
+
+Imo: "Make in-list snappier". When a slow drag clicks the wheel on to its next row, and when a turn lands, the popover now springs home on the quicker `momentumSpring` (0.2 s, no bounce) instead of `leanSpring` (0.35 s). The lean following the hold's strain as you drag still uses `leanSpring`, so it still feels heavy on the way out; only the way home is quicker. Every spring back is now the 0.2 s one.
