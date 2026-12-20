@@ -90,11 +90,11 @@ const radius = half / drumReach
 const pitch = wheelRow.height + wheelRow.gap
 
 // The drawing, in its own units, scaled to the column: the drum's radius is 40 of them.
-const [width, height] = [480, 168]
+const [width, height] = [528, 168]
 const k = 40 / radius
 const r = radius * k
 const cy = height / 2
-const camera = 442
+const camera = 462
 /** The camera's icon, in drawing units: Tabler's video camera, flipped to face the drum, with the
  *  lens (15, 12 on Tabler's 24 grid) the point it is placed by. */
 const cameraIcon = 22
@@ -108,7 +108,7 @@ const body = { x: (6 / 24) * cameraIcon, bottom: (7 / 24) * cameraIcon }
 const iconAt = camera + 4 + (6 / 24) * cameraIcon
 const face = camera - r * cameraDistance
 const centre = face - r
-const front = { left: 14, right: 186 }
+const front = { left: 34, right: 206 }
 const frontMiddle = (front.left + front.right) / 2
 const faceHalf = half * k
 
