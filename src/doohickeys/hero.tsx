@@ -14,8 +14,6 @@ export function DoohickeyHero({
   place: HeroPlace
 }) {
   if (sample === 'composer') return <ComposerScene place={place} />
-  // A draft's (src/doohickeys/list.ts), which production builds drop.
-  if (import.meta.env.DEV_TOOLS && sample === 'model-picker')
-    return <ModelPickerScene place={place} />
+  if (sample === 'model-picker') return <ModelPickerScene place={place} />
   return null
 }
