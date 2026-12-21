@@ -358,7 +358,7 @@ export default function DoohickeyView({
         data-flight="scroller"
         className={cn(
           'fixed inset-0',
-          landed && !closing ? 'overflow-y-auto overscroll-contain' : 'overflow-hidden',
+          landed && !closing ? 'overflow-y-auto overscroll-y-contain' : 'overflow-hidden',
         )}
       >
         {/* The card, growing into the open card. Its box is set as it grows, not scaled, so its
