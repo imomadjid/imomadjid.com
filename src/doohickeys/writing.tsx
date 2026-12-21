@@ -35,6 +35,20 @@ function TextLink({ href, children }: { href: string; children: string }) {
 
 const paragraph = (...runs: Run[]): WritingBlock => ({ kind: 'paragraph', runs })
 
+/**
+ * Words that depend on how the reader points: `fine` with a mouse or trackpad, `coarse` with a
+ * finger. Both are in the prerendered page, and the primary pointer's media query shows one, so
+ * neither flashes on load; the one hidden is out of the accessibility tree too.
+ */
+function ByPointer({ fine, coarse }: { fine: string; coarse: string }) {
+  return (
+    <>
+      <span className="pointer-coarse:hidden">{fine}</span>
+      <span className="hidden pointer-coarse:inline">{coarse}</span>
+    </>
+  )
+}
+
 const pseudoGlass: readonly WritingBlock[] = [
   paragraph(
     <TextLink href="https://developer.apple.com/design/human-interface-guidelines/materials">
@@ -73,15 +87,25 @@ const modelPicker: readonly WritingBlock[] = [
     'This one goes the other way. It’s an experiment in what a picker could be for people who already know what they want, where speed and how it feels come first.',
   ),
   paragraph(
-    'I wanted it to come off a lot “lighter”, with really large text when it’s open, in contrast to the usual text- and information-dense pickers. Each setting is picked with a satisfying scroll and tick of its wheel, which bends like a real drum and morphs to fit each name. Hover over the picker above, or tap it on a phone, and scroll any of its wheels to try it.',
+    'I wanted it to come off a lot “lighter”, with really large text when it’s open, in contrast to the usual text- and information-dense pickers. Each setting is picked with a satisfying scroll and tick of its wheel, which bends like a real drum and morphs to fit each name. ',
+    <ByPointer
+      fine="Hover over the picker above and scroll any of its wheels to try it."
+      coarse="Tap the picker above and swipe any of its wheels to try it."
+    />,
   ),
   { kind: 'figure', id: 'model-picker-drum', node: <DrumFigure /> },
   paragraph(
-    'A lot of the work went into the small details. As a wheel’s width changes, the popover grows around the wheel you’re scrolling, so it never slides out from under your cursor.',
+    'A lot of the work went into the small details. As a wheel’s width changes, the popover grows around the wheel you’re turning, so it never slides out from under your ',
+    <ByPointer fine="cursor" coarse="finger" />,
+    '.',
   ),
   { kind: 'figure', id: 'model-picker-width', node: <WidthFigure /> },
   paragraph(
-    'Hovering a wheel shows the rows above and below it, faded and lensed through the glass, which hints that it scrolls and shows when there’s nothing left. And past the first or last row, the wheel doesn’t stretch. The whole popover gives a little bounce instead.',
+    <ByPointer
+      fine="Hovering a wheel shows the rows above and below it, faded and lensed through the glass, which hints that it scrolls and shows when there’s nothing left."
+      coarse="Turning a wheel shows the rows above and below it, faded and lensed through the glass, which shows when there’s nothing left."
+    />,
+    ' And past the first or last row, the wheel doesn’t stretch. The whole popover gives a little bounce instead.',
   ),
   paragraph(
     'Each wheel holds on its row until you push past it, then snaps onto the next, like a combination lock.',
@@ -91,7 +115,8 @@ const modelPicker: readonly WritingBlock[] = [
     'Turning slowly updates the wheels after it at every row, but a quick flick waits until it settles, so they don’t churn through every row on the way. And switching labs takes you back to the last model you picked there.',
   ),
   paragraph(
-    'On a desktop it’s completely click-free, while still keeping each control clearly separate. My implementation here purposely sacrifices intuitiveness at first in favor of usability in the long run. Once you’ve got the hang of it, changing a model or its thinking effort is a mere flick away.',
+    <ByPointer fine="It’s completely click-free" coarse="It opens with a single tap" />,
+    ', while still keeping each control clearly separate. My implementation here purposely sacrifices intuitiveness at first in favor of usability in the long run. Once you’ve got the hang of it, changing a model or its thinking effort is a mere flick away.',
   ),
   paragraph(
     'Between everyone who’s tried it, its wheels have ticked on to a new row ',
