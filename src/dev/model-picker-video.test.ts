@@ -1,19 +1,21 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { movePoint, steps, timeline, turnLength, turnPath } from './model-picker-video'
+import { movePoint } from '#/doohickeys/model-picker/pointer-path'
+
+import { steps, timeline, turnLength, turnPath } from './model-picker-video'
 
 const close = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 1e-6)
 
 void test('a move starts where the pointer is and lands on its target', () => {
   const from = { x: 400, y: 450 }
   const to = { x: 250, y: 270 }
-  for (const shape of [
+  for (const reach of [
     { bow: 0.12, overshoot: 4 },
     { bow: -0.2, overshoot: 0 },
   ]) {
-    assert.deepEqual(movePoint(from, to, 0, shape), from)
-    const end = movePoint(from, to, 1, shape)
+    assert.deepEqual(movePoint(from, to, 0, reach), from)
+    const end = movePoint(from, to, 1, reach)
     close(end.x, to.x)
     close(end.y, to.y)
   }

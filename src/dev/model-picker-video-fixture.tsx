@@ -2,13 +2,15 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, RefObject } from 'react'
 
 import { cardOnWall } from '#/doohickeys/list'
+import { macArrow } from '#/doohickeys/model-picker/demo-pointer'
 import { ModelPickerScene } from '#/doohickeys/model-picker/hero'
 import { setLastPick } from '#/doohickeys/model-picker/last-pick'
 import { firstPick } from '#/doohickeys/model-picker/models'
 import type { PickerWheels, WheelKey } from '#/doohickeys/model-picker/picker-wheels'
+import { movePoint } from '#/doohickeys/model-picker/pointer-path'
 import { fitted, frame, pickerMiddle } from '#/doohickeys/model-picker/scene'
 
-import { movePoint, steps, timeline, turnPath } from './model-picker-video'
+import { steps, timeline, turnPath } from './model-picker-video'
 import type { Step, Target } from './model-picker-video'
 import { tunedNumber, useTuningQuery } from './scene-tuning'
 
@@ -35,7 +37,7 @@ const wheelOrder: readonly WheelKey[] = ['lab', 'tier', 'version', 'effort']
 export function ModelPickerVideoFixture() {
   const [wheels, setWheels] = useState<PickerWheels | null>(null)
   const stage = useRef<HTMLDivElement>(null)
-  const pointer = useRef<SVGSVGElement>(null)
+  const pointer = useRef<HTMLImageElement>(null)
   const pt = tunedNumber(useTuningQuery(), 'pt', 1.3)
   // Every loop starts on the picker's first pick.
   useLayoutEffect(() => setLastPick(firstPick), [])
@@ -59,39 +61,33 @@ export function ModelPickerVideoFixture() {
         <div className="absolute" style={box}>
           <ModelPickerScene place="view" wheelsRef={setWheels} />
         </div>
-        <MacPointer ref={pointer} />
+        <MacPointer ref={pointer} pt={pt} />
       </div>
     </main>
   )
 }
 
-/** The macOS arrow, its tip at the stage's origin until moved, its size the system's at 1.2. */
-function MacPointer({ ref }: { ref: RefObject<SVGSVGElement | null> }) {
+/**
+ * macOS 27's arrow (`macArrow`), at its own size in the drawing's points, its tip at the stage's
+ * origin until moved (the image is offset by its hot spot).
+ */
+function MacPointer({ ref, pt }: { ref: RefObject<HTMLImageElement | null>; pt: number }) {
   return (
-    <svg
+    <img
       ref={ref}
+      src={macArrow.src}
+      alt=""
       aria-hidden
-      viewBox="0 0 17 25"
-      width={20}
-      height={29.4}
-      className="pointer-events-none absolute top-0 left-0 z-10 overflow-visible drop-shadow-[0_1px_1.5px_rgb(0_0_0/0.35)]"
-      style={{ transform: `translate(${home.x}px, ${home.y}px)` }}
-    >
-      {/* The tip at (1, 1): a white outline round a black arrow with its tail. */}
-      <path
-        d="M1 1v19.4l4.7-4.5 3 7 3.4-1.45-2.95-6.9h6.6z"
-        fill="#fff"
-        stroke="#fff"
-        strokeWidth={2}
-        strokeLinejoin="round"
-        transform="translate(-1 -1)"
-      />
-      <path
-        d="M2.3 4.1v13.3l3.7-3.55 3.15 7.35 1.35-.58-3.1-7.27h5.2z"
-        fill="#000"
-        transform="translate(-1 -1)"
-      />
-    </svg>
+      draggable={false}
+      className="pointer-events-none absolute z-10 max-w-none select-none"
+      style={{
+        width: macArrow.width * pt,
+        height: macArrow.height * pt,
+        left: -macArrow.hot * pt,
+        top: -macArrow.hot * pt,
+        transform: `translate(${home.x}px, ${home.y}px)`,
+      }}
+    />
   )
 }
 
@@ -110,7 +106,11 @@ type Point = { x: number; y: number }
  * Plays the loop on `wheels` a frame at a time, from the stage's clock, until stopped: the pointer
  * moves, hovers what's under it and turns the wheels. Starts once the drum has drawn the wheels.
  */
-function play(wheels: PickerWheels, stage: HTMLElement, pointer: RefObject<SVGSVGElement | null>) {
+function play(
+  wheels: PickerWheels,
+  stage: HTMLElement,
+  pointer: RefObject<HTMLImageElement | null>,
+) {
   const { starts, length } = timeline()
   let startAt: number | null = null
   let index = -1

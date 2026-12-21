@@ -14,6 +14,7 @@ import type { CSSProperties, ReactNode, Ref, RefObject } from 'react'
 
 import { cardOnWall, type HeroPlace } from '#/doohickeys/list'
 import { runDemo } from '#/doohickeys/model-picker/demo'
+import { demoPointer, macArrow } from '#/doohickeys/model-picker/demo-pointer'
 import {
   setLastPick,
   showPick,
@@ -142,8 +143,31 @@ export function ModelPickerScene({
             wheelsRef={wheelsRef}
           />
         </div>
+        {shownIn === 'card' ? <DemoArrow /> : null}
       </div>
     </LazyMotion>
+  )
+}
+
+/**
+ * The card's demo pointer (`demo-pointer.ts` moves it): macOS 27's arrow at its own size in the
+ * drawing's points, unseen until the demo first moves it.
+ */
+function DemoArrow() {
+  return (
+    <img
+      data-demo-pointer
+      src={macArrow.src}
+      alt=""
+      aria-hidden
+      draggable={false}
+      decoding="async"
+      className="pointer-events-none absolute top-0 left-0 max-w-none opacity-0 transition-opacity duration-150 select-none"
+      style={{
+        width: `calc(${macArrow.width} * ${pointSize})`,
+        height: `calc(${macArrow.height} * ${pointSize})`,
+      }}
+    />
   )
 }
 
@@ -683,9 +707,19 @@ function useCardDemo(
   if (running && !woken) setWoken(true)
   useEffect(() => {
     if (!running) return
+    const pill = picture.current
+    const image = pill?.closest('a')?.querySelector<HTMLElement>('[data-demo-pointer]')
+    const pointer = pill && image ? demoPointer({ image, pill, wheels }) : undefined
     // Just landed back from the doohickey ("it preserves whatever I was playing with").
-    return runDemo(wheels, setOpen, { returned: performance.now() - landedAt.current < 1000 })
-  }, [running, wheels, setOpen])
+    const stop = runDemo(wheels, setOpen, {
+      returned: performance.now() - landedAt.current < 1000,
+      pointer,
+    })
+    return () => {
+      stop()
+      pointer?.stop()
+    }
+  }, [running, wheels, setOpen, picture])
   return { woken, hidden: opened || lifted }
 }
 

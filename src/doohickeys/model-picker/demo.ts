@@ -1,3 +1,4 @@
+import type { DemoPointer, PointerTarget } from '#/doohickeys/model-picker/demo-pointer'
 import type { PickerWheels, WheelKey } from '#/doohickeys/model-picker/picker-wheels'
 import { randomBetween } from '#/lib/seeded-random'
 import type { Random } from '#/lib/seeded-random'
@@ -6,7 +7,9 @@ import type { Random } from '#/lib/seeded-random'
  * The homepage card's demo: while the card is on screen, the picker opens and turns its wheels by
  * itself, now a slow drag, now a flick, then closes and rests, over and over (Imo: "it'll expand
  * and go through randomly ... randomized in whether it's slow or fast, so it seems super organic and
- * natural"). No cursor: the wheels' own hold, click and lean show the scroll. Each gesture is fed
+ * natural"). macOS 27's arrow plays the hand (`demo-pointer.ts`; Imo first chose none, then asked
+ * for "cursors too ... actual macos 27 cursors"): it comes to the pill, whose hover opens it, goes
+ * to each wheel before it turns, and drifts away as it closes. Each gesture is fed
  * into the wheel's real motion as a scroll would be (`PickerWheels.drive`), so it strains, clicks
  * on and leans as a hand's does, and stopping drops a turn under way and closes.
  */
@@ -106,7 +109,11 @@ export function gesturePath(gesture: Gesture, from: number) {
 export function runDemo(
   wheels: PickerWheels,
   setOpen: (open: boolean) => void,
-  { returned = false, random = Math.random }: { returned?: boolean; random?: Random } = {},
+  {
+    returned = false,
+    random = Math.random,
+    pointer,
+  }: { returned?: boolean; random?: Random; pointer?: DemoPointer } = {},
 ) {
   let live = true
   const timers = new Set<number>()
@@ -139,9 +146,19 @@ export function runDemo(
     }
   }
 
+  // The drawn pointer goes to what's turned next, and the picker waits for it to arrive.
+  const reach = async (to: PointerTarget) => {
+    if (!pointer) return
+    await pointer.move(to, random)
+    await wait(randomBetween(60, 160, random))
+  }
+
   const loop = async () => {
     await wait(returned ? randomBetween(2100, 3100, random) : randomBetween(700, 1300, random))
     while (live) {
+      // The pointer comes to the pill, and its hover opens it.
+      await reach('pill')
+      if (!live) return
       setOpen(true)
       await wait(randomBetween(650, 950, random))
       const turns = 2 + Math.floor(random() * 4)
@@ -152,6 +169,8 @@ export function runDemo(
           random,
         )
         if (!gesture) break
+        await reach(gesture.key)
+        if (!live) return
         wheels.point(gesture.key)
         await wait(randomBetween(150, 380, random))
         if (!live) return
@@ -160,7 +179,12 @@ export function runDemo(
       }
       if (!live) return
       wheels.point(null)
+      // It drifts away, and the picker closes as it leaves.
+      const away = pointer?.move('home', random)
+      if (away) await wait(randomBetween(90, 160, random))
+      if (!live) return
       setOpen(false)
+      await away
       await wait(randomBetween(1600, 3400, random))
     }
   }

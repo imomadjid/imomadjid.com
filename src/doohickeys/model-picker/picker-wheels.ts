@@ -693,9 +693,14 @@ export class PickerWheels {
     return this.values[key].position.get()
   }
 
+  /** Where `key`'s picked row is on screen, for the card's demo pointer to go to. */
+  rectOf(key: WheelKey) {
+    return this.attached?.elements.wheels[key]?.getBoundingClientRect() ?? null
+  }
+
   /**
    * Hovers `key` as a pointer over its middle would (or nothing): its rows above and below show
-   * open, and a turn keeps its middle where it is. For the card's demo, which has no pointer.
+   * open, and a turn keeps its middle where it is. For the card's demo, whose pointer is drawn.
    */
   point(key: WheelKey | null) {
     const rect = key ? this.attached?.elements.wheels[key]?.getBoundingClientRect() : undefined

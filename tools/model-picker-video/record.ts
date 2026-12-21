@@ -86,6 +86,7 @@ await page.goto(`${base}/dev/model-picker-video${process.env.QUERY ?? ''}`, { wa
 await page.waitForFunction(() => window.modelPickerVideo?.ready === true, undefined, {
   timeout: 20_000,
 })
+await page.waitForFunction(() => [...document.images].every((image) => image.complete))
 // Let the fonts, the marks and the first layout settle on the real clock.
 await page.waitForTimeout(800)
 const length = await page.evaluate(() => {
