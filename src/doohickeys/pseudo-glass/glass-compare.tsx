@@ -2,10 +2,9 @@ import { IconSelector } from '@tabler/icons-react'
 import type { KeyboardEvent, PointerEvent, ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
+import { Segmented } from '#/doohickeys/figures/kit'
 import type { CompareStageName } from '#/doohickeys/pseudo-glass/glass-compare-layout'
 import { compareStages, photosLayout } from '#/doohickeys/pseudo-glass/glass-compare-layout'
-import { cssSpring } from '#/lib/flight-springs'
-import { swiftui } from '#/lib/transition'
 import { tw } from '#/lib/tw'
 import { cn } from '#/lib/utils'
 
@@ -432,10 +431,6 @@ function CompareStageView({
   )
 }
 
-/** The toggle's highlight slides on SwiftUI's `.smooth` (DESIGN.md): it lands in place, so no
- *  bounce, sampled into a CSS easing. */
-const slide = cssSpring(swiftui.smooth)
-
 const backdrops = [
   { value: 'photo', label: 'Photo' },
   { value: 'solid', label: 'Solid' },
@@ -444,7 +439,7 @@ const backdrops = [
 /**
  * Switches what the glass sits on: a photo, where iOS's glass bends and frosts what's behind it
  * and pseudo glass can't, or the site's plain wall, where pseudo glass is meant to sit and the two
- * should all but match. Two pills in a faint track, concentric with it, under the figure.
+ * should all but match. FF's Tabs under the figure, through the figures' `Segmented`.
  */
 function BackdropToggle({
   value,
@@ -453,35 +448,15 @@ function BackdropToggle({
   value: CompareBackdrop
   onChange: (value: CompareBackdrop) => void
 }) {
-  const at = backdrops.findIndex((option) => option.value === value)
   return (
-    <fieldset className="relative mx-auto mt-3 grid w-fit grid-cols-2 rounded-full bg-black/4 p-1 dark:bg-white/4">
-      <legend className="sr-only">Background behind the glass</legend>
-      {/* One highlight shared by both, sliding to the one pressed: the buttons are as wide as
-          each other, so it moves by its own width. */}
-      <span
-        aria-hidden="true"
-        className="absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-full bg-black/6 transition-[translate] motion-reduce:transition-none dark:bg-white/10"
-        style={{
-          translate: `${at * 100}% 0`,
-          transitionDuration: `${slide.duration}s`,
-          transitionTimingFunction: slide.easing,
-        }}
+    <div className="mx-auto mt-3 w-fit">
+      <Segmented
+        legend="Background behind the glass"
+        options={backdrops}
+        value={value}
+        onChange={onChange}
       />
-      {backdrops.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          aria-pressed={value === option.value}
-          data-cuelume-select
-          data-cuelume-emphasis="subtle"
-          onClick={() => onChange(option.value)}
-          className="relative h-7 cursor-pointer rounded-full px-3 text-xs font-semibold text-neutral-500 transition-colors duration-180 outline-none hover:text-neutral-900 focus-visible:ring-1 focus-visible:ring-focus-ring aria-pressed:text-neutral-950 dark:hover:text-neutral-100 dark:aria-pressed:text-white"
-        >
-          {option.label}
-        </button>
-      ))}
-    </fieldset>
+    </div>
   )
 }
 

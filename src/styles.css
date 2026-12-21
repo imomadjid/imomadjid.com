@@ -8,10 +8,20 @@
    src/dev/dev.css. Drop a file from these lists once a production page renders it, and move
    any FF runtime CSS it needs (spinner keyframes, scroll fades) from dev.css into this file. */
 @source not './dev';
-@source not './hooks';
 @source not './components/fluid-hover-highlight.tsx';
 @source not './components/ui/{badge,checkbox,field,input,radio-group,scroll-area,sidebar,sidebar-core,sidebar-menu,slider,switch,textarea,tooltip}.tsx';
-@source not './lib/{font-weight,icon-context,omit,size-context,springs,type-scale}.{ts,tsx}';
+@source not './hooks/use-touch-primary.tsx';
+@source not './lib/{font-weight,icon-context,omit,springs,type-scale}.{ts,tsx}';
+
+/* FF Tabs' list scrolls sideways when it overflows, without a scrollbar
+   (src/components/ui/tabs.tsx). */
+@utility scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
 
 /* FF Button's loading spinner (src/components/ui/button.tsx), which the doohickey figures'
    controls render in production. */

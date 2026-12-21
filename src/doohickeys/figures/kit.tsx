@@ -10,10 +10,9 @@ import {
 } from 'react'
 
 import { Button } from '#/components/ui/button'
-import { cssSpring } from '#/lib/flight-springs'
+import { Tabs, TabsItem } from '#/components/ui/tabs'
 import type { IconComponent } from '#/lib/icon-context'
 import { iconShown, iconSwap } from '#/lib/icon-swap'
-import { swiftui } from '#/lib/transition'
 import { tw } from '#/lib/tw'
 import { cn } from '#/lib/utils'
 
@@ -190,20 +189,6 @@ export function Figure({
   )
 }
 
-/** How the highlight under the chosen option slides: SwiftUI's `.smooth`, sampled for CSS, as
- *  `BackdropToggle` has it. */
-const slide = cssSpring(swiftui.smooth)
-
-/**
- * Every control under a figure is 36 px tall, so a row of them reads as one set: a standalone
- * button is FF's 36 px pill (or circle, holding only an icon), a segmented control a 36 px track
- * whose options are 28 px pills inside its 4 px padding, so their radii stay concentric. The
- * options take FF's Button type (13 px body, regular), so they read with the buttons beside them.
- */
-const control = tw(
-  'relative inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full text-[length:var(--fs-body,13px)] leading-[var(--lh-body,20px)] outline-none select-none focus-visible:ring-1 focus-visible:ring-focus-ring disabled:cursor-default motion-reduce:transition-none',
-)
-
 /**
  * A single control under a figure (Play, Replay, Layers): Fluid Functionalism's secondary Button,
  * 36 px tall, a pill around a label or a circle around an icon alone, its surface pulling in 1 px
@@ -240,17 +225,18 @@ export function Pill({
       data-cuelume-select
       data-cuelume-emphasis="subtle"
       onClick={onClick}
-      // Tabler draws at 24 and sizes to 16 here. A chevron's weight sits toward its open side, so
-      // each is nudged toward its point to look centred in the circle.
-      className={chevronNudge}
+      className={pillLabel}
     >
       {children}
     </Button>
   )
 }
 
-const chevronNudge = tw(
-  '[&_.tabler-icon-chevron-left]:-translate-x-[0.5px] [&_.tabler-icon-chevron-right]:translate-x-[0.5px]',
+// Semibold, as the figures' controls were before they were FF's: the label is an action. Tabler
+// draws at 24 and sizes to 16 here; a chevron's weight sits toward its open side, so each is
+// nudged toward its point to look centred in the circle.
+const pillLabel = tw(
+  'font-semibold [&_.tabler-icon-chevron-left]:-translate-x-[0.5px] [&_.tabler-icon-chevron-right]:translate-x-[0.5px]',
 )
 
 /** Play or Pause for a figure's clock, one icon swapping for the other in place. */
@@ -277,19 +263,11 @@ export function PlayPause({
   )
 }
 
-/** An option in a segmented control: grey until chosen, then the text's ink. */
-const segment = cn(
-  control,
-  tw(
-    'h-7 px-3 text-neutral-500 tabular-nums transition-colors duration-180 not-aria-pressed:hover:text-neutral-800 not-aria-pressed:active:text-neutral-950 aria-pressed:text-neutral-950 dark:text-neutral-400 dark:not-aria-pressed:hover:text-neutral-200 dark:not-aria-pressed:active:text-white dark:aria-pressed:text-white',
-  ),
-)
-
 /**
- * Two to five options in a faint track, one shared highlight sliding to the one pressed on
- * `.smooth`: the Pseudo Glass essay's `BackdropToggle` (src/doohickeys/pseudo-glass/
- * glass-compare.tsx) for any options. Each option is as wide as the widest, so the highlight
- * moves by its own width.
+ * Two to five options, one chosen: Fluid Functionalism's Tabs (36 px, like the buttons beside it),
+ * its pill gliding to the chosen option and a fainter one following the pointer, the chosen
+ * label in the text's ink and semibold. The speed under the A/B and the Pseudo Glass comparison's
+ * Photo or Solid both use it. `legend` names the set for a screen reader.
  */
 export function Segmented<Value extends string>({
   legend,
@@ -307,32 +285,23 @@ export function Segmented<Value extends string>({
     options.findIndex((option) => option.value === value),
   )
   return (
-    <fieldset className="relative grid h-9 w-fit shrink-0 auto-cols-fr grid-flow-col rounded-full bg-black/4 p-1 dark:bg-white/5">
-      <legend className="sr-only">{legend}</legend>
-      <span
-        aria-hidden="true"
-        className="absolute inset-y-1 left-1 rounded-full bg-black/7 transition-[translate] motion-reduce:transition-none dark:bg-white/11"
-        style={{
-          translate: `${at * 100}% 0`,
-          width: `calc((100% - 0.5rem) / ${options.length})`,
-          transitionDuration: `${slide.duration}s`,
-          transitionTimingFunction: slide.easing,
-        }}
-      />
-      {options.map((option) => (
-        <button
+    <Tabs
+      aria-label={legend}
+      selectedIndex={at}
+      onSelect={(index) => onChange(options[index].value)}
+      className="w-fit shrink-0"
+    >
+      {options.map((option, index) => (
+        <TabsItem
           key={option.value}
-          type="button"
-          aria-pressed={value === option.value}
+          index={index}
+          label={option.label}
           data-cuelume-select
           data-cuelume-emphasis="subtle"
-          onClick={() => onChange(option.value)}
-          className={segment}
-        >
-          {option.label}
-        </button>
+          className="tabular-nums"
+        />
       ))}
-    </fieldset>
+    </Tabs>
   )
 }
 

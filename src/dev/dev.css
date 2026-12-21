@@ -14,7 +14,7 @@
 @source './';
 @source '../hooks';
 @source '../components/fluid-hover-highlight.tsx';
-@source '../components/ui/{badge,button,checkbox,field,input,radio-group,scroll-area,sidebar,sidebar-core,sidebar-menu,slider,switch,textarea,tooltip}.tsx';
+@source '../components/ui/{badge,button,checkbox,field,input,radio-group,scroll-area,sidebar,sidebar-core,sidebar-menu,slider,switch,tabs,textarea,tooltip}.tsx';
 @source '../lib/{font-weight,icon-context,key-cap,omit,shape-context,size-context,springs,type-scale}.{ts,tsx}';
 
 /* FF runtime styles: shape transitions and scroll fades. The button spinner's keyframes are in

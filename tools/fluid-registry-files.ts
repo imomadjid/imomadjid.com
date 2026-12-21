@@ -15,6 +15,7 @@ export const fluidRegistryFiles = [
   'src/components/ui/sidebar-menu.tsx',
   'src/components/ui/slider.tsx',
   'src/components/ui/switch.tsx',
+  'src/components/ui/tabs.tsx',
   'src/components/ui/textarea.tsx',
   'src/components/ui/tooltip.tsx',
   'src/hooks/use-fluid-hover.ts',
@@ -29,10 +30,14 @@ export const fluidRegistryFiles = [
   'src/lib/type-scale.ts',
 ]
 
-// The registry files a production page renders (the doohickey figures' controls are FF's Button),
+// The registry files a production page renders (the doohickey figures' controls are FF's Button
+// and Tabs),
 // with what they render: src/styles.css scans these and excludes the rest.
 export const productionFluidFiles = [
   'src/components/ui/button.tsx',
+  'src/components/ui/tabs.tsx',
+  'src/hooks/use-fluid-hover.ts',
   'src/lib/key-cap.tsx',
   'src/lib/shape-context.tsx',
+  'src/lib/size-context.tsx',
 ]
