@@ -72,7 +72,6 @@ const pseudoGlass: readonly WritingBlock[] = [
     <TextLink href="https://x.com/bilalgursen777/status/2129351528339087486">library</TextLink>,
     `. That one draws every control as a refracting lens in WebGL2, and its engine file alone is about 181 KB of source. Pseudo glass is about ${snippetSize.sourceKb} KB of source for light and dark mode together, which is ${snippetSize.kb} KB minified and around ${snippetSize.gzipKb} KB gzipped. There’s no JavaScript and no canvas, just a backdrop-filter for the frost, so there’s barely anything for the browser to do. The tradeoff is that you lose all the actual light and glass features of the real thing.`,
   ),
-  paragraph('Pulled apart, it’s only four layers:'),
   { kind: 'figure', id: 'pseudo-glass-layers', node: <GlassLayersFigure /> },
   paragraph('Here’s the CSS, so you can apply it to any element with the pseudo-glass class:'),
   {

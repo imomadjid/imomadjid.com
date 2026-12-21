@@ -2,6 +2,7 @@ import { LazyMotion, domAnimation, m } from 'motion/react'
 import type { CSSProperties } from 'react'
 import { useState } from 'react'
 
+import { RollingValue } from '#/components/rolling-value'
 import { Figure, Pill, useReducedMotionLive } from '#/doohickeys/figures/kit'
 import { figuresClass } from '#/lib/figures'
 import { swiftui, toMotion } from '#/lib/transition'
@@ -10,7 +11,7 @@ import { cn } from '#/lib/utils'
 // The Pseudo Glass essay's exploded view: one pseudo glass button on the plain wall it's made for,
 // pulled apart into the layers the CSS draws, each drawn alone from the site's own glass tokens
 // (styles.css), so it can't drift from the glass it takes apart. On a flat wall the frost has
-// nothing to blur, so apart it shows as a dashed outline, as the label does.
+// next to nothing to blur, so apart it all but disappears, which is the point.
 
 /** The button's layers, top to bottom as they stack, each with what it is in the CSS. The frost's
  *  note has a dark version: in dark, the knee pulls the backdrop's brights down under the frost. */
@@ -34,23 +35,17 @@ const leader = 12
 
 const pill = 'absolute inset-0 rounded-full'
 
+/** The pill's two labels. Its label rolls over glyph by glyph on Scritto, as the code block's
+ *  toggle does: up as the button comes apart, down as it goes together, over `.smooth`'s
+ *  response, landing with Scritto's own overshoot. */
+const toggleLabels = ['Take apart', 'Put together'] as const
+const roll = { duration: 500 }
+
 /** One layer of the button, drawn alone with the token the CSS draws it with. */
-function Layer({ name, apart }: { name: LayerName; apart: boolean }) {
-  // The frost and the label have no edge of their own on a flat wall: apart, a dashed outline
-  // shows where each is.
-  const outline = (
-    <span
-      className={cn(
-        pill,
-        'border border-dashed border-black/20 transition-opacity duration-300 motion-reduce:duration-150 dark:border-white/25',
-        apart ? 'opacity-100' : 'opacity-0',
-      )}
-    />
-  )
+function Layer({ name }: { name: LayerName }) {
   if (name === 'Frost')
     return (
       <>
-        {outline}
         {/* glass-surface's ::before: in dark, the backdrop's brights pulled down past a knee. */}
         <span
           className={pill}
@@ -75,7 +70,6 @@ function Layer({ name, apart }: { name: LayerName; apart: boolean }) {
   if (name === 'Edge') return <span className={pill} style={{ boxShadow: 'var(--glass-shadow)' }} />
   return (
     <>
-      {outline}
       <span className="absolute inset-0 flex items-center justify-center text-[0.9375rem] font-medium text-neutral-900 dark:text-white">
         Done
       </span>
@@ -170,7 +164,7 @@ export function GlassLayersFigure() {
                         : { ...move, delay: (apart ? index : layers.length - 1 - index) * 0.03 }
                     }
                   >
-                    <Layer name={layer.name} apart={apart} />
+                    <Layer name={layer.name} />
                     <Callout
                       name={layer.name}
                       note={layer.note}
@@ -186,15 +180,12 @@ export function GlassLayersFigure() {
         }
         controls={
           <Pill onClick={() => setApart(!apart)}>
-            {/* Both labels share one cell, so the pill keeps the wider one's width. */}
-            <span className="grid">
-              <span className={cn('col-start-1 row-start-1', !apart && 'invisible')}>
-                Put together
-              </span>
-              <span className={cn('col-start-1 row-start-1', apart && 'invisible')}>
-                Take apart
-              </span>
-            </span>
+            {/* As wide as the wider label, so the pill keeps its width as it rolls. */}
+            <RollingValue
+              value={apart ? 'Put together' : 'Take apart'}
+              values={toggleLabels}
+              rolling={{ trend: apart ? -1 : 1, transition: roll, bounce: true }}
+            />
           </Pill>
         }
       />
