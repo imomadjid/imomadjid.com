@@ -159,12 +159,15 @@ function CompareSlider({
   tags,
   label,
   aspect,
+  plain = false,
 }: {
   before: ReactNode
   after: ReactNode
   tags: [string, string]
   label: string
   aspect: string
+  /** Over the plain wall rather than the photo, where a white line all but vanishes in light. */
+  plain?: boolean
 }) {
   const root = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
@@ -373,13 +376,14 @@ function CompareSlider({
         aria-hidden="true"
         viewBox="0 0 100 100"
         preserveAspectRatio="none"
-        className="pointer-events-none absolute inset-0 size-full overflow-visible drop-shadow-[0_0_6px_rgb(255_255_255/0.5)]"
+        data-plain={plain || undefined}
+        className="pointer-events-none absolute inset-0 size-full overflow-visible text-white drop-shadow-[0_0_6px_rgb(255_255_255/0.5)] transition-colors duration-300 data-plain:text-black/16 motion-reduce:transition-none dark:data-plain:text-white"
       >
         <path
           ref={line}
           d="M 50 0 Q 50 50 50 100"
           fill="none"
-          stroke="white"
+          stroke="currentColor"
           strokeWidth={2}
           vectorEffect="non-scaling-stroke"
         />
@@ -413,6 +417,7 @@ function CompareStageView({
         label="Compare iOS 27’s Liquid Glass with pseudo glass"
         tags={['iOS 27', 'Pseudo glass']}
         aspect={`${width} / ${height}`}
+        plain={backdrop === 'solid'}
         before={
           <>
             {solidCaptured && (

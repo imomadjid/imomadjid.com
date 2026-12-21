@@ -271,17 +271,22 @@ export function PlayPause({
 /**
  * Two to five options, one chosen: Fluid Functionalism's Tabs drawn as a segmented control. A
  * 36 px faint track, like the buttons beside it, holds 28 px options in its 4 px padding so their
- * radii stay concentric, each as wide as the widest, so the chosen option's pill moves by its own
- * width. The pill glides on `.smooth` and a fainter one follows the pointer (the site's springs,
+ * radii stay concentric. Each option is as wide as its label, and the chosen option's pill
+ * stretches or shrinks to the next one as it moves. The pill glides on `.smooth` and a fainter one follows the pointer (the site's springs,
  * in tabs.tsx). The speed under the A/B and the Pseudo Glass comparison's Photo or Solid both use
  * it. `legend` names the set for a screen reader.
  */
 // The track replaces Tabs' own outset (kept for a focus ring under its sideways scroll) with
-// 4 px of padding the ring fits in, and lays the options out as equal columns.
+// 4 px of padding the ring fits in, and lays the options out side by side, each its label's width.
 const segmentedTrack = tw(
-  'm-0 grid h-9 w-fit max-w-full shrink-0 auto-cols-fr grid-flow-col gap-0 rounded-full bg-black/4 p-1 dark:bg-white/5',
+  'm-0 flex h-9 w-fit max-w-full shrink-0 gap-0 rounded-full bg-black/4 p-1 dark:bg-white/5',
 )
-const segmentedOption = tw('h-7 justify-center px-3 tabular-nums')
+// Semibold like the buttons beside it, chosen or not, as the segmented control was before it was
+// FF's: the chosen one reads by its ink and pill, not a heavier weight. FF's Tabs sets its labels'
+// weight inline (550 chosen, 400 the rest, on a fixed optical size), so this clears that.
+const segmentedOption = tw(
+  'h-7 justify-center px-3 font-semibold tabular-nums [&_span]:[font-variation-settings:normal]!',
+)
 
 export function Segmented<Value extends string>({
   legend,
