@@ -16,6 +16,7 @@ import { spring } from '#/lib/transition'
 import { tw } from '#/lib/tw'
 import { cn } from '#/lib/utils'
 
+import { drumLight, drumReach, drumScale, drumY, horizon } from './drum'
 import { ClaudeMark } from './marks'
 import { widthAt } from './picker-wheels'
 import { popover, popoverContent, wheelRow } from './scene'
@@ -94,29 +95,58 @@ const middle = paneWidth / 2
 /** The popover sits low enough that its tag, top left, stays clear of it and of its outline. */
 const rowMiddle = paneHeight / 2 + 12
 
-/** A wheel's rows in a window one row tall, turned to `position`. */
+/** The drum's radius: its silhouette at the popover's top and bottom edges, as in `drum.ts`. */
+const drumRadius = popover.height / 2 / drumReach
+/** Where on the drum a point `offset` px along its surface from the middle shows, from the middle. */
+const seenAt = (offset: number) =>
+  drumY(Math.min(Math.max(offset / drumRadius, -horizon), horizon)) * drumRadius
+
+/**
+ * A wheel's rows on the picker's drum (`drum.ts`), turned to `position`: as the hovered wheel
+ * shows them, out to the popover's top and bottom edges, which clip them, squashed toward the rim,
+ * smaller as they roll away, and dimming with the drum's light. Rows wider than the wheel are cut
+ * at its sides. `middle` is the popover's middle from the wheel's left edge, which the rows shrink
+ * toward, as all the drum's rows do.
+ */
 function Wheel({
   words,
   position,
   width,
-  className,
+  middle,
 }: {
   words: readonly string[]
   position: number
   width: number
-  className?: string
+  middle: number
 }) {
   return (
-    <span className="relative block shrink-0 overflow-hidden" style={{ width, height: pitch }}>
-      {words.map((word, row) => (
-        <span
-          key={word}
-          className={cn('absolute left-0 flex items-center whitespace-nowrap', className)}
-          style={{ top: 0, height: pitch, translate: `0 ${(row - position) * pitch}px` }}
-        >
-          {word}
-        </span>
-      ))}
+    <span
+      className="relative block shrink-0 overflow-x-clip"
+      style={{ width, height: popover.height }}
+    >
+      {words.map((word, row) => {
+        const offset = (row - position) * pitch
+        const angle = offset / drumRadius
+        const top = seenAt(offset - wheelRow.height / 2)
+        const bottom = seenAt(offset + wheelRow.height / 2)
+        if (bottom - top < 0.5) return null
+        return (
+          <span
+            key={word}
+            className="absolute left-0 flex items-center whitespace-nowrap"
+            style={{
+              top: popover.height / 2 - wheelRow.height / 2,
+              height: wheelRow.height,
+              transformOrigin: `${middle}px 50%`,
+              translate: `0 ${(top + bottom) / 2}px`,
+              scale: `${drumScale(angle)} ${(bottom - top) / wheelRow.height}`,
+              opacity: drumLight(angle),
+            }}
+          >
+            {word}
+          </span>
+        )
+      })}
     </span>
   )
 }
@@ -192,7 +222,12 @@ function Pane({ keep, t, widths }: { keep: 'middle' | 'pointer'; t: number; widt
         <ClaudeMark style={{ width: logo, height: logo }} />
         <span className="flex items-center font-medium" style={{ gap: between }}>
           <span>{tier}</span>
-          <Wheel words={versions} position={versionAt} width={versionWidth} />
+          <Wheel
+            words={versions}
+            position={versionAt}
+            width={versionWidth}
+            middle={width / 2 - toVersion(widths.tier)}
+          />
         </span>
         {/* The effort wheel, going: narrowing to nothing, its gap with it, faded out first. */}
         <span
