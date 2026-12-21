@@ -15,6 +15,7 @@ import { spring } from '#/lib/transition'
 import { tw } from '#/lib/tw'
 import { cn } from '#/lib/utils'
 
+import { macArrow } from './demo-pointer'
 import { drumLight, drumReach, drumScale, drumY, horizon } from './drum'
 import { ClaudeMark } from './marks'
 import { widthAt } from './picker-wheels'
@@ -152,24 +153,22 @@ function Wheel({
   )
 }
 
-/** A macOS-style arrow pointer, its tip at its top left. */
+/** macOS 27's arrow (`macArrow`), at its own size, its tip at `x`, `y`. */
 function Pointer({ x, y }: { x: number; y: number }) {
   return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 16 22"
-      width={16}
-      height={22}
-      className="absolute drop-shadow-[0_1px_1px_rgb(0_0_0/0.25)]"
-      style={{ left: x - 1.5, top: y - 1 }}
-    >
-      <path
-        d="M1.5 1v16.5l4.2-4 2.7 6.3 2.6-1.1-2.7-6.2h5.7z"
-        className="fill-neutral-950 stroke-white"
-        strokeWidth={1.25}
-        strokeLinejoin="round"
-      />
-    </svg>
+    <img
+      src={macArrow.src}
+      alt=""
+      aria-hidden
+      draggable={false}
+      className="pointer-events-none absolute max-w-none select-none"
+      style={{
+        left: x - macArrow.hot,
+        top: y - macArrow.hot,
+        width: macArrow.width,
+        height: macArrow.height,
+      }}
+    />
   )
 }
 
@@ -214,7 +213,7 @@ function Pane({ keep, t, widths }: { keep: 'middle' | 'pointer'; t: number; widt
       {t > effortStart && (
         <svg
           aria-hidden="true"
-          className="absolute overflow-visible text-neutral-300 dark:text-neutral-600"
+          className="absolute overflow-visible text-neutral-300 dark:text-neutral-700"
           style={{
             left: startLeft,
             top,
