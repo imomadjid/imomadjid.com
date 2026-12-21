@@ -231,7 +231,7 @@ function Pane({ keep, t, widths }: { keep: 'middle' | 'pointer'; t: number; widt
               patternUnits="userSpaceOnUse"
               patternTransform="rotate(45)"
             >
-              <line x1={0} y1={0} x2={0} y2={hatchGap} stroke="currentColor" strokeWidth={1} />
+              <line x1={0} y1={0} x2={0} y2={hatchGap} stroke="currentColor" strokeWidth={1.75} />
             </pattern>
           </defs>
           <rect
