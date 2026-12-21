@@ -10,8 +10,28 @@
 @source not './dev';
 @source not './hooks';
 @source not './components/fluid-hover-highlight.tsx';
-@source not './components/ui/{badge,button,checkbox,field,input,radio-group,scroll-area,sidebar,sidebar-core,sidebar-menu,slider,switch,textarea,tooltip}.tsx';
-@source not './lib/{font-weight,icon-context,key-cap,omit,shape-context,size-context,springs,type-scale}.{ts,tsx}';
+@source not './components/ui/{badge,checkbox,field,input,radio-group,scroll-area,sidebar,sidebar-core,sidebar-menu,slider,switch,textarea,tooltip}.tsx';
+@source not './lib/{font-weight,icon-context,omit,size-context,springs,type-scale}.{ts,tsx}';
+
+/* FF Button's loading spinner (src/components/ui/button.tsx), which the doohickey figures'
+   controls render in production. */
+@keyframes spinner-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes spinner-breathe {
+  0%,
+  100% {
+    stroke-dasharray: 0.01 49.99;
+    stroke-dashoffset: -25;
+  }
+  50% {
+    stroke-dasharray: 26 24;
+    stroke-dashoffset: -12;
+  }
+}
 
 /* The receding page's spring and the point it shrinks about (src/lib/page-recede.ts), set on the
    [data-recede] wrapper and read only there. Registered so they don't inherit: an inherited

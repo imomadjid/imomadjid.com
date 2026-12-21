@@ -4,7 +4,7 @@ import { join, posix } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { fluidRegistryFiles } from './fluid-registry-files.ts'
+import { fluidRegistryFiles, productionFluidFiles } from './fluid-registry-files.ts'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const registry = [...fluidRegistryFiles].sort()
@@ -37,10 +37,21 @@ function sourceEntries(cssPath: string, directive: string): string[] {
   return [...css.matchAll(new RegExp(`^${directive} '([^']+)';`, 'gm'))].map(([, entry]) => entry)
 }
 
-void test('production CSS excludes exactly the registry files', () => {
+void test('production CSS excludes exactly the registry files production does not render', () => {
   // ./dev is the playground itself, not registry code.
   const entries = sourceEntries('src/styles.css', '@source not').filter((e) => e !== './dev')
-  deepStrictEqual(resolveEntries('src', entries), registry)
+  const rendered = new Set(productionFluidFiles)
+  deepStrictEqual(
+    resolveEntries('src', entries),
+    registry.filter((path) => !rendered.has(path)),
+  )
+})
+
+void test('every file production renders is a registry file', () => {
+  deepStrictEqual(
+    productionFluidFiles.filter((path) => !registry.includes(path)),
+    [],
+  )
 })
 
 void test('dev CSS scans exactly the registry files', () => {

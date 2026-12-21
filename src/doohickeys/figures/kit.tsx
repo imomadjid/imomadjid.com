@@ -9,7 +9,9 @@ import {
   useSyncExternalStore,
 } from 'react'
 
+import { Button } from '#/components/ui/button'
 import { cssSpring } from '#/lib/flight-springs'
+import type { IconComponent } from '#/lib/icon-context'
 import { iconShown, iconSwap } from '#/lib/icon-swap'
 import { swiftui } from '#/lib/transition'
 import { tw } from '#/lib/tw'
@@ -194,69 +196,62 @@ const slide = cssSpring(swiftui.smooth)
 
 /**
  * Every control under a figure is 36 px tall, so a row of them reads as one set: a standalone
- * button is a 36 px pill (or circle, holding only an icon), a segmented control a 36 px track
- * whose options are 28 px pills inside its 4 px padding, so their radii stay concentric.
+ * button is FF's 36 px pill (or circle, holding only an icon), a segmented control a 36 px track
+ * whose options are 28 px pills inside its 4 px padding, so their radii stay concentric. The
+ * options take FF's Button type (13 px body, regular), so they read with the buttons beside them.
  */
 const control = tw(
-  'relative inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full text-xs font-semibold outline-none select-none focus-visible:ring-1 focus-visible:ring-focus-ring disabled:cursor-default motion-reduce:transition-none',
+  'relative inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full text-[length:var(--fs-body,13px)] leading-[var(--lh-body,20px)] outline-none select-none focus-visible:ring-1 focus-visible:ring-focus-ring disabled:cursor-default motion-reduce:transition-none',
 )
 
 /**
- * A standalone button: the toggle's faint track, darker under the pointer and while pressed
- * (`aria-pressed`, as Layers is), pulling in a touch as it's pressed, out over 180 ms on the
- * glass press's curve (DESIGN.md, Static glass) and in over 80 ms. Its label is an action, so it
- * is the text's own ink rather than an unchosen option's grey.
- */
-const pillButton = cn(
-  control,
-  tw(
-    'bg-black/4 text-neutral-700 transition-[background-color,color,scale] duration-180 ease-[cubic-bezier(0.23,1,0.32,1)] not-disabled:hover:bg-black/7 not-disabled:hover:text-neutral-950 not-disabled:active:scale-[0.94] not-disabled:active:bg-black/9 not-disabled:active:duration-80 disabled:opacity-40 aria-pressed:bg-black/8 aria-pressed:text-neutral-950 dark:bg-white/5 dark:text-neutral-300 dark:not-disabled:hover:bg-white/9 dark:not-disabled:hover:text-white dark:not-disabled:active:bg-white/12 dark:aria-pressed:bg-white/11 dark:aria-pressed:text-white',
-  ),
-  // Tabler draws at 24 and sizes to 16 here. A chevron's weight sits toward its open side, so
-  // each is nudged toward its point to look centred in the circle.
-  tw(
-    '[&_.tabler-icon-chevron-left]:-translate-x-[0.5px] [&_.tabler-icon-chevron-right]:translate-x-[0.5px] [&_svg]:size-4 [&_svg]:shrink-0',
-  ),
-)
-
-/** A text button's padding, a little less on the side its icon is (Replay); an icon-only one is a
- *  36 px circle. */
-const pillText = tw('h-9 gap-1.5 px-4 has-[svg]:pl-3.5')
-const pillIcon = tw('size-9')
-
-/**
- * A single control under a figure (Play, Replay, Layers). Give an icon-only button its `label`
- * and the icon alone as its child, and it is drawn as a circle.
+ * A single control under a figure (Play, Replay, Layers): Fluid Functionalism's secondary Button,
+ * 36 px tall, a pill around a label or a circle around an icon alone, its surface pulling in 1 px
+ * per side as it's pressed. Give an icon-only one its `label` and the icon alone as its child, and
+ * a labelled one its icon as `icon` (Replay), which FF sets before the label and thickens on hover.
+ * `pressed` (Layers on) draws it as FF's primary Button, the solid fill, since secondary's pressed
+ * colours are its resting ones, and sets `aria-pressed`.
  */
 export function Pill({
   children,
   onClick,
   pressed,
   label,
+  icon,
   disabled,
 }: {
   children: ReactNode
   onClick: () => void
   pressed?: boolean
   label?: string
+  icon?: IconComponent
   disabled?: boolean
 }) {
   const iconOnly = label !== undefined && isValidElement(children)
   return (
-    <button
+    <Button
+      leadingIcon={icon}
       type="button"
-      aria-label={label}
+      variant={pressed ? 'primary' : 'secondary'}
+      size={iconOnly ? 'icon' : 'default'}
       aria-pressed={pressed}
+      aria-label={label}
       disabled={disabled}
       data-cuelume-select
       data-cuelume-emphasis="subtle"
       onClick={onClick}
-      className={cn(pillButton, iconOnly ? pillIcon : pillText)}
+      // Tabler draws at 24 and sizes to 16 here. A chevron's weight sits toward its open side, so
+      // each is nudged toward its point to look centred in the circle.
+      className={chevronNudge}
     >
       {children}
-    </button>
+    </Button>
   )
 }
+
+const chevronNudge = tw(
+  '[&_.tabler-icon-chevron-left]:-translate-x-[0.5px] [&_.tabler-icon-chevron-right]:translate-x-[0.5px]',
+)
 
 /** Play or Pause for a figure's clock, one icon swapping for the other in place. */
 export function PlayPause({

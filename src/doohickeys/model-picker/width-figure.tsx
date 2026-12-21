@@ -292,8 +292,7 @@ export function WidthFigure() {
       }
       controls={
         <>
-          <Pill onClick={clock.replay} label="Replay">
-            <IconRefresh size={16} stroke={2} aria-hidden="true" />
+          <Pill onClick={clock.replay} icon={IconRefresh}>
             Replay
           </Pill>
           <Segmented legend="Speed" options={speeds} value={speed} onChange={setSpeed} />

@@ -17,7 +17,8 @@
 @source '../components/ui/{badge,button,checkbox,field,input,radio-group,scroll-area,sidebar,sidebar-core,sidebar-menu,slider,switch,textarea,tooltip}.tsx';
 @source '../lib/{font-weight,icon-context,key-cap,omit,shape-context,size-context,springs,type-scale}.{ts,tsx}';
 
-/* FF runtime styles: shape transitions, button spinner, scroll fades. */
+/* FF runtime styles: shape transitions and scroll fades. The button spinner's keyframes are in
+   src/styles.css, since production renders FF's Button. */
 html.transitioning *,
 html.transitioning *::before,
 html.transitioning *::after {
@@ -28,24 +29,6 @@ html.transitioning *::after {
     border-color 180ms ease-in-out,
     fill 180ms ease-in-out,
     stroke 180ms ease-in-out !important;
-}
-
-@keyframes spinner-turn {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes spinner-breathe {
-  0%,
-  100% {
-    stroke-dasharray: 0.01 49.99;
-    stroke-dashoffset: -25;
-  }
-  50% {
-    stroke-dasharray: 26 24;
-    stroke-dashoffset: -12;
-  }
 }
 
 @property --sf-start {

@@ -28,3 +28,11 @@ export const fluidRegistryFiles = [
   'src/lib/springs.ts',
   'src/lib/type-scale.ts',
 ]
+
+// The registry files a production page renders (the doohickey figures' controls are FF's Button),
+// with what they render: src/styles.css scans these and excludes the rest.
+export const productionFluidFiles = [
+  'src/components/ui/button.tsx',
+  'src/lib/key-cap.tsx',
+  'src/lib/shape-context.tsx',
+]
