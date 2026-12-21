@@ -180,11 +180,13 @@ export function GlassLayersFigure() {
         }
         controls={
           <Pill onClick={() => setApart(!apart)}>
-            {/* As wide as the wider label, so the pill keeps its width as it rolls. */}
+            {/* As wide as the wider label, so the pill keeps its width as it rolls. No bounce:
+                Scritto's bouncier spring overshoots and pulls the label back about half a pixel
+                as it lands, which reads as a shift. */}
             <RollingValue
               value={apart ? 'Put together' : 'Take apart'}
               values={toggleLabels}
-              rolling={{ trend: apart ? -1 : 1, transition: roll, bounce: true }}
+              rolling={{ trend: apart ? -1 : 1, transition: roll, bounce: false }}
             />
           </Pill>
         }
