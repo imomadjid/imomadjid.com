@@ -9,7 +9,6 @@ import {
   guide,
   useFigureClock,
   useReducedMotionLive,
-  dashed,
 } from '#/doohickeys/figures/kit'
 import { at } from '#/doohickeys/figures/spring-math'
 import { spring } from '#/lib/transition'
@@ -39,6 +38,8 @@ const turn = spring(0.35)
 const versionStart = 0.2
 const effortStart = 0.3
 const duration = 1.1
+/** How far apart the hatching's lines are in the outline of where the popover stood. */
+const hatchGap = 6
 /** How long the outline of where the popover stood takes to fade in, once it starts to narrow. */
 const outlineFade = 0.25
 
@@ -204,8 +205,47 @@ function Pane({ keep, t, widths }: { keep: 'middle' | 'pointer'; t: number; widt
   const off = Math.max(wheelLeft - pointerX, pointerX - wheelRight, 0)
   const miss = Math.round(Math.min(1, off / slip) * 100)
   const fade = useId()
+  const hatch = useId()
   return (
     <div className="relative" style={{ width: paneWidth, height: paneHeight }}>
+      {/* Where the popover stood before the turn, under it: a muted grey outline filled with
+          diagonal hatching, left behind as the popover starts to narrow, fading in as the effort
+          goes. */}
+      {t > effortStart && (
+        <svg
+          aria-hidden="true"
+          className="absolute overflow-visible text-neutral-300 dark:text-neutral-600"
+          style={{
+            left: startLeft,
+            top,
+            opacity: Math.min(1, (t - effortStart) / outlineFade),
+          }}
+          width={startWidth}
+          height={popover.height}
+        >
+          <defs>
+            <pattern
+              id={hatch}
+              width={hatchGap}
+              height={hatchGap}
+              patternUnits="userSpaceOnUse"
+              patternTransform="rotate(45)"
+            >
+              <line x1={0} y1={0} x2={0} y2={hatchGap} stroke="currentColor" strokeWidth={1} />
+            </pattern>
+          </defs>
+          <rect
+            x={0.5}
+            y={0.5}
+            width={startWidth - 1}
+            height={popover.height - 1}
+            rx={(popover.height - 1) / 2}
+            fill={`url(#${hatch})`}
+            stroke="currentColor"
+            strokeWidth={1}
+          />
+        </svg>
+      )}
       <span
         className="absolute flex items-center overflow-hidden rounded-full bg-white text-neutral-900 shadow-[0_0_0_1px_rgb(0_0_0/0.04),0_6px_20px_rgb(0_0_0/0.08)] dark:bg-neutral-700 dark:text-neutral-100 dark:shadow-[0_0_0_1px_rgb(255_255_255/0.06),0_6px_20px_rgb(0_0_0/0.4)]"
         style={{
@@ -241,33 +281,6 @@ function Pane({ keep, t, widths }: { keep: 'middle' | 'pointer'; t: number; widt
           {effort}
         </span>
       </span>
-      {/* Where the popover stood before the turn, dashed: left behind as the popover starts to
-          narrow, fading in as the effort goes. Drawn, so its dashes are longer and further apart
-          than a CSS border's. */}
-      {t > effortStart && (
-        <svg
-          aria-hidden="true"
-          className={cn('absolute overflow-visible', guide)}
-          style={{
-            left: startLeft - 4,
-            top: top - 4,
-            opacity: Math.min(1, (t - effortStart) / outlineFade),
-          }}
-          width={startWidth + 8}
-          height={popover.height + 8}
-        >
-          <rect
-            x={0.75}
-            y={0.75}
-            width={startWidth + 6.5}
-            height={popover.height + 6.5}
-            rx={(popover.height + 6.5) / 2}
-            fill="none"
-            stroke="currentColor"
-            {...dashed}
-          />
-        </svg>
-      )}
       {/* The version wheel's sides, the pane's full height and fading out at its top and bottom:
           blue while the pointer is on the wheel, red once the wheel has moved out from under it. */}
       <svg
