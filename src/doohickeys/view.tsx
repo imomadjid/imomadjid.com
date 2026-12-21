@@ -151,9 +151,12 @@ function DoohickeyContent({
   }, [id, direction, reduceMotion])
 
   const doohickey = id ? doohickeyById(id) : undefined
-  // The doohickey's hero, if it has one.
+  // The doohickey's hero, if it has one. It takes the open card's corners, so what the hero paints
+  // to the card's edges is rounded itself, not only by the card's clip: the Model Picker's opaque
+  // backdrop, which fades in as its popover opens, showed square corners on Imo's screen while it
+  // was out ("on hover here, the border radius of the demo frame disappears").
   return (
-    <div ref={ref} className="absolute inset-0">
+    <div ref={ref} className="absolute inset-0 rounded-[inherit]">
       <DoohickeyHero sample={doohickey?.sample} place="view" />
     </div>
   )
