@@ -225,7 +225,7 @@ export function Pill({
       data-cuelume-select
       data-cuelume-emphasis="subtle"
       onClick={onClick}
-      className={pillLabel}
+      className={cn(pillLabel, icon && iconAsLabel)}
     >
       {children}
     </Button>
@@ -235,6 +235,11 @@ export function Pill({
 // Semibold, as the figures' controls were before they were FF's: the label is an action. Tabler
 // draws at 24 and sizes to 16 here; a chevron's weight sits toward its open side, so each is
 // nudged toward its point to look centred in the circle.
+// An icon beside the label draws its strokes as thick as the label's stems (DESIGN.md, Icons):
+// Allo's semibold stems are 1.64 px at 13 px, and Tabler's 24 grid at 16 px takes 2.5 for 1.67 px.
+// Held there on hover too, over FF's thickening, since the label doesn't get bolder either.
+const iconAsLabel = tw('[&_svg]:stroke-[2.5]!')
+
 const pillLabel = tw(
   'font-semibold [&_.tabler-icon-chevron-left]:-translate-x-[0.5px] [&_.tabler-icon-chevron-right]:translate-x-[0.5px]',
 )
@@ -264,11 +269,20 @@ export function PlayPause({
 }
 
 /**
- * Two to five options, one chosen: Fluid Functionalism's Tabs (36 px, like the buttons beside it),
- * its pill gliding to the chosen option and a fainter one following the pointer, the chosen
- * label in the text's ink and semibold. The speed under the A/B and the Pseudo Glass comparison's
- * Photo or Solid both use it. `legend` names the set for a screen reader.
+ * Two to five options, one chosen: Fluid Functionalism's Tabs drawn as a segmented control. A
+ * 36 px faint track, like the buttons beside it, holds 28 px options in its 4 px padding so their
+ * radii stay concentric, each as wide as the widest, so the chosen option's pill moves by its own
+ * width. The pill glides on `.smooth` and a fainter one follows the pointer (the site's springs,
+ * in tabs.tsx). The speed under the A/B and the Pseudo Glass comparison's Photo or Solid both use
+ * it. `legend` names the set for a screen reader.
  */
+// The track replaces Tabs' own outset (kept for a focus ring under its sideways scroll) with
+// 4 px of padding the ring fits in, and lays the options out as equal columns.
+const segmentedTrack = tw(
+  'm-0 grid h-9 w-fit max-w-full shrink-0 auto-cols-fr grid-flow-col gap-0 rounded-full bg-black/4 p-1 dark:bg-white/5',
+)
+const segmentedOption = tw('h-7 justify-center px-3 tabular-nums')
+
 export function Segmented<Value extends string>({
   legend,
   options,
@@ -289,7 +303,7 @@ export function Segmented<Value extends string>({
       aria-label={legend}
       selectedIndex={at}
       onSelect={(index) => onChange(options[index].value)}
-      className="w-fit shrink-0"
+      className={segmentedTrack}
     >
       {options.map((option, index) => (
         <TabsItem
@@ -298,7 +312,7 @@ export function Segmented<Value extends string>({
           label={option.label}
           data-cuelume-select
           data-cuelume-emphasis="subtle"
-          className="tabular-nums"
+          className={segmentedOption}
         />
       ))}
     </Tabs>

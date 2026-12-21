@@ -1,7 +1,7 @@
 'use client'
 
 import { Tabs as TabsPrimitive } from '@base-ui/react/tabs'
-import { motion, AnimatePresence } from 'motion/react'
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react'
 import {
   Children,
   useRef,
@@ -20,7 +20,7 @@ import { fontWeights } from '#/lib/font-weight'
 import type { IconComponent } from '#/lib/icon-context'
 import { useShape } from '#/lib/shape-context'
 import { SizeProvider, useSize, type SizeVariant } from '#/lib/size-context'
-import { spring } from '#/lib/springs'
+import { swiftui, toMotion } from '#/lib/transition'
 import { cn } from '#/lib/utils'
 
 interface TabsContextValue {
@@ -32,6 +32,16 @@ interface TabsContextValue {
 }
 
 const TabsContext = createContext<TabsContextValue | null>(null)
+
+// Local adaptation: the site's own motion (DESIGN.md) in place of FF's spring tiers. The chosen
+// tab's pill and the focus ring land in place on SwiftUI's `.smooth`, without bounce; the hover
+// pill trails the pointer on `.interactiveSpring`; the label that unfolds in activeLabel mode
+// lands on `.smooth`. Fades stay curves, 80 ms in and 60 ms out, as FF had them.
+const pillSpring = toMotion(swiftui.smooth)
+const hoverSpring = toMotion(swiftui.interactive)
+const fadeOut = { duration: 0.06, ease: 'easeOut' } as const
+// With reduced motion the pills jump to their tab rather than slide (DESIGN.md).
+const instant = { duration: 0 } as const
 
 function useTabs() {
   const ctx = useContext(TabsContext)
@@ -62,6 +72,9 @@ const Tabs = forwardRef<HTMLDivElement, TabsProps>(
     // the moment it runs.
     const isMouseInside = useRef(false)
     const shape = useShape()
+    const reduceMotion = useReducedMotion()
+    const pillMove = reduceMotion ? instant : pillSpring
+    const hoverMove = reduceMotion ? instant : hoverSpring
 
     const {
       activeIndex: hoveredIndex,
@@ -212,7 +225,7 @@ const Tabs = forwardRef<HTMLDivElement, TabsProps>(
                     opacity: 1,
                   }}
                   transition={{
-                    ...spring.moderate,
+                    ...pillMove,
                     opacity: { duration: 0.08 },
                   }}
                 />
@@ -238,9 +251,9 @@ const Tabs = forwardRef<HTMLDivElement, TabsProps>(
                       height: hoverRect.height,
                       opacity: 0.4,
                     }}
-                    exit={{ opacity: 0, transition: spring.fast.exit }}
+                    exit={{ opacity: 0, transition: fadeOut }}
                     transition={{
-                      ...spring.fast,
+                      ...hoverMove,
                       opacity: { duration: 0.08 },
                     }}
                   />
@@ -262,9 +275,9 @@ const Tabs = forwardRef<HTMLDivElement, TabsProps>(
                       width: focusRect.width + 4,
                       height: focusRect.height + 4,
                     }}
-                    exit={{ opacity: 0, transition: spring.fast.exit }}
+                    exit={{ opacity: 0, transition: fadeOut }}
                     transition={{
-                      ...spring.fast,
+                      ...pillMove,
                       opacity: { duration: 0.08 },
                     }}
                   />
@@ -415,7 +428,7 @@ const TabsItem = forwardRef<HTMLButtonElement, TabsItemProps>(
                 }}
                 exit={{ width: 0, opacity: 0, marginLeft: 0 }}
                 transition={{
-                  ...spring.fast,
+                  ...pillSpring,
                   opacity: { duration: 0.06 },
                 }}
               >

@@ -262,6 +262,28 @@ The site draws its icons from two sets, and picks by the icon, not by where it s
 
 Don't mix the two in one control: both icons a control swaps between come from the same set.
 
+### Weight: an icon matches its label
+
+An icon beside a label draws its strokes as thick as the label's stems, so the two read as one
+weight. A stroke is measured on screen, not in the icon's units: Tabler draws on a 24 grid, so
+its `strokeWidth` renders at `strokeWidth × size / 24` px, and FF's Button and Tabs pass their
+own (1.5, a 1 px line at 16 px), which is right only beside a light label.
+
+Allo's stems, measured at 13 px (they scale with the size):
+
+| Weight        | Stem at 13 px | Stem in em | Tabler `strokeWidth` at 16 px |
+| ------------- | ------------- | ---------- | ----------------------------- |
+| 400, regular  | 1.14 px       | 0.087      | 1.75                          |
+| 500, medium   | 1.38 px       | 0.106      | 2                             |
+| 600, semibold | 1.64 px       | 0.126      | 2.5                           |
+| 700, bold     | 1.89 px       | 0.146      | 2.75                          |
+
+So `strokeWidth = 24 × stem in em × font size / icon size`, rounded to the nearest quarter. The
+figures' buttons (`Pill` in `src/doohickeys/figures/kit.tsx`) set 13 px semibold labels beside
+16 px icons, at 2.5. Hold it on hover as well: FF thickens an icon under the pointer, but a label
+doesn't get bolder, so an icon that does would outweigh it. A Fill Duo icon's solid details
+follow the same rule where they are strokes; its filled body has no stroke to match.
+
 ### Swapping icons in place
 
 When a control's icon stands for its state and the state changes (the theme toggle's three
