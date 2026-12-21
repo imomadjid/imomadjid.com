@@ -225,7 +225,7 @@ export function Pill({
       data-cuelume-select
       data-cuelume-emphasis="subtle"
       onClick={onClick}
-      className={cn(pillLabel, icon && iconAsLabel)}
+      className={cn(pillLabel, (icon || iconOnly) && iconAsLabel)}
     >
       {children}
     </Button>
@@ -238,6 +238,7 @@ export function Pill({
 // An icon beside the label draws its strokes as thick as the label's stems (DESIGN.md, Icons):
 // Allo's semibold stems are 1.64 px at 13 px, and Tabler's 24 grid at 16 px takes 2.5 for 1.67 px.
 // Held there on hover too, over FF's thickening, since the label doesn't get bolder either.
+// An icon on its own, Replay's, is drawn the same, to sit with the semibold labels beside it.
 const iconAsLabel = tw('[&_svg]:stroke-[2.5]!')
 
 const pillLabel = tw(

@@ -1,6 +1,6 @@
 import { IconRefresh } from '@tabler/icons-react'
 import type { RefObject } from 'react'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 
 import {
   Figure,
@@ -142,6 +142,11 @@ function Pointer({ x, y }: { x: number; y: number }) {
   )
 }
 
+/** How far, in px, the pointer slips off the version wheel before its lines are fully red. */
+const slip = 8
+/** The lines stand this far out from the wheel's word, so they don't touch its ink. */
+const clear = 4
+
 /** Each half's name, plain, in its top left corner. */
 const tagClass = tw(
   'pointer-events-none absolute top-3 left-4 text-xs font-medium text-neutral-500 dark:text-neutral-400',
@@ -161,8 +166,14 @@ function Pane({ keep, t, widths }: { keep: 'middle' | 'pointer'; t: number; widt
   const pointerX = startLeft + toVersion(widths.tier) + widths.versions[0] / 2
   const left =
     keep === 'middle' ? middle - width / 2 : pointerX - toVersion(widths.tier) - versionWidth / 2
-  const origin = keep === 'middle' ? left + width / 2 : pointerX
   const top = rowMiddle - popover.height / 2
+  // The version wheel's sides, which its lines follow. Once the pointer is off the wheel, on the
+  // tier beside it, the lines turn red: a scroll there would now turn the wrong wheel.
+  const wheelLeft = left + toVersion(widths.tier)
+  const wheelRight = wheelLeft + versionWidth
+  const off = Math.max(wheelLeft - pointerX, pointerX - wheelRight, 0)
+  const miss = Math.round(Math.min(1, off / slip) * 100)
+  const fade = useId()
   return (
     <div className="relative" style={{ width: paneWidth, height: paneHeight }}>
       <span
@@ -222,15 +233,54 @@ function Pane({ keep, t, widths }: { keep: 'middle' | 'pointer'; t: number; widt
           />
         </svg>
       )}
-      {/* The point the popover keeps where it is. */}
-      <span
+      {/* The version wheel's sides, the pane's full height and fading out at its top and bottom:
+          blue while the pointer is on the wheel, red once the wheel has moved out from under it. */}
+      <svg
         aria-hidden="true"
         className={cn(
-          'absolute size-2.5 -translate-1/2 rounded-full bg-current shadow-[0_0_0_2px_white] dark:shadow-[0_0_0_2px_var(--color-neutral-700)]',
+          'absolute overflow-visible [--miss:var(--color-red-500)] dark:[--miss:var(--color-red-400)]',
           guide,
         )}
-        style={{ left: origin, top: top + popover.height - 10 }}
-      />
+        style={{ left: 0, top: 0 }}
+        width={paneWidth}
+        height={paneHeight}
+      >
+        <defs>
+          <linearGradient id={`${fade}-ramp`} x1={0} y1={0} x2={0} y2={1}>
+            <stop offset={0} stopColor="white" stopOpacity={0} />
+            <stop offset={0.3} stopColor="white" />
+            <stop offset={0.7} stopColor="white" />
+            <stop offset={1} stopColor="white" stopOpacity={0} />
+          </linearGradient>
+          <mask
+            id={fade}
+            maskUnits="userSpaceOnUse"
+            x={0}
+            y={0}
+            width={paneWidth}
+            height={paneHeight}
+          >
+            <rect width={paneWidth} height={paneHeight} fill={`url(#${fade}-ramp)`} />
+          </mask>
+        </defs>
+        <g
+          mask={`url(#${fade})`}
+          style={{ color: `color-mix(in oklab, currentColor, var(--miss) ${miss}%)` }}
+        >
+          {[wheelLeft - clear, wheelRight + clear].map((x, side) => (
+            <line
+              key={side}
+              x1={x}
+              x2={x}
+              y1={0}
+              y2={paneHeight}
+              stroke="currentColor"
+              strokeWidth={1.5}
+              strokeLinecap="round"
+            />
+          ))}
+        </g>
+      </svg>
       <Pointer x={pointerX} y={rowMiddle + 4} />
     </div>
   )
@@ -292,8 +342,8 @@ export function WidthFigure() {
       }
       controls={
         <>
-          <Pill onClick={clock.replay} icon={IconRefresh}>
-            Replay
+          <Pill onClick={clock.replay} label="Replay">
+            <IconRefresh aria-hidden="true" />
           </Pill>
           <Segmented legend="Speed" options={speeds} value={speed} onChange={setSpeed} />
         </>
