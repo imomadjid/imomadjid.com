@@ -16,7 +16,7 @@ const names = new Map<string, Effort>(known)
 const joined = (text: string) => text.replace(/\b(?:extra|x)[\s_-]?high\b/gi, 'xhigh')
 
 /** A level's name on the wheel. */
-export const effortOf = (word: string | null | undefined): Effort | undefined =>
+export const levelOf = (word: string | null | undefined): Effort | undefined =>
   word ? names.get(joined(word).trim().toLowerCase()) : undefined
 
 /**
@@ -53,7 +53,7 @@ export function cellSays(cell: string): Said {
   const marked = parts.find((part) => /\(default\)/i.test(part))
   return {
     efforts: efforts.length > 0 ? efforts : undefined,
-    effort: effortOf(marked?.replace(/\s*\(.*$/, '')),
+    effort: levelOf(marked?.replace(/\s*\(.*$/, '')),
   }
 }
 
@@ -74,7 +74,7 @@ export function proseSays(page: string): Said {
     const words = Array.from(sentence.matchAll(/\b[a-z]+\b/gi), ([word]) => word.toLowerCase())
     const efforts = effortsOf(words.filter((word) => names.has(word)))
     if (efforts.length < 2) continue
-    return { efforts, effort: effortOf(/\b(\w+) \(default\)/i.exec(sentence)?.[1]) }
+    return { efforts, effort: levelOf(/\b(\w+) \(default\)/i.exec(sentence)?.[1]) }
   }
   return {}
 }

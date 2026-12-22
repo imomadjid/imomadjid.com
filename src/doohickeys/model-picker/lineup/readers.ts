@@ -5,7 +5,7 @@
  */
 import type { Effort, LabId } from '#/doohickeys/model-picker/models'
 
-import { cellSays, effortOf } from './efforts'
+import { cellSays, levelOf } from './efforts'
 import type { Said } from './efforts'
 import { columnOf, itemsIn, plain, tablesOf } from './markdown'
 import type { Table } from './markdown'
@@ -68,8 +68,8 @@ export function claudeRoster(page: string): Roster | undefined {
 export function claudeDefaults(page: string): ((name: Name) => Effort | undefined) | undefined {
   const text = page.replace(/[`*](?=\w)|(?<=\w)[`*]/g, '')
   const lead = /models? default to (\w+)\b[^\n]*\n+((?:\s*[-*+•]\s+.+\n)+)/i.exec(text)
-  const rest = effortOf(/every other\b.*?\bdefaults? to (\w+)/i.exec(plain(text))?.[1])
-  const effort = effortOf(lead?.[1])
+  const rest = levelOf(/every other\b.*?\bdefaults? to (\w+)/i.exec(plain(text))?.[1])
+  const effort = levelOf(lead?.[1])
   if (!lead || !effort || !rest) return undefined
   const listed = new Set<string>()
   for (const { text: item } of itemsIn(lead[2])) {
@@ -112,7 +112,7 @@ export function levelsRoster(lab: LabId, page: string): Roster | undefined {
       .map(cellSays)
       .find(({ efforts }) => (efforts?.length ?? 0) > 1)
     const cell = byDefault < 0 ? '' : (row.at(byDefault) ?? '')
-    const effort = said?.effort ?? effortOf(/\((.+)\)/.exec(cell)?.[1] ?? cell)
+    const effort = said?.effort ?? levelOf(/\((.+)\)/.exec(cell)?.[1] ?? cell)
     // A model whose thinking is off unless asked for has no level to rest on.
     if (said?.efforts && effort) models.push({ ...name, efforts: said.efforts, effort })
   }
@@ -171,7 +171,7 @@ export function startIn(lab: LabId, page: string, models: readonly Name[]): Name
 }
 
 /** Where `text` has `word` whole: "gpt-6" isn't in "gpt-6.2" or "gpt-6 sol". */
-function at(text: string, word: string) {
+export function at(text: string, word: string) {
   for (let from = text.indexOf(word); from >= 0; from = text.indexOf(word, from + 1))
     if (
       !/^[\w.-]*\w/.test(text.slice(from + word.length)) ||

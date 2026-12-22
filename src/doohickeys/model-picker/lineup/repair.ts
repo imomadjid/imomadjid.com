@@ -10,10 +10,11 @@
  */
 import type { LabId } from '#/doohickeys/model-picker/models'
 
-import { effortOf, effortsOf } from './efforts'
+import { levelOf, effortsOf } from './efforts'
 import { plain } from './markdown'
 import { families, keyOf, nameOf } from './names'
-import { spellingsOf } from './readers'
+import type { Name } from './names'
+import { at, spellingsOf } from './readers'
 import type { Found, Roster } from './readers'
 
 const segments = (url: string) =>
@@ -57,8 +58,8 @@ type Chat = {
   reasoning_effort: 'low'
 }
 
-/** Tried in turn, so one of them being retired doesn't end the repairs. */
-const readers = ['@cf/zai-org/glm-4.7-flash', '@cf/openai/gpt-oss-20b'] as const
+/** Tried in turn, the one that read the labs' pages best first, so one of them being retired doesn't end the repairs. */
+const readers = ['@cf/openai/gpt-oss-20b', '@cf/zai-org/glm-4.7-flash'] as const
 
 export type Row = {
   model?: string | null
@@ -101,11 +102,24 @@ function rowsOf(answer: Answer): readonly Row[] {
   })
 }
 
+const over = /deprecat|retire|shut|sunset|discontinu/
+
 const refuses = /\b(?:rejects?|not|can(?:no|['’])t|without|except)\b|n['’]t\b/i
 
 /** The rows the page itself bears out, as a roster. */
 export function checked(lab: LabId, page: string, rows: readonly Row[]): Roster | undefined {
   const source = plain(page).toLowerCase()
+  const lines = page.split('\n').map((line) =>
+    plain(line)
+      .toLowerCase()
+      .replace(/-\d{8}\b/g, ''),
+  )
+  /** Whether a line that opens with this model says it's on its way out: a row can't overrule it. */
+  const isOver = (name: Name) =>
+    lines.some(
+      (line) =>
+        over.test(line) && spellingsOf(lab, name).some((word) => at(line.slice(0, 80), word) < 24),
+    )
   const models: Found[] = []
   const gone: string[] = []
   for (const row of rows) {
@@ -114,19 +128,20 @@ export function checked(lab: LabId, page: string, rows: readonly Row[]): Roster 
     if (!name || quote.length < 8 || quote.length > 600 || !source.includes(quote)) continue
     if (!spellingsOf(lab, name).some((spelled) => quote.includes(spelled))) continue
     if (row.state === 'deprecated') {
-      if (/deprecat|retire|shut|sunset|discontinu/.test(quote)) gone.push(keyOf(name))
+      if (over.test(quote)) gone.push(keyOf(name))
       continue
     }
+    if (isOver(name)) continue
     const words = [...(row.levels ?? []), row.default ?? ''].filter(Boolean)
     const borne = words.every((word) => {
-      const level = effortOf(word)
+      const level = levelOf(word)
       return (
         level &&
         new RegExp(`\\b${level === 'Extra high' ? '(?:x|extra )high' : level}\\b`, 'i').test(quote)
       )
     })
     const efforts = effortsOf(row.levels ?? [])
-    const effort = effortOf(row.default)
+    const effort = levelOf(row.default)
     const sound = borne && !refuses.test(quote)
     models.push({
       ...name,
@@ -138,7 +153,7 @@ export function checked(lab: LabId, page: string, rows: readonly Row[]): Roster 
 }
 
 /** What a language model made of a page, and how each one tried went. */
-export type Reading = { roster?: Roster; tried: readonly string[] }
+type ModelReading = { roster?: Roster; tried: readonly string[] }
 
 /** The longest one is waited for, in milliseconds. */
 const patience = 45_000
@@ -176,7 +191,7 @@ async function ask(ai: Ai, model: string, lab: LabId, page: string) {
 }
 
 /** Has a language model read `page`: no roster if none can, or nothing it says holds up. */
-export async function readByModel(ai: Ai, lab: LabId, page: string): Promise<Reading> {
+export async function readByModel(ai: Ai, lab: LabId, page: string): Promise<ModelReading> {
   const tried: string[] = []
   for (const model of readers) {
     const { roster, told } = await ask(ai, model, lab, page)

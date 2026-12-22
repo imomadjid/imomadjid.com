@@ -186,8 +186,18 @@ export function settle(record: LabRecord, reading: Reading, now: number): LabRec
     next.push({ tier: name.tier, version: { name: name.version, efforts, effort } })
     delete waiting[`add ${keyOf(name)}`]
   }
+  /** Whether `name` is newer than every version of its tier shown, or of the lab for a new tier. */
+  const newer = ({ tier, version }: Name) => {
+    const mates = next.filter((model) => model.tier === tier)
+    return (mates.length > 0 ? mates : next).every(
+      (model) => !model.version.name || newestFirst(version, model.version.name) < 0,
+    )
+  }
   for (const model of offered) {
-    if (has(model) || (repaired && !listed(model))) continue
+    if (has(model)) continue
+    // A language model takes retired models for current ones, and the feed resells some of them, so
+    // the two agreeing is only enough for a newer one.
+    if (repaired && !(listed(model) && newer(model))) continue
     add(
       model,
       { ...said(model), ...(model.efforts && { efforts: model.efforts, effort: model.effort }) },
@@ -197,11 +207,7 @@ export function settle(record: LabRecord, reading: Reading, now: number): LabRec
   // Docs that can't be read for days: the feed may add a newer version of a tier already shown.
   if (!roster && now - record.readAt > 2 * day)
     for (const name of feed ?? []) {
-      const [newest] = next
-        .filter((model) => model.tier === name.tier)
-        .map((model) => model.version.name)
-        .sort(newestFirst)
-      if (!newest || !name.version || newestFirst(name.version, newest) >= 0) continue
+      if (!next.some(({ tier }) => tier === name.tier) || !name.version || !newer(name)) continue
       if (name.efforts && name.effort && hold(`feed ${keyOf(name)}`).for >= day)
         add(name, {}, Infinity)
     }

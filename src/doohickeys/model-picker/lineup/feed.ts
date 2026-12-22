@@ -5,7 +5,7 @@
  */
 import type { LabId } from '#/doohickeys/model-picker/models'
 
-import { effortOf, effortsOf } from './efforts'
+import { levelOf, effortsOf } from './efforts'
 import type { Said } from './efforts'
 import { nameOf } from './names'
 import type { Name } from './names'
@@ -48,7 +48,7 @@ function listed(answer: OpenRouter, lab: LabId): Listed[] {
     found.set(`${name.tier} ${name.version}`, {
       ...name,
       efforts: efforts.length > 0 ? efforts : undefined,
-      effort: effortOf(reasoning?.default_effort),
+      effort: levelOf(reasoning?.default_effort),
     })
   }
   return [...found.values()]

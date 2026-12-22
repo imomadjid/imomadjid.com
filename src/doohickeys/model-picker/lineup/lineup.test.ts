@@ -485,6 +485,39 @@ void group('a language model’s reading', () => {
     assert.equal(tried.length, 2)
   })
 
+  // Both models did this with Anthropic's page, and OpenRouter still sells Opus 4.1.
+  void test('can’t bring back a retired model by calling it current', async () => {
+    const quote = 'claude-opus-4-1-20250805 | Retired | June 5, 2026 | August 5, 2026'
+    const kept = 'claude-opus-4-8 | Active | N/A'
+    const roster = checked('claude', fixture('claude-deprecations.md'), [
+      row('claude-opus-4-1-20250805', [], '', quote),
+      row('claude-opus-4-1-20250805', [], '', 'claude-opus-4-1-20250805'),
+      row('claude-opus-4-8', [], '', kept),
+    ])
+    assert.deepEqual(
+      roster?.models.map(({ version }) => version),
+      ['4.8'],
+    )
+
+    // Nor where the page doesn't say it's retired.
+    const older = 'Claude Opus 4.1 is one of our models.'
+    const newer = 'Claude Opus 5.7 is one of our models.'
+    const it = world({
+      ai: {
+        run: async () => ({
+          response: { rows: [row('Opus 4.1', [], '', older), row('Opus 5.7', [], '', newer)] },
+        }),
+      },
+    })
+    await it.pass(day)
+    it.web.set(urls.claude, `${older}\n\n${newer}`)
+    edit(it.web, urls.feed, (feed) => feed.replaceAll('claude-opus-5.6', 'claude-opus-5.7'))
+    const labs = await it.pass(20 * day)
+    assert.ok(has(labs, 'claude', 'Opus 5.7'))
+    assert.ok(has(labs, 'claude', 'Opus 4.8'))
+    assert.ok(!has(labs, 'claude', 'Opus 4.1'))
+  })
+
   void test('is asked four times a day at most when nothing comes of it', async () => {
     let calls = 0
     const it = world({

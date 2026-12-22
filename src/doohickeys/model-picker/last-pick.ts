@@ -125,7 +125,7 @@ export function holdLineup() {
 }
 
 /** Takes up a lineup as soon as no picker is open, and keeps it for this browser's next visit. */
-export function offerLineup(lineup: Lineup) {
+function offerLineup(lineup: Lineup) {
   store(lineupKey, JSON.stringify({ labs: lineup }))
   store(movedKey, describe(firstOf(lineup)) === describe(firstPick) ? null : '1')
   waiting = lineup

@@ -34,7 +34,6 @@ export class ModelLineup extends DurableObject<Env> {
     return this.keeper.rehearse(id, Date.now())
   }
 
-  // fallow-ignore-next-line unused-class-member
   async alarm() {
     try {
       await this.keeper.run(Date.now())
