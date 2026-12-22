@@ -33,6 +33,7 @@ import { decodedImage, decodedNow } from '#/lib/gallery-images'
 import { masonryColumns, tileCells } from '#/lib/gallery-masonry'
 import type { PhotoZoomTuning } from '#/lib/gallery-photo-zoom'
 import type { GalleryTuning } from '#/lib/gallery-settings'
+import { holdLight } from '#/lib/light-hold'
 import type { LiveGlassSource } from '#/lib/live-glass-source'
 import { fullScaleRect, recedeClass } from '#/lib/page-recede'
 import { SEE_MORE_CELL_RADIUS, seeMoreCellRect, seeMoreRestZoom } from '#/lib/see-more-grid'
@@ -231,6 +232,10 @@ export function useSeeMoreOverlay({
     releasePage.current = null
   }
   useLayoutEffect(() => letPageGo, [])
+
+  // The light's drift holds still behind the open overlay, until its close starts (light-hold.ts).
+  const landed = shown?.phase === 'open'
+  useLayoutEffect(() => (landed ? holdLight() : undefined), [landed])
 
   // The tile stays empty while its photos are out, in flight or in the overlay.
   const tileLifted = shown?.lifted ?? false

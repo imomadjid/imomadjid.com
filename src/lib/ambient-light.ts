@@ -3,10 +3,12 @@ import { effect, frame, init, sampler, surface, target, timer } from 'vgpu'
 import lightingSource from '#/shaders/ambient-light.wgsl'
 import surfaceSource from '#/shaders/ambient-surface.wgsl'
 
+import { skipsFrame } from './ambient-pace'
 import type { AmbientSettings } from './ambient-settings'
 import { smoothStep, transitionTiming, transitionValue } from './ambient-transition'
 import { createTiltTracker } from './device-tilt'
 import { lightFrame, lightOverscan } from './light-frame'
+import { lightHeld, onLightHold } from './light-hold'
 import { onPageCover, pageCovered } from './page-cover'
 import { glowBackdrop } from './sunlit-backdrop'
 import { anchorShadow, canopies, sunSource } from './sunlit-geometry'
@@ -74,6 +76,8 @@ export async function startAmbient(
     let ready = false
     let lastTime = 0
     let ambientTime = 0
+    // Whether the next frame has more to draw than the leaves' drift, so its pace isn't capped.
+    let lively = false
     let transitionTime = 0
     let night = isDark()
     let from = night
@@ -264,9 +268,15 @@ export async function startAmbient(
     // An open doohickey's backdrop covers the whole page once it has landed, so the light stops
     // with it (page-cover.ts): two full-viewport passes a frame for nothing on screen. Its time is
     // kept, so the leaves carry on from where they were as a close starts.
-    function wake() {
+    function schedule() {
       if (disposed || !ready || document.hidden || pageCovered() || frameId) return
       frameId = requestAnimationFrame(draw)
+    }
+
+    // Draws the next frame for something new, a frame of the drift already pending included.
+    function wake() {
+      lively = true
+      schedule()
     }
 
     function readTheme() {
@@ -364,6 +374,13 @@ export async function startAmbient(
         lastTime = 0
         return
       }
+      // Leaves the state alone, lastTime included, so the next frame's delta covers this one.
+      if (lastTime && skipsFrame(now - lastTime, lively)) {
+        schedule()
+        return
+      }
+      lively = false
+      const held = lightHeld()
       const delta = lastTime ? Math.min((now - lastTime) / 1000, 0.1) : 0
       if (profiling && lastTime) {
         frameSamples.push(now - lastTime)
@@ -387,7 +404,7 @@ export async function startAmbient(
         surfaceColor = toSurface.map((channel, index) =>
           transitionValue(fromSurface[index], channel, transitionTime, duration, easing),
         )
-        ambientTime += delta * settings.foliage.speed
+        if (!held) ambientTime += delta * settings.foliage.speed
       }
       if (still || settings.breeze.strength === 0) {
         gust.reset()
@@ -400,7 +417,9 @@ export async function startAmbient(
       const aimFollow = still ? 1 : 1 - Math.exp(-delta * (pointerActive ? 5 : 2.5))
       aimX += (targetX - aimX) * aimFollow
       aimY += (targetY - aimY) * aimFollow
-      tilt = tiltTracker.step(delta, settings.phoneTilt, tiltAllowed())
+      // A phone in the hand never keeps still, so tilt waits behind a dialog, or the wand would
+      // follow it and ask for frames without end.
+      if (!held) tilt = tiltTracker.step(delta, settings.phoneTilt, tiltAllowed())
       const tiltMoving = tiltTracker.moving()
       const aimMoving = Math.hypot(targetX - aimX, targetY - aimY) > 0.0001
       if (!aimMoving) {
@@ -470,18 +489,24 @@ export async function startAmbient(
       }
       const moving =
         settings.foliage.speed > 0 && settings.foliage.movement > 0 && settings.foliage.density > 0
-      const gustMoving = gust.moving()
-      if (
-        !still &&
-        (moving || gustMoving || aimMoving || tiltMoving || night !== to || entrance > 0)
-      )
-        wake()
-      else lastTime = 0
+      const answering = gust.moving() || aimMoving || tiltMoving
+      const changing = night !== to || entrance > 0
+      // Behind a dialog (light-hold.ts) only a theme change and the entrance play on. The leaves,
+      // and a gust or the aim still settling, carry on from where they were once it closes.
+      if (!still && (changing || (!held && (moving || answering)))) {
+        lively ||= changing || answering
+        schedule()
+      } else lastTime = 0
     }
 
     const themeObserver = new MutationObserver(readTheme)
     cleanups.push(() => themeObserver.disconnect())
     cleanups.push(onPageCover(wake))
+    cleanups.push(
+      onLightHold(() => {
+        if (!lightHeld()) wake()
+      }),
+    )
     themeObserver.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ['class'],
@@ -505,7 +530,7 @@ export async function startAmbient(
     reducedMotion.addEventListener('change', wake, options)
     watchTilt(
       (up) => {
-        if (tiltTracker.read(up, tiltAllowed())) wake()
+        if (tiltTracker.read(up, tiltAllowed()) && !lightHeld()) wake()
       },
       () => tiltTracker.reset(),
       listeners.signal,

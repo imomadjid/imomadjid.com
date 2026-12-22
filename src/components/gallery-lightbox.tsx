@@ -24,6 +24,7 @@ import {
 import type { Rect } from '#/lib/gallery-flight-geometry'
 import { decodedImage, decodedNow } from '#/lib/gallery-images'
 import type { GalleryTuning } from '#/lib/gallery-settings'
+import { holdLight } from '#/lib/light-hold'
 import { useMediaQuery } from '#/lib/media-query'
 import { fullScaleRect, revealReceded } from '#/lib/page-recede'
 import { FLIGHT_PHOTO_SIZE, prepareMips, wholePhotoPlan } from '#/lib/photo-mips'
@@ -652,6 +653,10 @@ export function useGalleryLightbox(
     transitions.frame.duration,
     transitions.reveal.duration,
   )
+
+  // The light's drift holds still behind the open photo, until its close starts (light-hold.ts).
+  const landed = shown?.phase === 'open'
+  useLayoutEffect(() => (landed ? holdLight() : undefined), [landed])
 
   // The photo has lifted out of its tile or grid cell while the flight or the full-screen view
   // shows it: `data-lifted` hides the tile (data-lifted:invisible), before paint, in the commit
