@@ -111,6 +111,12 @@ fn leafCoverage(uv: vec2f, lod: f32) -> f32 {
   return textureSampleLevel(foliage, linearSampler, uv, lod).r * select(0.0, 1.0, inside);
 }
 
+// Whether a disc of texture coordinates can touch the canopy's texture, which covers 0 to 1. Its
+// bounding square stands in for the disc.
+fn reachesCanopy(center: vec2f, radius: f32) -> bool {
+  return all(center + radius >= vec2f(0.0)) && all(center - radius <= vec2f(1.0));
+}
+
 @fragment
 fn fs_main(@location(0) canvasUv: vec2f) -> @location(0) vec4f {
   let uv = vec2f(canvasUv.x, params.viewTop + canvasUv.y * params.viewSpan);
@@ -200,6 +206,24 @@ fn fs_main(@location(0) canvasUv: vec2f) -> @location(0) vec4f {
   let wandAcross = vec2f(wandDown.y, -wandDown.x);
   let wandCenter = planeHit(wall, centerRay, wandOrigin, planeNormal).xy;
   let wandPixel = max(fwidth(wandCenter.x), 0.0005);
+  // What each caster can shade, so the loop skips the ones that cannot touch this pixel. The
+  // bounds are exact, not estimates: every emitter sample shares the sun's depth and these casters
+  // lie parallel to the wall, so a sample at disk * r meets the plane at depth z exactly
+  // disk * r * z / source.z from the centre ray's hit, and swinging a branch keeps lengths. Each
+  // radius is padded by 0.001 for rounding. ambient-light.test.ts replaces the three booleans.
+  let nearReach = foliageRadius * (nearOrigin.z / source.z) / nearSize + 0.001;
+  let farReach = foliageRadius * (farOrigin.z / source.z) / farSize + 0.001;
+  let nearReaches = reachesCanopy(branchAnchor + nearSwing * (nearCenter - branchAnchor) + nearWind, nearReach);
+  let farReaches = reachesCanopy(branchAnchor + farSwing * (farCenter - branchAnchor) + farWind, farReach);
+  // The wand shades within its body, at its widest, or within the hook's wire, which has no upper end.
+  let wandReach = sourceRadius * (wandOrigin.z / source.z) + wandPixel + 0.001;
+  let wandOffset = wandCenter - wandOrigin.xy;
+  let wandAlong = dot(wandOffset, wandDown);
+  let wireOffset = wandOffset - wandDown * params.wandHang;
+  let wandReaches = params.wandRadius > 0.0 && params.wandOpacity > 0.0
+    && ((abs(dot(wandOffset, wandAcross)) <= max(params.wandTipWidth, params.wandRadius) + wandReach
+        && wandAlong >= params.wandTipStart - wandReach && wandAlong <= params.wandLength + wandReach)
+      || (abs(wireOffset.x) <= params.wandRadius * 0.2 + wandReach && wireOffset.y <= wandReach));
   var visibleEnergy = 0.0;
   var incidentEnergy = 0.0;
   // Stable disk quadrature: no random grain, temporal noise, or screen-space blur.
@@ -220,38 +244,47 @@ fn fs_main(@location(0) canvasUv: vec2f) -> @location(0) vec4f {
       params.railWidth * 0.5 + railPixelWidth, railDistance))
       * select(0.0, 1.0, params.railWidth > 0.0);
     let blindTransmission = select(1.0, throughGap * (1.0 - railCoverage), withinBlinds);
-    let wandLocal = planeHit(wall, ray, wandOrigin, planeNormal).xy - wandOrigin.xy;
-    let along = dot(wandLocal, wandDown);
-    let across = abs(dot(wandLocal, wandAcross));
-    let wandPresent = select(0.0, params.wandOpacity, params.wandRadius > 0.0);
-    let wandWidth = mix(params.wandTipWidth, params.wandRadius,
-      smoothstep(params.wandTaperStart, params.wandRodStart, along));
-    // A box with rounded top corners, from the top of the tip to the end of the rod.
-    let corner = min(params.wandTipCorner, wandWidth);
-    let cornerOffset = vec2f(across - (wandWidth - corner), params.wandTipStart + corner - along);
-    let bodyDistance = max(length(max(cornerOffset, vec2f(0.0)))
-      + min(max(cornerOffset.x, cornerOffset.y), 0.0) - corner, along - params.wandLength);
-    // The hole is an ellipse that closes to a slit as the flat tip turns edge-on.
-    let holeSize = max(vec2f(params.wandHoleWidth, params.wandHoleHeight), vec2f(0.00001));
-    let holeDistance = (length(vec2f(across, along - params.wandHoleY) / holeSize) - 1.0)
-      * min(holeSize.x, holeSize.y);
-    let bodyCoverage = (1.0 - smoothstep(-wandPixel, wandPixel, max(bodyDistance, -holeDistance)))
-      * wandPresent;
-    let wire = wandLocal - wandDown * params.wandHang;
-    let wireWidth = params.wandRadius * 0.2;
-    let wireCoverage = (1.0 - smoothstep(wireWidth - wandPixel, wireWidth + wandPixel, abs(wire.x)))
-      * select(0.0, 1.0, wire.y < 0.0) * wandPresent;
-    let acrylicOpacity = mix(0.18, 0.78, smoothstep(0.1, 0.85, across / max(wandWidth, 0.0001)));
-    let wandTransmission = (1.0 - bodyCoverage * acrylicOpacity) * (1.0 - wireCoverage);
+    var wandTransmission = 1.0;
+    if (wandReaches) {
+      let wandLocal = planeHit(wall, ray, wandOrigin, planeNormal).xy - wandOrigin.xy;
+      let along = dot(wandLocal, wandDown);
+      let across = abs(dot(wandLocal, wandAcross));
+      let wandPresent = select(0.0, params.wandOpacity, params.wandRadius > 0.0);
+      let wandWidth = mix(params.wandTipWidth, params.wandRadius,
+        smoothstep(params.wandTaperStart, params.wandRodStart, along));
+      // A box with rounded top corners, from the top of the tip to the end of the rod.
+      let corner = min(params.wandTipCorner, wandWidth);
+      let cornerOffset = vec2f(across - (wandWidth - corner), params.wandTipStart + corner - along);
+      let bodyDistance = max(length(max(cornerOffset, vec2f(0.0)))
+        + min(max(cornerOffset.x, cornerOffset.y), 0.0) - corner, along - params.wandLength);
+      // The hole is an ellipse that closes to a slit as the flat tip turns edge-on.
+      let holeSize = max(vec2f(params.wandHoleWidth, params.wandHoleHeight), vec2f(0.00001));
+      let holeDistance = (length(vec2f(across, along - params.wandHoleY) / holeSize) - 1.0)
+        * min(holeSize.x, holeSize.y);
+      let bodyCoverage = (1.0 - smoothstep(-wandPixel, wandPixel, max(bodyDistance, -holeDistance)))
+        * wandPresent;
+      let wire = wandLocal - wandDown * params.wandHang;
+      let wireWidth = params.wandRadius * 0.2;
+      let wireCoverage = (1.0 - smoothstep(wireWidth - wandPixel, wireWidth + wandPixel, abs(wire.x)))
+        * select(0.0, 1.0, wire.y < 0.0) * wandPresent;
+      let acrylicOpacity = mix(0.18, 0.78, smoothstep(0.1, 0.85, across / max(wandWidth, 0.0001)));
+      wandTransmission = (1.0 - bodyCoverage * acrylicOpacity) * (1.0 - wireCoverage);
+    }
     let foliageRay = source + vec3f(disk * foliageRadius, 0.0) - wall;
-    let nearUv = branchAnchor + nearSwing * ((planeHit(wall, foliageRay, nearOrigin, planeNormal).xy
-      - nearOrigin.xy) / nearSize - branchAnchor) + nearWind;
-    let farUv = branchAnchor + farSwing * ((planeHit(wall, foliageRay, farOrigin, planeNormal).xy
-      - farOrigin.xy) / farSize - branchAnchor) + farWind;
-    let transmission = blindTransmission * wandTransmission
-      * (1.0 - min(1.0, leafCoverage(nearUv, nearLod) * params.density * 1.12 * (1.0 - nearFlicker)))
-      * (1.0 - min(1.0, leafCoverage(farUv, farLod) * params.density * mix(0.75, 1.5, params.night)
-        * (1.0 - farFlicker)));
+    var nearTransmission = 1.0;
+    if (nearReaches) {
+      let nearUv = branchAnchor + nearSwing * ((planeHit(wall, foliageRay, nearOrigin, planeNormal).xy
+        - nearOrigin.xy) / nearSize - branchAnchor) + nearWind;
+      nearTransmission = 1.0 - min(1.0, leafCoverage(nearUv, nearLod) * params.density * 1.12 * (1.0 - nearFlicker));
+    }
+    var farTransmission = 1.0;
+    if (farReaches) {
+      let farUv = branchAnchor + farSwing * ((planeHit(wall, foliageRay, farOrigin, planeNormal).xy
+        - farOrigin.xy) / farSize - branchAnchor) + farWind;
+      farTransmission = 1.0 - min(1.0, leafCoverage(farUv, farLod) * params.density * mix(0.75, 1.5, params.night)
+        * (1.0 - farFlicker));
+    }
+    let transmission = blindTransmission * wandTransmission * nearTransmission * farTransmission;
     // Lambert cosine and inverse-square falloff weight the finite emitter.
     let distanceSquared = dot(ray, ray);
     let outgoing = -normalize(ray);
