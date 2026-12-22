@@ -20,7 +20,7 @@ import type { LabRecord } from './settle'
 const minute = 60_000
 const hour = 60 * minute
 /** Between rounds, and between the steps of one. */
-export const round = 12 * hour
+const round = 12 * hour
 const step = 5000
 /** Late enough that the alarm must have been lost. */
 const late = 2 * hour

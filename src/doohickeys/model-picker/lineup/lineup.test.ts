@@ -465,14 +465,15 @@ void group('a language model’s reading', () => {
     assert.equal((await it.status()).pages['grok roster'].state, 'repaired')
   })
 
-  void test('may wrap its answer in talk, and the second is asked if the first fails', async () => {
+  void test('may wrap its answer in talk or write a row badly, and the second is asked if the first fails', async () => {
     const rows = [row('Grok 5', ['low', 'medium', 'high'], 'high', first)]
     let calls = 0
     const ai: Ai = {
       run: async () => {
         calls += 1
         if (calls === 1) throw new Error('retired')
-        const content = `Here it is:\n\`\`\`json\n${JSON.stringify({ rows })}\n\`\`\``
+        const broken = '{"model":"Grok 8","quote":"says "so" itself"}'
+        const content = `Here it is:\n{"rows":[${broken},${JSON.stringify(rows[0])}]}`
         return { choices: [{ message: { content } }] }
       },
     }
