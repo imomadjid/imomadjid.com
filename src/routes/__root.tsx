@@ -31,7 +31,7 @@ export const Route = createRootRoute({
       { rel: 'stylesheet', href: appCss },
       {
         rel: 'preload',
-        href: '/fonts/allo/AlloVariableFriendly.woff2',
+        href: '/fonts/allo/AlloFriendly-core.woff2',
         as: 'font',
         type: 'font/woff2',
         crossOrigin: 'anonymous',
