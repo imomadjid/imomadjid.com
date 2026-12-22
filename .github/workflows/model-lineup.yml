@@ -1,0 +1,80 @@
+# Checks the Model Picker's lineup against what the labs offer (tools/model-lineup) and opens a PR
+# to dev with what has changed. GitHub runs a schedule from the default branch's copy of this file.
+name: Model lineup
+
+on:
+  schedule:
+    - cron: '23 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency: model-lineup
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  BRANCH: chore/model-lineup
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # An open PR may have edits of its own on it, so it is left alone until it's merged or closed.
+      - name: Look for an open PR
+        id: open
+        run: echo "count=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --state open --json number --jq length)" >> "$GITHUB_OUTPUT"
+      - if: steps.open.outputs.count == '0'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: dev
+      - if: steps.open.outputs.count == '0'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .node-version
+      - if: steps.open.outputs.count == '0'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: '1.4.5'
+      - name: Install dependencies
+        if: steps.open.outputs.count == '0'
+        run: bun install --frozen-lockfile
+      - name: Check the lineup
+        if: steps.open.outputs.count == '0'
+        id: lineup
+        continue-on-error: true
+        run: |
+          status=0
+          bun tools/model-lineup/check.ts "$RUNNER_TEMP/report.md" || status=$?
+          if [ -f "$RUNNER_TEMP/report.md" ]; then cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"; fi
+          bunx vp fmt --write src/doohickeys/model-picker/models.ts tools/model-lineup/reviewed.json
+          if ! git diff --quiet; then echo "changed=true" >> "$GITHUB_OUTPUT"; fi
+          exit $status
+      # A PR opened with the workflow's own token doesn't start the deploy workflow's checks.
+      - name: Check formatting, lint, types and tests
+        if: steps.lineup.outputs.changed == 'true'
+        id: verify
+        continue-on-error: true
+        run: |
+          bun run check
+          bun test src/doohickeys src/dev tools/model-lineup
+      - name: Open a PR
+        if: steps.lineup.outputs.changed == 'true'
+        env:
+          VERIFIED: ${{ steps.verify.outcome }}
+          LEFTHOOK: '0'
+        run: |
+          git config user.name "$(git log -1 --format=%an)"
+          git config user.email "$(git log -1 --format=%ae)"
+          git switch -c "$BRANCH"
+          git commit -am 'chore: bring the Model Picker lineup up to date'
+          git push --force origin "$BRANCH"
+          printf '\nFormatting, lint, types and tests: %s.\n' "$VERIFIED" >> "$RUNNER_TEMP/report.md"
+          gh pr create --base dev --head "$BRANCH" \
+            --title 'chore: bring the Model Picker lineup up to date' \
+            --body-file "$RUNNER_TEMP/report.md"
+      - name: Fail if anything needs a person
+        if: steps.lineup.outcome == 'failure' || steps.verify.outcome == 'failure'
+        run: exit 1
