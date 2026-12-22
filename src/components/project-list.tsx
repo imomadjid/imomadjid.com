@@ -258,7 +258,8 @@ export function ProjectList({ projects }: { projects: readonly Project[] }) {
         style={{ transform: `translate(${preview?.x ?? 0}px, ${preview?.y ?? 0}px)` }}
         className={cn(
           'pointer-events-none absolute top-0 left-0 z-10 aspect-video w-[32rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl bg-neutral-200 shadow-lg ease-[cubic-bezier(0.22,1,0.36,1)] dark:bg-neutral-800',
-          preview?.shown ? 'opacity-100' : 'opacity-0',
+          // Without media (a tap, on a pointer that can't hover) the box would be a blank card.
+          preview?.shown && mediaReady ? 'opacity-100' : 'opacity-0',
           preview?.fresh || !preview?.shown
             ? 'transition-opacity duration-150'
             : 'transition-[opacity,transform] duration-300 motion-reduce:transition-opacity',
