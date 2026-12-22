@@ -35,10 +35,10 @@ export const send: Box = {
  * The open picker's content, twice the closed picker's: a 32 px logo and 28 px Allo, 12 px apart,
  * the tier and version 0.25 em apart. Its width follows the picked model, measured in the browser
  * once the font has loaded; this is what Chromium measures for the model it starts on (Claude Opus
- * 5.5 at Medium), for the first paint.
+ * 5.6 at Medium), for the first paint.
  */
 export const popoverContent = {
-  width: 258.6,
+  width: 258.1,
   height: 32,
   gap: 12,
   nameGap: 0.25,

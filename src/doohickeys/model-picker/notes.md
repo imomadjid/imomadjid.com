@@ -72,16 +72,18 @@ disagreed with each other. Google's model docs had moved from ai.google.dev to a
   tiers, each tier its own versions, and each version its own effort levels and default.
 - **Claude's order** follows Anthropic's docs: Fable, Mythos, Opus, Sonnet, Haiku. The first
   drawing had Mythos on top.
+- **Grok has no tiers** (Imo: "is it possible to also add grok?"), so its name stands as its one
+  tier, whose wheel can only bump, and the pill reads "Grok 4.7". Grok 4.20 is left out: its variants
+  are one with reasoning, one without, and one whose effort sets how many agents work.
 - **Names follow each lab.** OpenAI and Google put the version first ("GPT-6.3 Astra", "Gemini 3.8
   Flash"), Anthropic the tier ("Opus 5.5"). So the tier and version columns swap places when the
   lab changes.
 - **Gemini has six tiers.** Gemini 4 brought new tier names (Carbon, Neon, Hydrogen), with one
   version each, so their version wheel can only bump. The older lines keep Pro, Flash and
   Flash-Lite with real version lists. Gemini 4 Argon is deprecated and now routes to Carbon.
-- **OpenAI's gaps.** OpenAI's docs give no default effort for any Astra or for Sol 6.2, and Astra
-  6.2's page lists no levels (it only says None is rejected). These assume Medium, the default on
-  every OpenAI page that states one, and Astra 6.2 gets Low to Max like its siblings. `models.ts`
-  marks this as our assumption.
+- **OpenAI's gaps.** OpenAI's docs give no default effort for Astra 6.2, Astra 6 or Sol 6.2. These
+  take OpenRouter's, Medium, which is also the default on every OpenAI page that states one. Astra
+  6.2's levels, which its page doesn't list, are models.dev's, Low to Max like its siblings.
 - **Left out:**
   - everything deprecated: Opus 4.5 (retiring 22 January 2027), Mythos Preview and Gemini 4 Argon;
   - OpenAI's untiered GPT-5.x (5.5, 5.4, 5.2 and their Pro and mini variants), which have no tier to
@@ -91,14 +93,21 @@ disagreed with each other. Google's model docs had moved from ai.google.dev to a
   values capitalised like the rest.
 - **Changing lab** goes back to that lab's last pick. The first time, it goes to the model the lab
   itself tells you to start with:
-  - Anthropic: Opus 5.5, from its models overview;
+  - Anthropic: Opus 5.6, from its models overview (Opus 5.5 until 5.6 came out on 21 December 2026);
+  - xAI: Grok 4.7, from its models page;
   - Google: Gemini 4 Hydrogen, from its quickstart and its Choosing a model page. Imo's prompt: "I
     don't think Google defaults to 3.8 anymore";
   - OpenAI: GPT-6.3 Astra. OpenAI advertises two starting points: its models page says to use
     Astra "if you're unsure where to start", and its model-selection guide says to start most API
     work on GPT-6.2 Sol at Medium. Astra was chosen, as the same kind of line Anthropic uses.
 - **The first pill** changed from "Opus 5.5, High" to "Opus 5.5, Medium", Opus 5.5's documented
-  default, so every lab starts the same way: its advertised model at its own default.
+  default, so every lab starts the same way: its advertised model at its own default. It is now "Opus 5.6,
+  Medium".
+- **Kept up to date by a daily check** (Imo: "so that our model lists are always up to date without me
+  needing to update it"), `tools/model-lineup`, which opens a PR. Not fetched live: the page is
+  prerendered on a fixed first pick, and the public feeds get some efforts wrong.
+- **A kept pick is kept by name**, not by its places in the lists: Opus 5.6 joining at the top
+  would have turned a kept Opus 5 into Opus 5.5.
 - **Changing tier** jumps to its newest version.
 - **Effort** stays if the new model has it, otherwise it goes to that model's default.
 - **The wheels after one change only once it knows where it will land**, not on every row it
@@ -111,7 +120,7 @@ disagreed with each other. Google's model docs had moved from ai.google.dev to a
 - The pill was a fixed 142 px. Now it fits the picked model, and the popover fits its content.
 - Its right edge stays 8 px from the send button, so a longer name grows it leftward. The drawing
   keeps its centre where it started, so the composer doesn't slide as the pill changes width.
-- The first paint uses a width measured in Chromium for Opus 5.5 Medium (258.6 pt of open
+- The first paint uses a width measured in Chromium for Opus 5.6 Medium (258.1 pt of open
   content), until the font has loaded and the real width is measured.
 - **Each open column is as wide as its picked row.** A longer row turning through is cut at the
   column's edge, fading out over the 0.75 em before it, never an ellipsis. Only the rows that

@@ -151,16 +151,19 @@ type Elements = {
   wheels: Record<WheelKey, HTMLElement | null>
   /** Each wheel's scroller (`WheelScroller`, hero.tsx), whose scroll turns it. */
   scrollers: Record<WheelKey, HTMLElement | null>
-  /** OpenAI's mark, whose fill follows the theme. */
-  openaiMark: Element | null
+  /** OpenAI's mark, whose fill, which Grok's shares, follows the theme. */
+  inkMark: Element | null
 }
 
+/** The marks in the theme's ink, black or white, which a turn of the theme draws again. */
+const inkMarks = ['openai', 'grok'] as const satisfies readonly LabId[]
+
 /** A lab's mark as an image the drum can draw, the size its row is. */
-async function markImage(lab: LabId, openaiFill: string) {
+async function markImage(lab: LabId, ink: string) {
   const svg =
     lab === 'gemini'
       ? (await geminiSvg()).replace('<svg ', '<svg width="64" height="64" ')
-      : `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="64" height="64"><path fill="${lab === 'openai' ? openaiFill : '#d97757'}" d="${markPaths[lab]}"/></svg>`
+      : `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="64" height="64"><path fill="${lab === 'claude' ? '#d97757' : ink}" d="${markPaths[lab]}"/></svg>`
   const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
   const image = new Image()
   image.src = url
@@ -313,7 +316,7 @@ export class PickerWheels {
     return [
       colour(elements.wheels.tier, 'color'),
       colour(elements.wheels.effort, 'color'),
-      colour(elements.openaiMark, 'fill'),
+      colour(elements.inkMark, 'fill'),
     ].join(' ')
   }
 
@@ -918,13 +921,12 @@ export class PickerWheels {
 
     // Draw once the font and the marks have loaded, then hide the DOM's rows.
     let live = true
-    const openaiFill = () =>
-      elements.openaiMark ? getComputedStyle(elements.openaiMark).fill : '#000'
+    const markInk = () => (elements.inkMark ? getComputedStyle(elements.inkMark).fill : '#000')
     const load = async () => {
       attached.inks = this.inksOf(elements)
       const fonts = (['tier', 'effort'] as const).map((key) => this.fontOf(key))
       const [marks] = await Promise.all([
-        Promise.all(labs.map((lab) => markImage(lab.id, openaiFill()))),
+        Promise.all(labs.map((lab) => markImage(lab.id, markInk()))),
         ...fonts.map((font) => (font ? document.fonts.load(font) : [])),
       ])
       if (!live) return
@@ -935,7 +937,7 @@ export class PickerWheels {
     }
     void load().catch(() => {})
 
-    // The theme turned: draw again in its colours, of which only OpenAI's mark is an image. A
+    // The theme turned: draw again in its colours, of which only the `inkMarks` are images. A
     // moment later, once the page's colours have settled.
     let inkCheck = 0
     const checkInks = () => {
@@ -943,10 +945,10 @@ export class PickerWheels {
       const inks = this.inksOf(elements)
       if (inks === attached.inks || !attached.ready) return
       attached.inks = inks
-      void markImage('openai', openaiFill())
-        .then((mark) => {
+      void Promise.all(inkMarks.map((lab) => markImage(lab, markInk())))
+        .then((marks) => {
           if (!live) return
-          attached.logos.openai = mark
+          for (const [index, lab] of inkMarks.entries()) attached.logos[lab] = marks[index]
           redraw()
         })
         .catch(() => {})

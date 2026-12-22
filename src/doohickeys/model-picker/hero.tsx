@@ -21,7 +21,7 @@ import {
   useHydrated,
   useLastPick,
 } from '#/doohickeys/model-picker/last-pick'
-import { ClaudeMark, GeminiMark, OpenAIMark } from '#/doohickeys/model-picker/marks'
+import { ClaudeMark, GeminiMark, GrokMark, OpenAIMark } from '#/doohickeys/model-picker/marks'
 import {
   describe,
   effortOf,
@@ -456,7 +456,7 @@ function Picker({ interactive, demo, grown, wheelsRef }: PickerProps) {
         effort: effortRow.current,
       },
       scrollers: scrollers.current,
-      openaiMark: inner.querySelector('[data-mark="openai"] svg'),
+      inkMark: inner.querySelector('[data-mark="openai"] svg'),
     })
   }, [live, wheels])
 
@@ -790,4 +790,5 @@ const logos = {
   openai: <OpenAIMark style={logoSize} />,
   claude: <ClaudeMark style={logoSize} />,
   gemini: <GeminiMark style={logoSize} />,
+  grok: <GrokMark style={logoSize} />,
 } satisfies Record<LabId, ReactNode>

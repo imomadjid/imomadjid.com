@@ -18,13 +18,13 @@ export type Version = {
 
 export type Tier = { name: string; versions: readonly Version[] }
 
-export type LabId = 'openai' | 'claude' | 'gemini'
+export type LabId = 'openai' | 'claude' | 'gemini' | 'grok'
 
 export type Lab = {
   id: LabId
   /** The lab's own name for its models, before the rest of a model's name. */
   family: string
-  /** Whether the lab writes the version before the tier ("GPT-6.3 Astra"), or after ("Opus 5.5"). */
+  /** Whether the lab writes the version before the tier ("GPT-6.3 Astra"), or after ("Opus 5.6"). */
   versionFirst: boolean
   tiers: readonly Tier[]
   /** The model the lab tells you to start with: its tier and version. */
@@ -38,9 +38,9 @@ const noExtraHigh: readonly Effort[] = ['Max', 'High', 'Medium', 'Low']
 /**
  * OpenAI, from developers.openai.com: the models overview's four flagship tiers, most capable
  * first, and their versions from its All models page; levels and defaults from each model's page.
- * No page gives a default for Astra, or for Sol 6.2, and Astra 6.2's gives no levels (only that
- * None is rejected): those are our assumption, Medium as every page that states one says, and Low
- * to Max as Astra 6.3 and 6 have. Its models page says to start with Astra 6.3 if unsure.
+ * Astra 6.3's default is in the reasoning guide. No page gives one for Astra 6.2, Astra 6 or Sol
+ * 6.2: Medium there is OpenRouter's, and what every page that states one says. Its models page says
+ * to start with Astra 6.3 if unsure.
  */
 const openai: Lab = {
   id: 'openai',
@@ -86,7 +86,7 @@ const openai: Lab = {
  * Claude, from platform.claude.com's models overview, effort docs and deprecations: Fable and
  * Mythos (Mythos is for verified organizations), then Opus, Sonnet and Haiku. Max and Extra high
  * only where the effort docs list them; Haiku 4.5 has no effort setting. The overview says to start
- * with Opus 5.5.
+ * with Opus 5.6.
  */
 const claude: Lab = {
   id: 'claude',
@@ -112,6 +112,7 @@ const claude: Lab = {
     {
       name: 'Opus',
       versions: [
+        { name: '5.6', efforts: all, effort: 'Medium' },
         { name: '5.5', efforts: all, effort: 'Medium' },
         { name: '5', efforts: all, effort: 'High' },
         { name: '4.8', efforts: all, effort: 'High' },
@@ -122,6 +123,7 @@ const claude: Lab = {
     {
       name: 'Sonnet',
       versions: [
+        { name: '5.6', efforts: all, effort: 'Medium' },
         { name: '5.5', efforts: all, effort: 'High' },
         { name: '5', efforts: all, effort: 'High' },
         { name: '4.6', efforts: noExtraHigh, effort: 'High' },
@@ -135,10 +137,10 @@ const claude: Lab = {
       ],
     },
   ],
-  start: { tier: 'Opus', version: '5.5' },
+  start: { tier: 'Opus', version: '5.6' },
 }
 
-const geminiFour: readonly Effort[] = ['Extra high', 'High', 'Medium', 'Low']
+const extraHighToLow: readonly Effort[] = ['Extra high', 'High', 'Medium', 'Low']
 const highToLow: readonly Effort[] = ['High', 'Medium', 'Low']
 const highToMinimal: readonly Effort[] = [...highToLow, 'Minimal']
 
@@ -154,8 +156,8 @@ const gemini: Lab = {
   versionFirst: true,
   tiers: [
     { name: 'Carbon', versions: [{ name: '4', efforts: highToLow, effort: 'Medium' }] },
-    { name: 'Neon', versions: [{ name: '4', efforts: geminiFour, effort: 'High' }] },
-    { name: 'Hydrogen', versions: [{ name: '4', efforts: geminiFour, effort: 'High' }] },
+    { name: 'Neon', versions: [{ name: '4', efforts: extraHighToLow, effort: 'High' }] },
+    { name: 'Hydrogen', versions: [{ name: '4', efforts: extraHighToLow, effort: 'High' }] },
     { name: 'Pro', versions: [{ name: '3.1', efforts: highToLow, effort: 'High' }] },
     {
       name: 'Flash',
@@ -176,8 +178,32 @@ const gemini: Lab = {
   start: { tier: 'Hydrogen', version: '4' },
 }
 
+/**
+ * Grok, from xAI's models page and reasoning guide (docs.x.ai, now at docs.grok.com). It has no
+ * tiers, so its name stands as its one tier and the pill reads "Grok 4.7". Its models page says to
+ * use Grok 4.7 for everything but audio, images and video. Grok 4.20 is left out: its variants are
+ * one with reasoning, one without, and one whose effort sets how many agents work.
+ */
+const grok: Lab = {
+  id: 'grok',
+  family: '',
+  versionFirst: false,
+  tiers: [
+    {
+      name: 'Grok',
+      versions: [
+        { name: '4.7', efforts: extraHighToLow, effort: 'High' },
+        { name: '4.6', efforts: extraHighToLow, effort: 'High' },
+        { name: '4.5', efforts: highToLow, effort: 'High' },
+        { name: '4.3', efforts: ['Medium', 'Low', 'None'], effort: 'Low' },
+      ],
+    },
+  ],
+  start: { tier: 'Grok', version: '4.7' },
+}
+
 /** The labs, top to bottom on their wheel. */
-export const labs: readonly Lab[] = [openai, claude, gemini]
+export const labs: readonly Lab[] = [openai, claude, gemini, grok]
 
 /** A pick: an index into each wheel's list (`effort` is -1 for a model with no effort setting). */
 export type Pick = { lab: number; tier: number; version: number; effort: number }
@@ -201,7 +227,7 @@ export function startOf(lab: number): Pick {
   return { lab, tier, version, effort: effortIn(tiers[tier].versions[version], undefined) }
 }
 
-/** What the picker starts on: Claude's starting model, Opus 5.5 at its default, Medium. */
+/** What the picker starts on: Claude's starting model at its default effort. */
 export const firstPick: Pick = startOf(labs.findIndex((lab) => lab.id === 'claude'))
 
 /**
@@ -224,6 +250,29 @@ export function turn(
   return { ...next, effort: effortIn(versionOf(next), effortOf(pick)) }
 }
 
+/** A pick by its names, which hold as the lists change; its places in them don't. */
+export type NamedPick = { lab: LabId; tier: string; version: string; effort?: Effort }
+
+export const named = (pick: Pick): NamedPick => ({
+  lab: labs[pick.lab].id,
+  tier: tierOf(pick).name,
+  version: versionOf(pick).name,
+  effort: effortOf(pick),
+})
+
+/**
+ * The pick `names` names, or none if its model has left the lists. An effort the model no longer
+ * has goes to its default.
+ */
+export function pickNamed(names: Partial<NamedPick>): Pick | undefined {
+  const lab = labs.findIndex((each) => each.id === names.lab)
+  const tier = labs[lab]?.tiers.findIndex((each) => each.name === names.tier) ?? -1
+  const versions = labs[lab]?.tiers[tier]?.versions ?? []
+  const version = versions.findIndex((each) => each.name === names.version)
+  if (version < 0) return undefined
+  return { lab, tier, version, effort: effortIn(versions[version], names.effort) }
+}
+
 /** What a wheel shows, top to bottom, for `pick`. */
 export function itemsOf(pick: Pick) {
   return {
@@ -234,7 +283,7 @@ export function itemsOf(pick: Pick) {
   }
 }
 
-/** The pick in words, as the lab writes it: "Claude Opus 5.5", "GPT-6.3 Astra", with its effort. */
+/** The pick in words, as the lab writes it: "Claude Opus 5.6", "GPT-6.3 Astra", with its effort. */
 export function describe(pick: Pick) {
   const lab = labs[pick.lab]
   const { name: tier } = tierOf(pick)

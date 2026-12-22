@@ -29,7 +29,7 @@ export type Step =
   | { kind: 'turn'; gesture: Gesture | Push }
 
 /**
- * The loop, from Claude Opus 5.5 at Medium (`firstPick`) back to it: in to the pill, which opens;
+ * The loop, from Claude Opus 5.6 at Medium (`firstPick`) back to it: in to the pill, which opens;
  * a slow drag of the tier, Opus to Sonnet, its hold and click and the popover widening around the
  * pointer; a flick back up to Fable, the version and effort waiting for it to settle; a push past
  * the top that leans the popover and springs back; Claude over to Gemini (Hydrogen 4, the name's

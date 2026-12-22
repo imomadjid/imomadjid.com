@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
-import { firstPick, labs } from '#/doohickeys/model-picker/models'
-import type { Pick } from '#/doohickeys/model-picker/models'
+import { firstPick, named, pickNamed } from '#/doohickeys/model-picker/models'
+import type { NamedPick, Pick } from '#/doohickeys/model-picker/models'
 import { pickKey as key } from '#/doohickeys/model-picker/pick-script'
 
 /**
@@ -9,21 +9,23 @@ import { pickKey as key } from '#/doohickeys/model-picker/pick-script'
  * homepage card shows what was picked in the open doohickey, and the two match as it flies between
  * them (Imo: "Make whatever the last selection is basically the same thing that's in the landing
  * thumbnail"). The prerendered page, and a first visit, show `firstPick`. A pick other than that is
- * kept under `pickKey`, which the head's `PICK_SCRIPT` checks to hide the pill until hydration.
+ * kept by name under `pickKey`, so a model joining the lists doesn't turn it into its neighbour, and the head's `PICK_SCRIPT` checks to hide the pill until hydration.
  */
 const listeners = new Set<() => void>()
 let last: Pick | undefined
 
-/** A kept pick, if it still names a model in `labs` (the lists change with new models). */
+/**
+ * A kept pick, if it still names a model in `labs` (the lists change with new models). One that
+ * doesn't is dropped, as are those kept by place in the lists, as they were until December 2026.
+ */
 function read(): Pick {
   try {
-    // SAFETY: only `setLastPick` writes the key; each field is checked against `labs` below.
-    const kept = JSON.parse(localStorage.getItem(key) ?? 'null') as Partial<Pick> | null
+    // SAFETY: only `setLastPick` writes the key; `pickNamed` checks each name against `labs`.
+    const kept = JSON.parse(localStorage.getItem(key) ?? 'null') as Partial<NamedPick> | null
     if (!kept) return firstPick
-    const { lab = -1, tier = -1, version = -1, effort = -2 } = kept
-    const efforts = labs[lab]?.tiers[tier]?.versions[version]?.efforts
-    if (!efforts || effort < -1 || effort >= efforts.length) return firstPick
-    return { lab, tier, version, effort }
+    const pick = pickNamed(kept)
+    if (!pick) localStorage.removeItem(key)
+    return pick ?? firstPick
   } catch {
     return firstPick
   }
@@ -54,7 +56,7 @@ export const useLastPick = () => useSyncExternalStore(subscribe, snapshot, serve
 
 export function setLastPick(pick: Pick) {
   try {
-    if (kept(pick)) localStorage.setItem(key, JSON.stringify(pick))
+    if (kept(pick)) localStorage.setItem(key, JSON.stringify(named(pick)))
     else localStorage.removeItem(key)
   } catch {
     // Storage off (a private window's quota, a blocked site): the pick still holds for the page.
