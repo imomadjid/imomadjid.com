@@ -53,3 +53,10 @@ void test('the characters in the copy that Allo maps are all in the core file', 
     assert.deepEqual(missing, [], `${path} uses characters outside Allo's core file`)
   }
 })
+
+// scritto-text's styles generate U+200B, so a core file without it costs the pages that use it both.
+void test('the zero-width space is in the core file alone', () => {
+  const rest = faces.find((face) => face.url.endsWith('-rest.woff2'))
+  assert.ok(covers(core?.ranges ?? [], 0x200b))
+  assert.ok(!covers(rest?.ranges ?? [], 0x200b))
+})

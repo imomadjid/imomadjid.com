@@ -18,7 +18,9 @@ core="$fonts/AlloFriendly-core.woff2"
 rest="$fonts/AlloFriendly-rest.woff2"
 
 # Characters for the core file. Any the source lacks are dropped.
-core_unicodes='U+0020-007E,U+00A0,U+00A9,U+00B0,U+00B1,U+00B7,U+00D7,U+00E0,U+00E1,U+00E3,U+00E8,U+00E9,U+00EB,U+00ED,U+00F3,U+00F4,U+00FC,U+2010-2015,U+2018-201D,U+2022,U+2026,U+2032,U+2033,U+2190-2193,U+2212'
+# No copy contains U+200B, but the styles of scritto-text (@scritto/core) generate it, and without
+# it here the doohickey pages fetch the rest file.
+core_unicodes='U+0020-007E,U+00A0,U+00A9,U+00B0,U+00B1,U+00B7,U+00D7,U+00E0,U+00E1,U+00E3,U+00E8,U+00E9,U+00EB,U+00ED,U+00F3,U+00F4,U+00FC,U+200B,U+2010-2015,U+2018-201D,U+2022,U+2026,U+2032,U+2033,U+2190-2193,U+2212'
 
 # The interpreter that runs pyftsubset is the one that has fontTools.
 python="$(head -n 1 "$(command -v pyftsubset)")"
