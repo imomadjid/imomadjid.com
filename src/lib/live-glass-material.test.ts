@@ -1,17 +1,17 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 
+import bevel from '#/lib/live-glass-bevel.json'
 import material from '#/lib/live-glass-material.json'
 
 // tools/glass-live/fit.py writes these tables; src/shaders/live-glass.wgsl reads them with fixed
 // slot counts, so a refit that changes a shape has to change the shader too.
 void test("the bevel profile fills the shader's ten knots and ends at no pull", () => {
-  assert.equal(material.knots.length, 10)
-  assert.equal(material.pulls.length, 10)
-  assert.equal(material.slopes.length, 10)
-  assert.equal(material.pulls.at(-1), 0)
-  for (const [i, knot] of material.knots.entries())
-    if (i > 0) assert.ok(knot > material.knots[i - 1])
+  assert.equal(bevel.knots.length, 10)
+  assert.equal(bevel.pulls.length, 10)
+  assert.equal(bevel.slopes.length, 10)
+  assert.equal(bevel.pulls.at(-1), 0)
+  for (const [i, knot] of bevel.knots.entries()) if (i > 0) assert.ok(knot > bevel.knots[i - 1])
 })
 
 void test('each scheme has a full table over distance and angle', () => {

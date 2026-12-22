@@ -2,8 +2,9 @@
 
 The close button in the Gallery's See more overlay is live liquid glass: a WebGPU renderer
 (`src/lib/live-glass.ts`, `src/shaders/live-glass*.wgsl`) that refracts, frosts and tones the
-photos behind it the way iOS 27's `.glassEffect(.regular)` does. Its look comes from a material
-file, `src/lib/live-glass-material.json`, which is fitted to iOS simulator captures. This folder
+photos behind it the way iOS 27's `.glassEffect(.regular)` does. Its look comes from two files
+fitted to iOS simulator captures: `src/lib/live-glass-bevel.json` (how far the edge bends the
+backdrop) and `src/lib/live-glass-material.json` (the frost and the tone tables). This folder
 holds everything that fitting needs: the same scenes on both sides, the tools that capture them,
 the fit itself, and the comparisons.
 
@@ -80,7 +81,8 @@ the overlay floats it.
    BUILD=0 tools/glass-live/capture.sh $OUT $(for s in light dark; do for y in $(seq 0 75 1500); do echo motion-$s@$y; done; done)
    ```
 
-2. **Fit.** It writes `src/lib/live-glass-material.json` only with `--write`.
+2. **Fit.** It writes `src/lib/live-glass-material.json` and `src/lib/live-glass-bevel.json`
+   only with `--write`.
 
    ```bash
    (cd tools/glass-live && uv run --with pillow --with numpy --with scipy python fit.py $OUT --resume --write)

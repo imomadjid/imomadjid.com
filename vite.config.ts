@@ -105,6 +105,7 @@ const config = defineConfig({
     ignorePatterns: [
       ...toolingIgnores,
       'bun.lock',
+      'src/lib/live-glass-bevel.json',
       'src/lib/live-glass-material.json',
       'src/postmarks/metrics.json',
       'src/doohickeys/model-picker/lineup/fixtures/**',

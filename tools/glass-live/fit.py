@@ -16,8 +16,9 @@
 # minimise what's left; --bevel also refits the knots to the image error, over both schemes.
 # The motion stills at 150, 450, 750, 1050 and 1350 pt are held out of every search and
 # reported apart; the tables written use every scene.
-# --resume starts from the material already written; --write saves to
-# src/lib/live-glass-material.json.
+# --resume starts from the material already written; --write saves the bevel to
+# src/lib/live-glass-bevel.json and the rest to src/lib/live-glass-material.json, apart so the
+# Model Picker's drum can take the bevel without the tables.
 import json, os, sys
 import numpy as np
 from PIL import Image
@@ -150,6 +151,7 @@ def half(back):
 LUMA = np.array([0.2126, 0.7152, 0.0722])
 FROST = ('saturation', 'wide', 'wideBlur', 'gamma')
 MATERIAL = f'{HERE}/../../src/lib/live-glass-material.json'
+BEVEL = f'{HERE}/../../src/lib/live-glass-bevel.json'
 # The sharp layer depends on gamma alone, the wide one on the blur too. Each holds a few searches'
 # worth of a scheme's scenes (about 7 MB an entry) before it starts over.
 sharp_cache, wide_cache = {}, {}
@@ -351,18 +353,17 @@ if __name__ == '__main__':
     }
     if '--resume' in sys.argv:
         last = json.load(open(MATERIAL))
-        if last['knots'] == KNOTS.tolist():
-            PROFILE = np.array(last['pulls'][:-1])
+        last_bevel = json.load(open(BEVEL))
+        if last_bevel['knots'] == KNOTS.tolist():
+            PROFILE = np.array(last_bevel['pulls'][:-1])
         frost = {k: {**frost[k], **{p: last[k][p] for p in FROST}} for k in frost}
     sets = {scheme: scheme_data(scheme) for scheme in frost}
     if '--bevel' in sys.argv:
         PROFILE = fit_bevel(sets, frost, PROFILE)
     for scheme in frost:
         frost[scheme] = fit(scheme, sets[scheme], frost[scheme], PROFILE)
-    out = {
-        'dMin': D_MIN,
-        'dStep': D_STEP,
-        'angles': ANGLES,
+    out = {'dMin': D_MIN, 'dStep': D_STEP, 'angles': ANGLES}
+    out_bevel = {
         'size': BUTTON['size'],
         'knots': KNOTS.tolist(),
         'pulls': np.round(np.append(PROFILE, 0.0), 3).tolist(),
@@ -378,5 +379,6 @@ if __name__ == '__main__':
             'curve': np.round(q, 4).tolist(),
         }
     if WRITE:
-        json.dump(out, open(MATERIAL, 'w'))
-        print('wrote', MATERIAL)
+        for path, values in ((MATERIAL, out), (BEVEL, out_bevel)):
+            json.dump(values, open(path, 'w'))
+            print('wrote', path)

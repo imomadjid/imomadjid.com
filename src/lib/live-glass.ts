@@ -11,6 +11,7 @@ import {
   rendererLife,
 } from '#/lib/gallery-gpu'
 import { decodeBitmap } from '#/lib/gallery-images'
+import bevel from '#/lib/live-glass-bevel.json'
 import material from '#/lib/live-glass-material.json'
 import { LIVE_GLASS_MARGIN } from '#/lib/live-glass-source'
 import type { LiveGlassPhoto, LiveGlassSource } from '#/lib/live-glass-source'
@@ -29,19 +30,19 @@ import glassSource from '#/shaders/live-glass.wgsl'
 // it at 1x across and down. Then it draws the glass.
 
 // The fitted shape: a 56 pt circle. Smaller shapes narrow the refraction in proportion.
-const FITTED_SIZE = material.size
+const FITTED_SIZE = bevel.size
 const MAX_PHOTOS = 8
 const LAYER_SIZE = 512
-const MAX_PULL = Math.max(...material.pulls)
+const MAX_PULL = Math.max(...bevel.pulls)
 // Texels per CSS pixel the backdrop is composed at: the captures' 3x on any screen, so the sharp
 // share, half of it, spreads as far in pt as iOS's does.
 const COMPOSE_SCALE = 3
 const STILL = { x: 0, y: 0 }
 // The bevel's uniforms, which never change.
 const BEVEL = {
-  knots: quads(material.knots),
-  pulls: quads(material.pulls),
-  slopes: quads(material.slopes),
+  knots: quads(bevel.knots),
+  pulls: quads(bevel.pulls),
+  slopes: quads(bevel.slopes),
 }
 
 export type LiveGlass = { wake: () => void; dispose: () => void }

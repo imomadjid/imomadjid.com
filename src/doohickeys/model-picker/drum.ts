@@ -14,7 +14,7 @@
 // each end's middle; the inner part of the bevel magnifies, the outer part folds over and shows a
 // squeezed, flipped copy of what is just inside it, as iOS's glass does.
 
-import { knots, pulls, size as fittedSize, slopes } from '#/lib/live-glass-material.json'
+import { knots, pulls, size as fittedSize, slopes } from '#/lib/live-glass-bevel.json'
 
 /**
  * How far the live glass's bevel pulls a point `d` pt in from its edge toward the inside, in pt:
