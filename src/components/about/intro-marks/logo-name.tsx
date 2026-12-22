@@ -1,4 +1,4 @@
-import { animate, useMotionValue } from 'motion/react'
+import { animate, cancelFrame, frame, useMotionValue } from 'motion/react'
 import type { AnimationPlaybackControls } from 'motion/react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
@@ -141,14 +141,18 @@ export function LogoName() {
     }
   }, [calm, draw])
 
+  // All three change in a frame's update step, so its render step draws them together: the step
+  // holds a function once however often it is scheduled.
   useEffect(() => {
-    const off0 = t0.on('change', draw)
-    const off1 = t1.on('change', draw)
-    const off2 = t2.on('change', draw)
+    const schedule = () => frame.render(draw, false, true)
+    const off0 = t0.on('change', schedule)
+    const off1 = t1.on('change', schedule)
+    const off2 = t2.on('change', schedule)
     return () => {
       off0()
       off1()
       off2()
+      cancelFrame(draw)
     }
   }, [draw, t0, t1, t2])
 
