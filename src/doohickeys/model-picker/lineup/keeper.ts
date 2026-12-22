@@ -13,7 +13,7 @@ import type { Feed, OpenRouter } from './feed'
 import { fromHtml } from './markdown'
 import { homes, load, refreshLab } from './refresh'
 import type { Means, PageRecord, Pages } from './refresh'
-import { readByModel } from './repair'
+import { readByEach } from './repair'
 import { firstRecord } from './settle'
 import type { LabRecord } from './settle'
 
@@ -126,16 +126,15 @@ export function keeper(store: Store, { fetch, ai }: Pick<Means, 'fetch' | 'ai'>)
     },
 
     /**
-     * Has a language model read a lab's page as it does when its reader fails, and says what it made
-     * of it, changing nothing: the dev site's way to try a repair before one is needed. It counts
+     * Has each language model read a lab's page as when its reader fails, and says what it made of it, changing nothing: the dev site's way to try a repair before one is needed. It counts
      * toward the day's limit.
      */
     async rehearse(id: LabId, now: number) {
-      if (!ai) return { tried: ['no Workers AI here'] }
+      if (!ai) return [{ told: 'no Workers AI here' }]
       const asking = await askingOf(now)
-      if (!asking.mayAsk()) return { tried: ['asked enough today'] }
+      if (!asking.mayAsk()) return [{ told: 'asked enough today' }]
       await asking.save()
-      return readByModel(ai, id, fromHtml(await load(homes[id].roster, { fetch })))
+      return readByEach(ai, id, fromHtml(await load(homes[id].roster, { fetch })))
     },
 
     /** How each source last went and what's being held back, for a person to look at. */

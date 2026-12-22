@@ -13,7 +13,7 @@ import type { Store } from './keeper'
 import { fromHtml, tablesOf } from './markdown'
 import { nameOf, newestFirst } from './names'
 import { claudeDefaults, claudeRoster, levelsRoster } from './readers'
-import { checked, likeliest } from './repair'
+import { checked, likeliest, readByModel } from './repair'
 import type { Ai, Row } from './repair'
 
 const fixture = (name: string) => readFileSync(new URL(`fixtures/${name}`, import.meta.url), 'utf8')
@@ -465,6 +465,25 @@ void group('a language model’s reading', () => {
     assert.equal((await it.status()).pages['grok roster'].state, 'repaired')
   })
 
+  void test('may wrap its answer in talk, and the second is asked if the first fails', async () => {
+    const rows = [row('Grok 5', ['low', 'medium', 'high'], 'high', first)]
+    let calls = 0
+    const ai: Ai = {
+      run: async () => {
+        calls += 1
+        if (calls === 1) throw new Error('retired')
+        const content = `Here it is:\n\`\`\`json\n${JSON.stringify({ rows })}\n\`\`\``
+        return { choices: [{ message: { content } }] }
+      },
+    }
+    const { roster, tried } = await readByModel(ai, 'grok', page)
+    assert.deepEqual(
+      roster?.models.map(({ version }) => version),
+      ['5'],
+    )
+    assert.equal(tried.length, 2)
+  })
+
   void test('is asked four times a day at most when nothing comes of it', async () => {
     let calls = 0
     const it = world({
@@ -524,7 +543,7 @@ void group('what a page is sent', () => {
         return { labs: seed, checkedAt: 0, changedAt: 0 }
       },
       status: it.status,
-      rehearse: async () => ({ tried: [] }),
+      rehearse: async () => [],
     }
     const url = 'https://example.com/api/model-picker/lineup'
     for (let time = 0; time < 2; time += 1) {
