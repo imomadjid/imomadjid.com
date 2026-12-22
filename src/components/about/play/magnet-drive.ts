@@ -60,6 +60,21 @@ const arrows = new Map([
   ['ArrowDown', [0, 1]],
 ])
 
+type Styled = 'transform' | 'opacity' | 'zIndex'
+
+// The styles last written: the browser hands back its own form of a value ('0.000' reads as '0'),
+// so comparing with the style itself would write every one again.
+const written = new WeakMap<HTMLElement, Map<Styled, string>>()
+
+/** Writes a style only when it changes: at rest the magnets' shadows and stacking hold. */
+function put(element: HTMLElement, name: Styled, value: string) {
+  let values = written.get(element)
+  if (!values) written.set(element, (values = new Map()))
+  if (values.get(name) === value) return
+  values.set(name, value)
+  element.style[name] = value
+}
+
 type Where = 'off' | 'sticking' | 'home' | 'held' | 'placed'
 
 type Hold = {
@@ -119,11 +134,6 @@ export function driveMagnets(phrase: HTMLButtonElement): MagnetDrive {
     if (now - lastTap < TAP_GAP) return
     lastTap = now
     play('tap', emphasis ? { emphasis } : undefined)
-  }
-
-  // A style is written only when it changes: at rest the magnets' shadows and stacking hold.
-  const put = (element: HTMLElement, name: 'transform' | 'opacity' | 'zIndex', value: string) => {
-    if (element.style[name] !== value) element.style[name] = value
   }
 
   const paint = (index: number) => {
