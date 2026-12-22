@@ -23,6 +23,38 @@ export function parseRange(header: string, size: number): ByteRange | 'unsatisfi
   return { start, end: Math.min(end, size - 1) }
 }
 
+// A Workers global, absent from Bun and the DOM types. A response built from a plain stream is
+// sent chunked; piping it through this keeps its `Content-Length`.
+declare const FixedLengthStream: new (length: number) => TransformStream<Uint8Array, Uint8Array>
+
+/**
+ * Bytes `start` to `end`, both included, of `source`, read no further than `end`. Errors if the
+ * source ends first, so a cut-off asset is never passed on as a complete answer.
+ */
+function sliceStream(source: ReadableStream<Uint8Array>, start: number, end: number) {
+  const reader = source.getReader()
+  let offset = 0
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      // Chunks before the range are dropped here: a pull that enqueues nothing isn't repeated.
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) throw new Error(`The asset ended at byte ${offset}, inside the range`)
+        const at = offset
+        offset += value.byteLength
+        if (offset <= start) continue
+        controller.enqueue(value.subarray(Math.max(0, start - at), end + 1 - at))
+        if (offset > end) {
+          controller.close()
+          await reader.cancel()
+        }
+        return
+      }
+    },
+    cancel: (reason) => reader.cancel(reason),
+  })
+}
+
 /**
  * Answers `request`'s `Range` header from `response`, the whole file. Workers static assets reply
  * to ranges with a 200 and the full body, and Safari won't play a video served that way, so the
@@ -64,15 +96,23 @@ export async function withByteRange(request: Request, response: Response): Promi
     return new Response(null, { status: 416, headers })
   }
 
+  const length = range.end - range.start + 1
   headers.set('Content-Range', `bytes ${range.start}-${range.end}/${size}`)
-  headers.set('Content-Length', String(range.end - range.start + 1))
-  // The whole file (Chrome opens with `bytes=0-`) streams through without buffering.
-  if (buffer === null && range.start === 0 && range.end === size - 1) {
-    return new Response(head ? null : response.body, { status: 206, headers })
+  headers.set('Content-Length', String(length))
+  const partial = { status: 206, headers }
+  if (head) {
+    if (buffer === null) await response.body?.cancel()
+    return new Response(null, partial)
+  }
+  if (buffer === null && response.body) {
+    // The whole file (Chrome opens with `bytes=0-`) passes through as it is.
+    if (length === size) return new Response(response.body, partial)
+    const slice = sliceStream(response.body, range.start, range.end)
+    return new Response(
+      'FixedLengthStream' in globalThis ? slice.pipeThrough(new FixedLengthStream(length)) : slice,
+      partial,
+    )
   }
   buffer ??= await response.arrayBuffer()
-  return new Response(head ? null : buffer.slice(range.start, range.end + 1), {
-    status: 206,
-    headers,
-  })
+  return new Response(buffer.slice(range.start, range.end + 1), partial)
 }

@@ -16,6 +16,28 @@ function get(headers: Record<string, string> = {}, method = 'GET') {
   return new Request('https://example.com/assets/demo-abc123.webm', { method, headers })
 }
 
+// The file in 7-byte chunks, `size` bytes of it before the stream ends, counting what it hands out.
+function chunked(size = file.byteLength) {
+  const source = { pulls: 0, cancelled: false }
+  let offset = 0
+  const body = new ReadableStream<Uint8Array>(
+    {
+      pull(controller) {
+        if (offset >= size) return controller.close()
+        source.pulls += 1
+        controller.enqueue(file.slice(offset, Math.min(offset + 7, size)))
+        offset += 7
+      },
+      cancel() {
+        source.cancelled = true
+      },
+    },
+    { highWaterMark: 0 },
+  )
+  const headers = { 'Content-Length': String(file.byteLength), ETag: '"abc"' }
+  return { source, response: new Response(body, { headers }) }
+}
+
 void describe('parseRange', () => {
   void test('reads closed, open, and suffix ranges', () => {
     assert.deepEqual(parseRange('bytes=0-9', 100), { start: 0, end: 9 })
@@ -98,5 +120,56 @@ void describe('withByteRange', () => {
       new Response('Not found', { status: 404 }),
     )
     assert.equal(missing.status, 404)
+  })
+})
+
+void describe('withByteRange on a streamed asset', () => {
+  const cases = [
+    ['inside one chunk', 'bytes=8-12', 8, 12],
+    ['straddling two chunks', 'bytes=5-9', 5, 9],
+    ['ending on the edge of a chunk', 'bytes=3-13', 3, 13],
+    ['as a suffix', 'bytes=-10', 90, 99],
+    ['of the first byte', 'bytes=0-0', 0, 0],
+  ] as const
+
+  for (const [name, header, start, end] of cases) {
+    void test(`cuts a range ${name}`, async () => {
+      const response = await withByteRange(get({ Range: header }), chunked().response)
+      assert.equal(response.status, 206)
+      assert.equal(response.headers.get('Content-Range'), `bytes ${start}-${end}/100`)
+      assert.equal(response.headers.get('Content-Length'), String(end - start + 1))
+      assert.equal(response.headers.get('Accept-Ranges'), 'bytes')
+      assert.equal(response.headers.get('ETag'), '"abc"')
+      assert.deepEqual(new Uint8Array(await response.arrayBuffer()), file.slice(start, end + 1))
+    })
+  }
+
+  void test('stops reading and cancels the source at the end of the range', async () => {
+    const { source, response } = chunked()
+    await (await withByteRange(get({ Range: 'bytes=0-9' }), response)).arrayBuffer()
+    // Two chunks hold the range.
+    assert.ok(source.pulls <= 4, `${source.pulls} chunks read`)
+    assert.equal(source.cancelled, true)
+  })
+
+  void test('cancels the source when the reader cancels', async () => {
+    const { source, response } = chunked()
+    const ranged = await withByteRange(get({ Range: 'bytes=10-59' }), response)
+    const reader = ranged.body?.getReader()
+    await reader?.read()
+    await reader?.cancel()
+    assert.equal(source.cancelled, true)
+  })
+
+  void test('cancels the source for HEAD without reading it', async () => {
+    const { source, response } = chunked()
+    const ranged = await withByteRange(get({ Range: 'bytes=10-19' }, 'HEAD'), response)
+    assert.equal(ranged.body, null)
+    assert.deepEqual(source, { pulls: 0, cancelled: true })
+  })
+
+  void test('errors the body when the source ends early', async () => {
+    const ranged = await withByteRange(get({ Range: 'bytes=10-59' }), chunked(30).response)
+    await assert.rejects(ranged.arrayBuffer())
   })
 })
