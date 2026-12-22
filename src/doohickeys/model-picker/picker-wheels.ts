@@ -18,7 +18,7 @@ import {
   wheelMotion,
 } from '#/doohickeys/model-picker/wheel-motion'
 import type { WheelInput, WheelOutput } from '#/doohickeys/model-picker/wheel-motion'
-import { watchCanvasPixels } from '#/lib/gallery-gpu'
+import { watchCanvasPixels } from '#/lib/canvas-pixels'
 import { spring, swiftui, toMotion } from '#/lib/transition'
 import { wheelUnit } from '#/lib/wheel-unit'
 

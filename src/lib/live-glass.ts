@@ -1,6 +1,7 @@
 import { effect, frame, sampler, target, texture } from 'vgpu'
 import type { Effect, Target } from 'vgpu'
 
+import { watchCanvasPixels } from '#/lib/canvas-pixels'
 import { coverCrop } from '#/lib/gallery-flight-geometry'
 import {
   acquireGalleryGpu,
@@ -8,7 +9,6 @@ import {
   photoLayerPool,
   photoSampler,
   rendererLife,
-  watchCanvasPixels,
 } from '#/lib/gallery-gpu'
 import { decodeBitmap } from '#/lib/gallery-images'
 import material from '#/lib/live-glass-material.json'

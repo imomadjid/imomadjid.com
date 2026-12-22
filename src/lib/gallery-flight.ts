@@ -1,5 +1,6 @@
 import { draw } from 'vgpu'
 
+import { watchCanvasPixels } from '#/lib/canvas-pixels'
 import {
   CELL_GRID,
   FLIGHT_GRID,
@@ -24,7 +25,6 @@ import {
   photoLayerPool,
   photoTexture,
   rendererLife,
-  watchCanvasPixels,
 } from '#/lib/gallery-gpu'
 import { FLIGHT_PHOTO_SIZE, prepareMips, squeezedPlan } from '#/lib/photo-mips'
 import type { TransitionConfig } from '#/lib/transition'
