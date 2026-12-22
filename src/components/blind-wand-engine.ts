@@ -2,6 +2,7 @@ import { play } from 'cuelume'
 
 import type { AmbientSettings } from '#/lib/ambient-settings'
 import { lightFrame, lightOverscan } from '#/lib/light-frame'
+import { onPageCover, pageCovered } from '#/lib/page-cover'
 import { wakeSound } from '#/lib/sound'
 import { sceneLight, wandPose } from '#/lib/sunlit-scene'
 import type { SceneLight } from '#/lib/sunlit-scene'
@@ -496,8 +497,37 @@ export function startBlindWand(
     for (const swing of swings) put(swing, 'transform', `rotate(${degrees} 0 ${HANG_Y})`)
   }
 
+  // Under an open doohickey nothing of the wand shows, so it goes straight to rest and runs no
+  // frames, once it has been let go and has switched the theme it still owes.
   function wake() {
-    if (!frameId) frameId = requestAnimationFrame(step)
+    if (pageCovered() && !drag && !pending) {
+      cancelAnimationFrame(frameId)
+      frameId = 0
+      rest()
+    } else if (!frameId) frameId = requestAnimationFrame(step)
+  }
+
+  // Rolling the phone turns gravity within the screen, so the wand swings to hang plumb.
+  function plumbAngle() {
+    return Math.max(-SWING_LIMIT * 0.9, Math.min(SWING_LIMIT * 0.9, scene().plumb))
+  }
+
+  function twistAim() {
+    if (!hovering || drag || reducedMotion.matches) return turnTarget
+    return turnTarget + (turnTarget > 0 ? -HOVER_TWIST : HOVER_TWIST)
+  }
+
+  /** Sets everything the wand moves by itself where it ends up, silently. */
+  function rest() {
+    finishEntrance()
+    voiced = false
+    angle = reducedMotion.matches ? 0 : plumbAngle()
+    swingVelocity = turnVelocity = 0
+    turn = twistAim()
+    tooth = Math.round(turn / TOOTH)
+    fallbackNight = turnTarget > 0 ? 1 : 0
+    fallbackSurface = surfaceTarget
+    lastTime = 0
   }
 
   function step(now: number) {
@@ -505,11 +535,9 @@ export function startBlindWand(
     const delta = lastTime ? Math.min((now - lastTime) / 1000, 0.05) : 1 / 60
     lastTime = now
     const still = reducedMotion.matches
-    const preview = hovering && !drag && !still ? (turnTarget > 0 ? -HOVER_TWIST : HOVER_TWIST) : 0
-    const aim = turnTarget + preview
+    const aim = twistAim()
     const spring = turnTarget > 0 ? CLOSING : OPENING
-    // Rolling the phone turns gravity within the screen, so the wand swings to hang plumb.
-    const plumb = Math.max(-SWING_LIMIT * 0.9, Math.min(SWING_LIMIT * 0.9, scene().plumb))
+    const plumb = plumbAngle()
     if (still) finishEntrance()
     else if (entrance === 'waiting' && now >= enterAt) entrance = 'falling'
     if (entrance === 'falling' || entrance === 'caught') {
@@ -574,15 +602,7 @@ export function startBlindWand(
       fallbackSurface.every(
         (channel, index) => Math.abs(channel - (surfaceTarget[index] ?? channel)) < 1e-3,
       )
-    if (settled) {
-      voiced = false
-      angle = still ? 0 : plumb
-      swingVelocity = turnVelocity = 0
-      turn = aim
-      fallbackNight = nightTarget
-      fallbackSurface = surfaceTarget
-      lastTime = 0
-    }
+    if (settled) rest()
     paint()
     if (!settled) wake()
   }
@@ -765,6 +785,8 @@ export function startBlindWand(
     litBy = next
     wake()
   })
+  // Covered, the wand rests; uncovered, it is repainted in the light and scheme it comes back to.
+  const uncover = onPageCover(wake)
   // Generous, so the wand is drawn again before it comes back into view.
   const visibility = new IntersectionObserver(
     ([entry]) => {
@@ -789,6 +811,7 @@ export function startBlindWand(
     dispose() {
       listeners.abort()
       unsubscribe()
+      uncover()
       visibility.disconnect()
       resizeObserver.disconnect()
       cancelAnimationFrame(frameId)
