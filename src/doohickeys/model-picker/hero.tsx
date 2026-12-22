@@ -16,20 +16,15 @@ import { cardOnWall, type HeroPlace } from '#/doohickeys/list'
 import { runDemo } from '#/doohickeys/model-picker/demo'
 import { demoPointer, macArrow } from '#/doohickeys/model-picker/demo-pointer'
 import {
+  followLineup,
+  holdLineup,
   setLastPick,
   showPick,
   useHydrated,
   useLastPick,
 } from '#/doohickeys/model-picker/last-pick'
 import { ClaudeMark, GeminiMark, GrokMark, OpenAIMark } from '#/doohickeys/model-picker/marks'
-import {
-  describe,
-  effortOf,
-  itemsOf,
-  labs,
-  tierOf,
-  versionOf,
-} from '#/doohickeys/model-picker/models'
+import { describe, effortOf, itemsOf, tierOf, versionOf } from '#/doohickeys/model-picker/models'
 import type { LabId } from '#/doohickeys/model-picker/models'
 import { PickerWheels } from '#/doohickeys/model-picker/picker-wheels'
 import type { WheelKey } from '#/doohickeys/model-picker/picker-wheels'
@@ -427,6 +422,9 @@ function Picker({ interactive, demo, grown, wheelsRef }: PickerProps) {
 
   useImperativeHandle(wheelsRef, () => wheels, [wheels])
 
+  // The capture page (`wheelsRef`) films the built-in lineup.
+  useLiveLineup(open, !wheelsRef)
+
   useEffect(() => {
     wheels.setState(open, reduceMotion)
   }, [open, reduceMotion, wheels])
@@ -524,7 +522,7 @@ function Picker({ interactive, demo, grown, wheelsRef }: PickerProps) {
     }
   }, [open, interactive])
 
-  const lab = labs[pick.lab]
+  const lab = pick.labs[pick.lab]
   const effort = effortOf(pick)
   const items = itemsOf(pick)
   // Each wheel's scroller, in its DOM row, while the picker is interactive.
@@ -561,7 +559,7 @@ function Picker({ interactive, demo, grown, wheelsRef }: PickerProps) {
           className="relative flex shrink-0 group-data-drawn/content:opacity-0"
           style={logoSize}
         >
-          {labs.map((each) => (
+          {pick.labs.map((each) => (
             <span
               key={each.id}
               data-mark={each.id}
@@ -577,7 +575,7 @@ function Picker({ interactive, demo, grown, wheelsRef }: PickerProps) {
             {tierOf(pick).name}
             {scrollerOf('tier')}
           </span>
-          <span ref={versionRow} className={wheelText}>
+          <span ref={versionRow} className={items.version.length === 0 ? 'hidden' : wheelText}>
             {versionOf(pick).name}
             {scrollerOf('version')}
           </span>
@@ -645,6 +643,14 @@ function Picker({ interactive, demo, grown, wheelsRef }: PickerProps) {
       {contentNode}
     </m.button>
   )
+}
+
+/** Asks for the live lineup, if this picker `follows` it, and never lets it change while `open`. */
+function useLiveLineup(open: boolean, follows: boolean) {
+  useEffect(() => {
+    if (follows) followLineup()
+  }, [follows])
+  useEffect(() => (open ? holdLineup() : undefined), [open])
 }
 
 /**

@@ -25,30 +25,39 @@
       { "name": "POSTMARKS", "class_name": "PostmarkLedger" },
       { "name": "SLEEP", "class_name": "SleepFocus" },
       { "name": "PICKER_TALLY", "class_name": "PickerTally" },
+      { "name": "MODEL_LINEUP", "class_name": "ModelLineup" },
     ],
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["PostmarkLedger"] },
     { "tag": "v2", "new_sqlite_classes": ["SleepFocus"] },
     { "tag": "v3", "new_sqlite_classes": ["PickerTally"] },
+    { "tag": "v4", "new_sqlite_classes": ["ModelLineup"] },
   ],
+  // Workers AI, which reads a lab's docs page when the lineup's own readers can't
+  // (src/doohickeys/model-picker/lineup/repair.ts). It only runs on Cloudflare: vite.config.ts turns
+  // remote bindings off, so the dev server and the prerender do without it.
+  "ai": { "binding": "AI" },
   "env": {
     // dev.imomadjid.com: a separate Worker built with `CLOUDFLARE_ENV=dev`, from the dev branch.
     "dev": {
       "name": "imomadjid-com-dev",
       "routes": [{ "pattern": "dev.imomadjid.com", "custom_domain": true }],
+      "ai": { "binding": "AI" },
       // Its own postmark ledger and Sleep Focus: bindings aren't inherited, so it repeats them.
       "durable_objects": {
         "bindings": [
           { "name": "POSTMARKS", "class_name": "PostmarkLedger" },
           { "name": "SLEEP", "class_name": "SleepFocus" },
           { "name": "PICKER_TALLY", "class_name": "PickerTally" },
+          { "name": "MODEL_LINEUP", "class_name": "ModelLineup" },
         ],
       },
       "migrations": [
         { "tag": "v1", "new_sqlite_classes": ["PostmarkLedger"] },
         { "tag": "v2", "new_sqlite_classes": ["SleepFocus"] },
         { "tag": "v3", "new_sqlite_classes": ["PickerTally"] },
+        { "tag": "v4", "new_sqlite_classes": ["ModelLineup"] },
       ],
     },
   },

@@ -33,7 +33,7 @@ jobs:
         run: bun run check
       # The shader test needs a native WebGPU adapter, which hosted runners lack.
       - name: Test
-        run: bun test src/components src/lib src/doohickeys src/postmarks src/dev tools/model-lineup tools/fluid-registry-files.test.ts
+        run: bun test src/components src/lib src/doohickeys src/postmarks src/dev tools/fluid-registry-files.test.ts
       - name: Check React
         run: bun run doctor
       # The dev branch builds the `dev` environment in wrangler.jsonc; the built config keeps it.

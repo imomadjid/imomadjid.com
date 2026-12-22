@@ -38,7 +38,7 @@ Each feature's detail lives next to it, and loads only when you work there: a ne
 
 - Doohickeys: `src/doohickeys/AGENTS.md`, with its writing and illustration style guides.
 - Postmark footer and its ledger: `src/postmarks/AGENTS.md`; pictorials: `tools/postmarks/pictorial-style.md`.
-- The Model Picker's lineup and its daily check: `tools/model-lineup/AGENTS.md`.
+- The Model Picker's lineup, which keeps itself current: `src/doohickeys/model-picker/lineup/AGENTS.md`.
 - Homepage entrance, sections, contents, project list: `.claude/rules/homepage.md`.
 - Gallery: `.claude/rules/gallery.md`.
 - Sunlit scene, phone tilt, gusts, lit content and the blind wand: `.claude/rules/sunlit.md`.
@@ -79,7 +79,7 @@ Use Tailwind utilities for styling, and wrap a class string kept in a constant i
 
 ## Testing guidelines
 
-Tests use `bun test` (`bun run test`). CI runs only `src/components`, `src/lib`, `src/doohickeys`, `src/postmarks` and `src/dev` tests `tools/model-lineup` and `tools/fluid-registry-files.test.ts` because the shader test needs a native WebGPU adapter. No coverage threshold is configured. For implementation changes, run `bun run check`, `bun run test`, and `bun run build` before review. Verify UI changes in a browser. For documentation-only changes, check formatting and verify affected instructions against the repository. A read-only audit does not require a build unless needed to investigate a finding. Use descriptive `*.test.ts` or `*.test.tsx` names for future tests.
+Tests use `bun test` (`bun run test`). CI runs only `src/components`, `src/lib`, `src/doohickeys`, `src/postmarks` and `src/dev` tests and `tools/fluid-registry-files.test.ts` because the shader test needs a native WebGPU adapter. No coverage threshold is configured. For implementation changes, run `bun run check`, `bun run test`, and `bun run build` before review. Verify UI changes in a browser. For documentation-only changes, check formatting and verify affected instructions against the repository. A read-only audit does not require a build unless needed to investigate a finding. Use descriptive `*.test.ts` or `*.test.tsx` names for future tests.
 
 Run `bun run doctor` when the task requests a full React audit or a React-related finding needs broader investigation. The full audit blocks errors; staged React Doctor warnings block commits. Review advisory findings before changing code. See `README.md` for hook and advisory tool details.
 

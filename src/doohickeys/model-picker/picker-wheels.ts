@@ -40,14 +40,20 @@ type Place = { x: number; width: number }
  * in points, as the DOM lays it out: the logo, 12 apart the model's name (its tier and version in
  * the order the lab writes them, a quarter em apart), and 12 apart its effort, if it has one.
  * `widths` are the name's and the effort's widths now, `versionFirst` how far the name has gone
- * over to the version first (0 to 1, between two labs), and `effortGap` how much of the gap before
- * the effort shows (0 to 1, as a model with no effort comes or goes).
+ * over to the version first (0 to 1, between two labs), and `versionGap` and `effortGap` how much of
+ * the gap beside the version and before the effort shows (0 to 1, as a model with no version, or no
+ * effort, comes or goes).
  */
-function layoutOf(widths: Record<TextKey, number>, versionFirst: number, effortGap: number) {
+function layoutOf(
+  widths: Record<TextKey, number>,
+  versionFirst: number,
+  versionGap: number,
+  effortGap: number,
+) {
   const { gap, nameGap, fontSize } = popoverContent
   const lab: Place = { x: 0, width: wheelRow.height }
   const nameStart = lab.width + gap
-  const between = nameGap * fontSize
+  const between = nameGap * fontSize * versionGap
   const tierFirst = { tier: nameStart, version: nameStart + widths.tier + between }
   const versionAhead = { version: nameStart, tier: nameStart + widths.version + between }
   const mix = (a: number, b: number) => a + (b - a) * versionFirst
@@ -214,7 +220,7 @@ export class PickerWheels {
   private shown: Pick | null = null
   private pick: Pick | null = null
   /** Where each lab was left, to come back to. */
-  private left = new Map<number, Pick>()
+  private left = new Map<LabId, Pick>()
   /** The wheel a scroll last turned to pick, and which way it went. */
   private turned: { key: WheelKey; direction: number } | null = null
   private open = false
@@ -332,7 +338,7 @@ export class PickerWheels {
     const { pt, logos } = attached
     const rowHeight = wheelRow.height * pt
     if (key === 'lab') {
-      const rows = labs.map((lab) => lab.id)
+      const rows = pick.labs.map((lab) => lab.id)
       return {
         rows,
         rowHeight,
@@ -373,15 +379,16 @@ export class PickerWheels {
   /**
    * Shows `pick`: each wheel's list and row, and each wheel's place. A wheel a scroll turned is
    * landing already; a wheel whose list changed fades the new one in over the old and rolls in to
-   * its row the way the turned wheel went, unless its row reads the same. `still`: it jumps there,
+   * its row the way the turned wheel went, unless its row reads the same. `hidden`: it jumps there,
    * as the card's picker does while hidden under the open doohickey, so its picks there cost it no
-   * motion.
+   * motion. It jumps to a pick of another lineup too: the lists changed, not the pick.
    */
-  show(pick: Pick, still = false) {
+  show(pick: Pick, hidden = false) {
     const before = this.shown
+    const still = hidden || (before !== null && before.labs !== pick.labs)
     this.shown = pick
     this.pick = pick
-    this.left.set(pick.lab, pick)
+    this.left.set(pick.labs[pick.lab].id, pick)
     const turned = this.turned?.key
     const direction = this.turned?.direction ?? 1
     this.turned = null
@@ -389,7 +396,7 @@ export class PickerWheels {
     const moving = !still && Boolean(attached?.ready && before && this.placed)
     const items = itemsOf(pick)
     this.measureLists(pick, moving)
-    const versionFirst = labs[pick.lab].versionFirst ? 1 : 0
+    const versionFirst = pick.labs[pick.lab].versionFirst ? 1 : 0
     const swapping = moving && !this.reduceMotion && this.versionFirst.get() !== versionFirst
     if (swapping && this.swap?.to !== versionFirst) this.swapTo(versionFirst)
     else if (!swapping) {
@@ -625,7 +632,12 @@ export class PickerWheels {
     // The name's columns slide over eased in and out, so near the swap's ends, where its arc has
     // them least apart, they've hardly moved toward each other.
     const v = this.versionFirst.get()
-    this.layout = layoutOf(widths, v * v * (3 - 2 * v), this.hasRows('effort'))
+    this.layout = layoutOf(
+      widths,
+      v * v * (3 - 2 * v),
+      this.hasRows('version'),
+      this.hasRows('effort'),
+    )
     const { places, width } = this.layout
     const { pt } = attached
     for (const key of wheelKeys) {
@@ -901,7 +913,7 @@ export class PickerWheels {
       }
       this.placed = true
       this.measureLists(pick, false)
-      this.versionFirst.jump(labs[pick.lab].versionFirst ? 1 : 0)
+      this.versionFirst.jump(pick.labs[pick.lab].versionFirst ? 1 : 0)
       this.relayout()
       schedule()
     }

@@ -100,12 +100,14 @@ const config = defineConfig({
       functions: ['cn', 'cva', 'tw'],
     },
     // Generated tables: tools/glass-live/fit.py writes the live-glass ones (formatted, they run
-    // to 30k lines), tools/postmarks/metrics.ts the postmark glyph metrics.
+    // to 30k lines), tools/postmarks/metrics.ts the postmark glyph metrics. The lineup's fixtures
+    // are the labs' pages as they serve them, which the tests read.
     ignorePatterns: [
       ...toolingIgnores,
       'bun.lock',
       'src/lib/live-glass-material.json',
       'src/postmarks/metrics.json',
+      'src/doohickeys/model-picker/lineup/fixtures/**',
     ],
   },
   lint: {
@@ -154,7 +156,9 @@ const config = defineConfig({
   resolve: { tsconfigPaths: true },
   plugins: [
     devtools(),
-    cloudflare({ viteEnvironment: { name: 'ssr' } }),
+    // No remote bindings: Workers AI has no local stand-in, and opening a session to it needs a
+    // Cloudflare login, which the prerender in CI hasn't got.
+    cloudflare({ viteEnvironment: { name: 'ssr' }, remoteBindings: false }),
     tailwindcss(),
     wgslVitePlugin(),
     // Serve the static homepage as an asset; the Worker still handles unknown URLs.

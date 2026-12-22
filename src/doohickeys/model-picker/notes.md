@@ -103,9 +103,15 @@ disagreed with each other. Google's model docs had moved from ai.google.dev to a
 - **The first pill** changed from "Opus 5.5, High" to "Opus 5.5, Medium", Opus 5.5's documented
   default, so every lab starts the same way: its advertised model at its own default. It is now "Opus 5.6,
   Medium".
-- **Kept up to date by a daily check** (Imo: "so that our model lists are always up to date without me
-  needing to update it"), `tools/model-lineup`, which opens a PR. Not fetched live: the page is
-  prerendered on a fixed first pick, and the public feeds get some efforts wrong.
+- **The lists keep themselves current** (Imo: "why not a simple dynamic data fetch/cache system so its
+  always updated", "not relying on me or like hard coding values"): the Worker reads the labs' docs
+  twice a day and the page takes up what it finds (`lineup/AGENTS.md`). A daily GitHub check that
+  opened a PR came first and lasted a day, as a PR waits for a person. The page is still prerendered
+  on a fixed first pick, and a first visit sees the pill change once if Claude's starting model has
+  moved on since the last deploy.
+- **Gemini Helium has no version** (Imo: "id still like to include gemini"), so its version wheel
+  shows nothing, as Haiku 4.5's effort wheel does. It is Google's starting model now, in Hydrogen's
+  place.
 - **A kept pick is kept by name**, not by its places in the lists: Opus 5.6 joining at the top
   would have turned a kept Opus 5 into Opus 5.5.
 - **Changing tier** jumps to its newest version.

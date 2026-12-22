@@ -1,0 +1,16 @@
+# The Model Picker's live lineup
+
+The picker's list of models keeps itself current, with nobody touching the site: models are added, retired and changed as the labs' own docs say. Imo's brief: "not relying on me or like hard coding values because ai models are constantly changing", "durable and has like fallbacks and like repairs". So never add a list of model names here; teach a reader or a rule instead.
+
+- `keeper.ts`: the rounds, one every 12 hours, a step at a time on a Durable Object's alarm: OpenRouter's list, then each lab. Each step sets the next alarm before it works, and asking for the lineup sets a lost one again. `lineup-object.ts` is the Durable Object (`ModelLineup`, bound as `MODEL_LINEUP`, migration v4), `api.ts` its routes.
+- `names.ts`: the grammar a model's name is read by: family, at most one version, at most one tier. Anything more is a variant and left out. A name with no version (Gemini Helium) is a tier with an empty version, whose version wheel shows nothing; it gives way once its tier has versions.
+- `readers.ts`, on `markdown.ts` and `efforts.ts`: each lab's pages. A table is found by its headings, not its place, and a reader that can't read a page answers undefined, which never means "no models".
+- `repair.ts`: for a page that can't be read. One that has moved is looked for in its site's `llms.txt`; one written another way is read by a small model on Workers AI, whose rows count only where a word-for-word quote bears them out.
+- `settle.ts`: what of a round is published, a lab at a time. A page read wrong is read the same wrong way every round, so agreeing with itself isn't proof: a changed level or default needs OpenRouter to agree or a week of the page saying so, as does losing over a third of a lab. What the Workers AI model read always needs OpenRouter. OpenRouter alone never retires a model, and adds only a newer version of a tier already shown, after the docs have been out of reach for two days: it resells retired models and gets defaults wrong.
+- `format.ts`: checks a lineup, on the Worker and in the page. The page swaps lineups only while every picker is closed (`../last-pick.ts`), and a pick carries the lineup its indexes are into (`../models.ts`).
+
+`../models.ts` has the lineup built into the site: what's prerendered, what a new Durable Object starts from, and what shows if the API can't answer. It needn't be kept up to date, but bringing it up to date now and then saves a first visit seeing the pill change. A new lab needs a mark, so it's added by hand: `LabId`, `marks.tsx`, `families`, `makers`, `homes` and its readers. Changing what's stored means a new version in `keeper.ts`'s keys, which starts again from the built-in lineup.
+
+To see how it's doing, open `/api/model-picker/lineup/status`: each page's last reading, and what's held back and since when. On dev.imomadjid.com, `/api/model-picker/lineup/rehearse?lab=grok` has Workers AI read a lab's page without changing anything, four times a day at most. Workers AI runs only on Cloudflare: `remoteBindings: false` in `vite.config.ts` keeps the dev server and the prerender from asking for a login.
+
+`fixtures/` holds the labs' pages as they were in December 2026, trimmed, which `lineup.test.ts` reads and breaks over simulated weeks. When a page changes in a way a reader misses, add it there first.

@@ -1,14 +1,17 @@
 /**
  * What the Model Picker picks from (src/doohickeys/model-picker/hero.tsx): each lab's
  * tiers, each tier's versions (newest first), and each version's effort levels (most at the top)
- * and its default, read from the labs' own docs in December 2026. Deprecated models are left out,
- * and so are models with no tier to file them under. Every list is top to bottom as a wheel shows
- * it.
+ * and its default. The Worker keeps the lineup current by itself from the labs' own docs
+ * (`lineup/`); the one here is as they were in December 2026. Deprecated models are left out, and
+ * so are models with no tier to file them under. Every list is top to bottom as a wheel shows it.
  */
 
-export type Effort = 'Max' | 'Extra high' | 'High' | 'Medium' | 'Low' | 'Minimal' | 'None'
+/** An effort level, as the wheel shows it: Max, Extra high, High, Medium, Low, Minimal, None, or one
+ * a lab has added since. */
+export type Effort = string
 
 export type Version = {
+  /** Empty for a model whose name has no version ("Gemini Helium"). */
   name: string
   /** Its effort levels, most at the top; none where it has no effort setting. */
   efforts: readonly Effort[]
@@ -30,6 +33,8 @@ export type Lab = {
   /** The model the lab tells you to start with: its tier and version. */
   start: { tier: string; version: string }
 }
+
+export type Lineup = readonly Lab[]
 
 const all: readonly Effort[] = ['Max', 'Extra high', 'High', 'Medium', 'Low']
 const allAndNone: readonly Effort[] = [...all, 'None']
@@ -146,9 +151,9 @@ const highToMinimal: readonly Effort[] = [...highToLow, 'Minimal']
 
 /**
  * Gemini, from Google's models page and thinking guide (ai.google.dev, now at aistudio.google.com):
- * Gemini 4's three tiers, one version each, then the Pro, Flash and Flash-Lite lines (3.1 Pro and 3
- * Flash are previews). Its thinking levels stand in for effort. Its quickstart and its Choosing a
- * model page start with Gemini 4 Hydrogen.
+ * Gemini 4's three tiers, one version each, and Helium, whose name has no version, then the Pro,
+ * Flash and Flash-Lite lines (3.1 Pro and 3 Flash are previews). Its thinking levels stand in for
+ * effort. Its Choosing a model page starts with Gemini Helium.
  */
 const gemini: Lab = {
   id: 'gemini',
@@ -157,6 +162,10 @@ const gemini: Lab = {
   tiers: [
     { name: 'Carbon', versions: [{ name: '4', efforts: highToLow, effort: 'Medium' }] },
     { name: 'Neon', versions: [{ name: '4', efforts: extraHighToLow, effort: 'High' }] },
+    {
+      name: 'Helium',
+      versions: [{ name: '', efforts: [...extraHighToLow, 'Minimal'], effort: 'High' }],
+    },
     { name: 'Hydrogen', versions: [{ name: '4', efforts: extraHighToLow, effort: 'High' }] },
     { name: 'Pro', versions: [{ name: '3.1', efforts: highToLow, effort: 'High' }] },
     {
@@ -175,7 +184,7 @@ const gemini: Lab = {
       ],
     },
   ],
-  start: { tier: 'Hydrogen', version: '4' },
+  start: { tier: 'Helium', version: '' },
 }
 
 /**
@@ -202,13 +211,22 @@ const grok: Lab = {
   start: { tier: 'Grok', version: '4.7' },
 }
 
-/** The labs, top to bottom on their wheel. */
-export const labs: readonly Lab[] = [openai, claude, gemini, grok]
+/**
+ * The labs, top to bottom on their wheel, as built into the site: what the page is prerendered with,
+ * and what shows until the live lineup (`lineup/`) has come, or if it never does.
+ */
+export const labs: Lineup = [openai, claude, gemini, grok]
 
-/** A pick: an index into each wheel's list (`effort` is -1 for a model with no effort setting). */
-export type Pick = { lab: number; tier: number; version: number; effort: number }
+/** The wheels, left to right. */
+export type Wheel = 'lab' | 'tier' | 'version' | 'effort'
 
-export const tierOf = (pick: Pick) => labs[pick.lab].tiers[pick.tier]
+/**
+ * A pick: an index into each wheel's list (`effort` is -1 for a model with no effort setting), and
+ * the lineup they're indexes into, so a pick made from one is never read against another.
+ */
+export type Pick = Record<Wheel, number> & { labs: Lineup }
+
+export const tierOf = (pick: Pick) => pick.labs[pick.lab].tiers[pick.tier]
 export const versionOf = (pick: Pick) => tierOf(pick).versions[pick.version]
 export const effortOf = (pick: Pick): Effort | undefined => versionOf(pick).efforts[pick.effort]
 
@@ -219,30 +237,56 @@ function effortIn(version: Version, effort: Effort | undefined) {
   return version.effort === undefined ? -1 : version.efforts.indexOf(version.effort)
 }
 
-/** The model `lab` tells you to start with, at its default effort. */
-export function startOf(lab: number): Pick {
-  const { tiers, start } = labs[lab]
-  const tier = tiers.findIndex((each) => each.name === start.tier)
-  const version = tiers[tier].versions.findIndex((each) => each.name === start.version)
-  return { lab, tier, version, effort: effortIn(tiers[tier].versions[version], undefined) }
+/** The model a lab tells you to start with, at its default effort. */
+export function startOf(lineup: Lineup, lab: number): Pick {
+  const { tiers, start } = lineup[lab]
+  const tier = Math.max(
+    0,
+    tiers.findIndex((each) => each.name === start.tier),
+  )
+  const version = Math.max(
+    0,
+    tiers[tier].versions.findIndex((each) => each.name === start.version),
+  )
+  return {
+    labs: lineup,
+    lab,
+    tier,
+    version,
+    effort: effortIn(tiers[tier].versions[version], undefined),
+  }
 }
 
 /** What the picker starts on: Claude's starting model at its default effort. */
-export const firstPick: Pick = startOf(labs.findIndex((lab) => lab.id === 'claude'))
+export const firstOf = (lineup: Lineup): Pick =>
+  startOf(
+    lineup,
+    Math.max(
+      0,
+      lineup.findIndex((lab) => lab.id === 'claude'),
+    ),
+  )
+
+/** What the prerendered page shows. */
+export const firstPick: Pick = firstOf(labs)
 
 /**
  * Turns one wheel to `index` and the wheels after it to match. A new lab comes back to where it was
- * last left (`left`, by lab), or else to the model it tells you to start with; a new tier jumps to
- * its newest version; and a new tier or version keeps the effort if the model has it, or else takes
- * the model's default.
+ * last left (`left`), or else to the model it tells you to start with; a new tier jumps to its
+ * newest version; and a new tier or version keeps the effort if the model has it, or else takes the
+ * model's default.
  */
 export function turn(
   pick: Pick,
-  wheel: keyof Pick,
+  wheel: Wheel,
   index: number,
-  left: ReadonlyMap<number, Pick> = new Map(),
+  left: ReadonlyMap<LabId, Pick> = new Map(),
 ): Pick {
-  if (wheel === 'lab') return index === pick.lab ? pick : (left.get(index) ?? startOf(index))
+  if (wheel === 'lab') {
+    if (index === pick.lab) return pick
+    const last = left.get(pick.labs[index].id)
+    return last ? nearest(pick.labs, named(last)) : startOf(pick.labs, index)
+  }
   if (wheel === 'effort') return { ...pick, effort: index }
   const tier = wheel === 'tier' ? index : pick.tier
   const version = wheel === 'tier' ? (index === pick.tier ? pick.version : 0) : index
@@ -254,41 +298,62 @@ export function turn(
 export type NamedPick = { lab: LabId; tier: string; version: string; effort?: Effort }
 
 export const named = (pick: Pick): NamedPick => ({
-  lab: labs[pick.lab].id,
+  lab: pick.labs[pick.lab].id,
   tier: tierOf(pick).name,
   version: versionOf(pick).name,
   effort: effortOf(pick),
 })
 
 /**
- * The pick `names` names, or none if its model has left the lists. An effort the model no longer
- * has goes to its default.
+ * The pick `names` names in a lineup, or none if its model isn't in it. An effort the model no
+ * longer has goes to its default.
  */
-export function pickNamed(names: Partial<NamedPick>): Pick | undefined {
-  const lab = labs.findIndex((each) => each.id === names.lab)
-  const tier = labs[lab]?.tiers.findIndex((each) => each.name === names.tier) ?? -1
-  const versions = labs[lab]?.tiers[tier]?.versions ?? []
+export function pickNamed(lineup: Lineup, names: Partial<NamedPick>): Pick | undefined {
+  const lab = lineup.findIndex((each) => each.id === names.lab)
+  const tier = lineup.at(lab)?.tiers.findIndex((each) => each.name === names.tier) ?? -1
+  if (lab < 0 || tier < 0) return undefined
+  const { versions } = lineup[lab].tiers[tier]
   const version = versions.findIndex((each) => each.name === names.version)
   if (version < 0) return undefined
-  return { lab, tier, version, effort: effortIn(versions[version], names.effort) }
+  return { labs: lineup, lab, tier, version, effort: effortIn(versions[version], names.effort) }
 }
 
-/** What a wheel shows, top to bottom, for `pick`. */
+/**
+ * The pick `names` names in a lineup, or the nearest to it: the newest of its tier if its model has
+ * left, or else the one its lab says to start with.
+ */
+export function nearest(lineup: Lineup, names: Partial<NamedPick>): Pick {
+  const kept = pickNamed(lineup, names)
+  if (kept) return kept
+  const lab = lineup.findIndex((each) => each.id === names.lab)
+  if (lab < 0) return firstOf(lineup)
+  const tier = lineup[lab].tiers.findIndex((each) => each.name === names.tier)
+  if (tier < 0) return startOf(lineup, lab)
+  const effort = effortIn(lineup[lab].tiers[tier].versions[0], names.effort)
+  return { labs: lineup, lab, tier, version: 0, effort }
+}
+
+/** What a wheel shows, top to bottom, for `pick`: no versions where the model's name has none. */
 export function itemsOf(pick: Pick) {
   return {
-    lab: labs.map((lab) => lab.id),
-    tier: labs[pick.lab].tiers.map((tier) => tier.name),
-    version: tierOf(pick).versions.map((version) => version.name),
+    lab: pick.labs.map((lab) => lab.id),
+    tier: pick.labs[pick.lab].tiers.map((tier) => tier.name),
+    version: tierOf(pick)
+      .versions.map((version) => version.name)
+      .filter(Boolean),
     effort: versionOf(pick).efforts,
   }
 }
 
 /** The pick in words, as the lab writes it: "Claude Opus 5.6", "GPT-6.3 Astra", with its effort. */
 export function describe(pick: Pick) {
-  const lab = labs[pick.lab]
+  const lab = pick.labs[pick.lab]
   const { name: tier } = tierOf(pick)
   const { name: version } = versionOf(pick)
-  const model = `${lab.family}${lab.versionFirst ? `${version} ${tier}` : `${tier} ${version}`}`
+  // A tier that is only the family's name, for a model that has none, isn't said twice.
+  const own = lab.family.replace(/\W+$/, '') === tier ? '' : tier
+  const words = lab.versionFirst ? [version, own] : [own, version]
+  const model = `${lab.family}${words.filter(Boolean).join(' ')}`
   const effort = effortOf(pick)
   return effort === undefined ? model : `${model}, effort ${effort}`
 }
