@@ -327,6 +327,16 @@ function LoadedDoohickeyView(props: { openId: string | null; openedOnLoad: strin
   return <View {...props} />
 }
 
+/**
+ * The avatar, asleep while Imo's phone is in its Sleep Focus (src/lib/sleep-focus.ts); /dev/sleep
+ * plays it alone. `Home` must not follow that status itself: a change would render the whole page
+ * again, and React may then drop the server's HTML of a section still waiting for its code and show
+ * its empty fallback.
+ */
+function SleepAwareAvatar() {
+  return <ProfileAvatar isSleeping={useSleepFocus()} />
+}
+
 function Home() {
   // A visit straight to a doohickey's address opens it already full screen. Read once, not
   // followed (useOpenId says why).
@@ -334,8 +344,6 @@ function Home() {
   const [openedOnLoad] = useState(
     () => router.state.matches.find((match) => match.routeId === doohickeyRoute)?.params.id ?? null,
   )
-  // While Imo's phone is in its Sleep Focus (src/lib/sleep-focus.ts); /dev/sleep plays it alone.
-  const isSleeping = useSleepFocus()
 
   return (
     <main className="relative isolate flex min-h-svh justify-center overflow-x-clip px-6 pb-16">
@@ -356,7 +364,7 @@ function Home() {
           <div className="relative mb-10 flex animate-enter items-center justify-between gap-6">
             {/* Poke it five times. */}
             <PokeAvatar>
-              <ProfileAvatar isSleeping={isSleeping} />
+              <SleepAwareAvatar />
             </PokeAvatar>
             <BlindWand settings={defaultAmbientSettings} />
           </div>
