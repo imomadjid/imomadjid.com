@@ -18,9 +18,8 @@ import { TableOfContents } from '#/components/table-of-contents'
 import type { PageSection } from '#/components/table-of-contents'
 import { DevDialRoot } from '#/dev/dial-root'
 import { DoohickeyCarousel } from '#/doohickeys/carousel'
-import { DoohickeyCover } from '#/doohickeys/cover'
 import { doohickeys } from '#/doohickeys/list'
-import { loadDoohickeyView, loadedDoohickeyView } from '#/doohickeys/view-loader'
+import { loadDoohickeyCode, loadedDoohickeyCode } from '#/doohickeys/open-loader'
 import { fontPreload } from '#/lib/about/fonts'
 import { defaultAmbientSettings } from '#/lib/ambient-settings'
 import { recedeClass } from '#/lib/page-recede'
@@ -222,9 +221,10 @@ const projects = [
   },
 ] as const satisfies readonly Project[]
 
-// The open doohickey, full screen over the page. Lazy: its route's loader loads it, which a hover
-// or focus on a card preloads.
-const LazyDoohickeyView = lazy(loadDoohickeyView)
+// The open doohickey, full screen over the page, and the cover a visit straight to it paints first.
+// Lazy: their route loads them, which a hover or focus on a card preloads.
+const LazyDoohickeyView = lazy(() => loadDoohickeyCode().then(({ View }) => ({ default: View })))
+const LazyDoohickeyCover = lazy(() => loadDoohickeyCode().then(({ Cover }) => ({ default: Cover })))
 
 // The About paragraphs, hydrated once their code is in (src/components/about/about-loader.ts).
 const LazyAboutParagraphs = lazy(() =>
@@ -323,8 +323,14 @@ function OpenDoohickey({ openedOnLoad }: { openedOnLoad: string | null }) {
  * so the first open of a visit waited a third of a second before the card moved.
  */
 function LoadedDoohickeyView(props: { openId: string | null; openedOnLoad: string | null }) {
-  const [View] = useState(() => loadedDoohickeyView() ?? LazyDoohickeyView)
+  const [View] = useState(() => loadedDoohickeyCode()?.View ?? LazyDoohickeyView)
   return <View {...props} />
+}
+
+/** The cover, rendered as it is once its code has loaded, as the view is. */
+function LoadedDoohickeyCover({ id }: { id: string }) {
+  const [Cover] = useState(() => loadedDoohickeyCode()?.Cover ?? LazyDoohickeyCover)
+  return <Cover id={id} />
 }
 
 /**
@@ -437,7 +443,11 @@ function Home() {
           shrinking wrapper above (src/postmarks/pile.tsx says why). */}
       <div data-pile-foot className="pointer-events-none absolute inset-x-0 bottom-0" />
       {/* A visit straight to a doohickey's address paints it open from the first frame. */}
-      {openedOnLoad && <DoohickeyCover id={openedOnLoad} />}
+      {openedOnLoad && (
+        <Suspense>
+          <LoadedDoohickeyCover id={openedOnLoad} />
+        </Suspense>
+      )}
       <OpenDoohickey openedOnLoad={openedOnLoad} />
       <Outlet />
     </main>
