@@ -3,9 +3,10 @@ import { matchRecipe } from '#/lib/fuji-settings'
 import type { Exposure, FujiRecipe, FujiSettings } from '#/lib/fuji-settings'
 
 // tools/gallery/import.sh writes <stem>-240, -640 and -1600.webp per photo plus their size,
-// exposure and Fujifilm settings in photos.json. Vite fingerprints the files into /assets/; only the URLs are bundled.
+// exposure and Fujifilm settings in photos.json. Vite fingerprints the files into /assets/; only the
+// URLs are bundled, `no-inline` keeping the smallest thumbnails out of the HTML and JS as base64.
 const files = import.meta.glob<string>('../assets/gallery/*.webp', {
-  query: '?url',
+  query: '?url&no-inline',
   import: 'default',
   eager: true,
 })
