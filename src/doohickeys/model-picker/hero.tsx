@@ -611,7 +611,8 @@ function Picker({ interactive, demo, grown, wheelsRef }: PickerProps) {
   const className = `absolute flex items-center justify-center text-neutral-900 transition-opacity duration-150 dark:text-neutral-100 ${hydrated ? '' : '[:root[data-model-pick=kept]_&]:opacity-0'}`
   if (!interactive)
     return (
-      <m.span ref={picture} className={className} style={box}>
+      // `data-model` tells the social card's photographer (lineup/card.ts) what it shows.
+      <m.span ref={picture} data-model={describe(pick)} className={className} style={box}>
         {contentNode}
       </m.span>
     )

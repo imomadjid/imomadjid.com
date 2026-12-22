@@ -6,6 +6,8 @@ import {
 
 import { lineupApi } from '#/doohickeys/model-picker/lineup/api'
 import type { LineupStub } from '#/doohickeys/model-picker/lineup/api'
+import { cardApi, cardPath } from '#/doohickeys/model-picker/lineup/card'
+import type { CardStub } from '#/doohickeys/model-picker/lineup/card'
 import { lineupPath } from '#/doohickeys/model-picker/lineup/format'
 import { tallyApi, tallyPath } from '#/doohickeys/model-picker/tally'
 import type { TallyStub } from '#/doohickeys/model-picker/tally'
@@ -35,7 +37,10 @@ type Env = {
   POSTMARKS: { idFromName: (name: string) => ObjectId; get: (id: ObjectId) => LedgerStub }
   SLEEP: { idFromName: (name: string) => ObjectId; get: (id: ObjectId) => SleepStub }
   PICKER_TALLY: { idFromName: (name: string) => ObjectId; get: (id: ObjectId) => TallyStub }
-  MODEL_LINEUP: { idFromName: (name: string) => ObjectId; get: (id: ObjectId) => LineupStub }
+  MODEL_LINEUP: {
+    idFromName: (name: string) => ObjectId
+    get: (id: ObjectId) => LineupStub & CardStub
+  }
   // The Shortcuts automations' bearer token, a Worker secret; unset, Sleep Focus takes no reports.
   SLEEP_TOKEN?: string
 }
@@ -68,6 +73,12 @@ export default {
     if (pathname === lineupPath || pathname.startsWith(`${lineupPath}/`))
       return lineupApi(request, env.MODEL_LINEUP.get(env.MODEL_LINEUP.idFromName('lineup')), {
         cache: await caches.open('model-lineup'),
+        waitUntil: (work) => context.waitUntil(work),
+      })
+    // Its social card, which wrangler.jsonc routes here ahead of the built-in one.
+    if (pathname === cardPath)
+      return cardApi(request, env.MODEL_LINEUP.get(env.MODEL_LINEUP.idFromName('lineup')), {
+        builtIn: () => env.ASSETS.fetch(request),
         waitUntil: (work) => context.waitUntil(work),
       })
     if (!rangedMedia.test(pathname)) return start.fetch(request)

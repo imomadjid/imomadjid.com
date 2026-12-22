@@ -5,7 +5,7 @@
  * good; and each time the lineup is asked for, a missing or late alarm is set again. The Durable
  * Object (`lineup-object.ts`) is a thin wrapper around this.
  */
-import { labs as seed } from '#/doohickeys/model-picker/models'
+import { describe, firstOf, labs as seed } from '#/doohickeys/model-picker/models'
 import type { LabId, Lineup } from '#/doohickeys/model-picker/models'
 
 import { feedUrl, readFeed } from './feed'
@@ -27,9 +27,13 @@ const late = 2 * hour
 /** Readings by a language model a day, at most: a page is only read again once it changes. */
 const mostAsked = 4
 
-const steps = ['feed', 'openai', 'claude', 'gemini', 'grok'] as const satisfies readonly (
+/** Before the card is photographed: the lineup's cached answers have run out by then (`api.ts`). */
+const settling = 11 * minute
+
+const steps = ['feed', 'openai', 'claude', 'gemini', 'grok', 'card'] as const satisfies readonly (
   | LabId
   | 'feed'
+  | 'card'
 )[]
 
 /** The part of a Durable Object's storage used here. */
@@ -48,7 +52,12 @@ export type Published = { labs: Lineup; checkedAt: number; changedAt: number }
 type Asked = { day: number; count: number }
 type FeedRecord = { feed?: Feed; at: number; state: string }
 
-export function keeper(store: Store, { fetch, ai }: Pick<Means, 'fetch' | 'ai'>) {
+type KeeperMeans = Pick<Means, 'fetch' | 'ai'> & {
+  /** Photographs the social card, whose pill should say what's given. */
+  shoot?: (label: string, now: number) => Promise<void>
+}
+
+export function keeper(store: Store, { fetch, ai, shoot }: KeeperMeans) {
   /** A lab as last settled. A built-in lineup newer than it, after a deploy, changes nothing. */
   const recordOf = async (id: LabId, now: number) => {
     const kept = await store.get<LabRecord>(at(id))
@@ -70,8 +79,12 @@ export function keeper(store: Store, { fetch, ai }: Pick<Means, 'fetch' | 'ai'>)
     }
   }
   const records = (now: number) => Promise.all(seed.map(({ id }) => recordOf(id, now)))
+  /** What the picker says on a first visit. */
+  const start = async (now: number) => describe(firstOf((await records(now)).map(({ lab }) => lab)))
 
   return {
+    start,
+
     async read(now: number): Promise<Published> {
       const alarm = await store.getAlarm()
       if (alarm === null || now - alarm > late) await store.setAlarm(now)
@@ -88,8 +101,13 @@ export function keeper(store: Store, { fetch, ai }: Pick<Means, 'fetch' | 'ai'>)
       const place = (await store.get<number>(at('step'))) ?? 0
       const last = place === steps.length - 1
       await store.put(at('step'), last ? 0 : place + 1)
-      await store.setAlarm(now + (last ? round : step))
+      const wait = steps[place + 1] === 'card' ? settling : step
+      await store.setAlarm(now + (last ? round : wait))
       const doing = steps[place]
+      if (doing === 'card') {
+        await shoot?.(await start(now), now)
+        return
+      }
       const means = { fetch, ai, now }
       if (doing === 'feed') {
         const before = await store.get<FeedRecord>(at('feed'))
@@ -126,7 +144,8 @@ export function keeper(store: Store, { fetch, ai }: Pick<Means, 'fetch' | 'ai'>)
     },
 
     /**
-     * Has each language model read a lab's page as when its reader fails, and says what it made of it, changing nothing: the dev site's way to try a repair before one is needed. It counts
+     * Has each language model read a lab's page as when its reader fails, and says what it made of
+     * it, changing nothing: the dev site's way to try a repair before one is needed. It counts
      * toward the day's limit.
      */
     async rehearse(id: LabId, now: number) {

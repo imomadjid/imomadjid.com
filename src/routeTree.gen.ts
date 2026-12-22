@@ -13,6 +13,7 @@ import { Route as HomeRouteImport } from './routes/_home'
 import { Route as CreditsRouteImport } from './routes/credits'
 import { Route as DevRouteRouteImport } from './routes/dev/route'
 import { Route as HomeIndexRouteImport } from './routes/_home/index'
+import { Route as CardIdRouteImport } from './routes/card.$id'
 import { Route as DevIndexRouteImport } from './routes/dev/index'
 import { Route as DevAboutPartsRouteImport } from './routes/dev/about-parts'
 import { Route as DevComponentsRouteImport } from './routes/dev/components'
@@ -51,6 +52,11 @@ const HomeIndexRoute = HomeIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => HomeRoute,
+} as any)
+const CardIdRoute = CardIdRouteImport.update({
+  id: '/card/$id',
+  path: '/card/$id',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const DevIndexRoute = DevIndexRouteImport.update({
   id: '/',
@@ -152,6 +158,7 @@ export interface FileRoutesByFullPath {
   '/dev': typeof DevRouteRouteWithChildren
   '/': typeof HomeIndexRoute
   '/credits': typeof CreditsRoute
+  '/card/$id': typeof CardIdRoute
   '/dev/about-parts': typeof DevAboutPartsRoute
   '/dev/components': typeof DevComponentsRoute
   '/dev/gallery-warp': typeof DevGalleryWarpRoute
@@ -174,6 +181,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/credits': typeof CreditsRoute
+  '/card/$id': typeof CardIdRoute
   '/dev/about-parts': typeof DevAboutPartsRoute
   '/dev/components': typeof DevComponentsRoute
   '/dev/gallery-warp': typeof DevGalleryWarpRoute
@@ -200,6 +208,7 @@ export interface FileRoutesById {
   '/dev': typeof DevRouteRouteWithChildren
   '/_home': typeof HomeRouteWithChildren
   '/credits': typeof CreditsRoute
+  '/card/$id': typeof CardIdRoute
   '/dev/about-parts': typeof DevAboutPartsRoute
   '/dev/components': typeof DevComponentsRoute
   '/dev/gallery-warp': typeof DevGalleryWarpRoute
@@ -227,6 +236,7 @@ export interface FileRouteTypes {
     | '/dev'
     | '/'
     | '/credits'
+    | '/card/$id'
     | '/dev/about-parts'
     | '/dev/components'
     | '/dev/gallery-warp'
@@ -249,6 +259,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/credits'
+    | '/card/$id'
     | '/dev/about-parts'
     | '/dev/components'
     | '/dev/gallery-warp'
@@ -274,6 +285,7 @@ export interface FileRouteTypes {
     | '/dev'
     | '/_home'
     | '/credits'
+    | '/card/$id'
     | '/dev/about-parts'
     | '/dev/components'
     | '/dev/gallery-warp'
@@ -300,6 +312,7 @@ export interface RootRouteChildren {
   DevRouteRoute: typeof DevRouteRouteWithChildren
   HomeRoute: typeof HomeRouteWithChildren
   CreditsRoute: typeof CreditsRoute
+  CardIdRoute: typeof CardIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -331,6 +344,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/'
       preLoaderRoute: typeof HomeIndexRouteImport
       parentRoute: typeof HomeRoute
+    }
+    '/card/$id': {
+      id: '/card/$id'
+      path: '/card/$id'
+      fullPath: '/card/$id'
+      preLoaderRoute: typeof CardIdRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/dev/': {
       id: '/dev/'
@@ -530,6 +550,7 @@ const rootRouteChildren: RootRouteChildren = {
   DevRouteRoute: DevRouteRouteWithChildren,
   HomeRoute: HomeRouteWithChildren,
   CreditsRoute: CreditsRoute,
+  CardIdRoute: CardIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

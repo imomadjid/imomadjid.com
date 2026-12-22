@@ -28,7 +28,7 @@ export type Doohickey = {
   name: string
   /** A line on what it is, for its page's description and link previews. */
   description: string
-  /** What its social card (public/og/doohickeys/<id>.jpg, from /dev/og-doohickey) shows. */
+  /** What its social card (public/og/doohickeys/<id>.jpg, from social-card.tsx) shows. */
   cardAlt: string
   /** When it was made, as year and month (1 to 12). */
   made: { year: number; month: number }
@@ -56,7 +56,7 @@ const all: readonly Doohickey[] = [
     description:
       'A model picker for AI chat composers, where the lab, model and effort turn on wheels you scroll.',
     cardAlt:
-      'An AI chat composer drawn in outline, its model picker showing Claude’s logo, Opus 5.6 and Medium, with the name Model Picker',
+      'An AI chat composer drawn in outline, its model picker showing Claude’s logo, a model and its effort, with the name Model Picker',
     made: { year: 2026, month: 12 },
     sample: 'model-picker',
   },

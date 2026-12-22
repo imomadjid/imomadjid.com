@@ -3,7 +3,8 @@
   "name": "imomadjid-com",
   "workers_dev": true,
   "routes": [{ "pattern": "imomadjid.com", "custom_domain": true }],
-  "compatibility_date": "2025-09-02",
+  // Browser Run's quickAction needs 2026-03-24.
+  "compatibility_date": "2026-03-24",
   "compatibility_flags": ["nodejs_compat"],
   // Start's handler, wrapped to answer byte ranges for the preview videos (see "assets").
   "main": "./src/server.ts",
@@ -11,7 +12,8 @@
     "binding": "ASSETS",
     // Static assets ignore byte ranges, so the preview videos go through src/server.ts, which
     // answers them. Everything else is still served before the Worker runs.
-    "run_worker_first": ["/assets/*.webm", "/assets/*.mp4"],
+    // The Model Picker's social card goes through it too, which photographs a current one.
+    "run_worker_first": ["/assets/*.webm", "/assets/*.mp4", "/og/doohickeys/model-picker.jpg"],
     // Start prerenders each doohickey as its own folder's index.html. By default a page so stored
     // answers its address with a redirect to it plus a slash, and the router, given an address it
     // didn't render, remounted the open doohickey mid-open: a direct visit landed on the homepage.
@@ -38,12 +40,15 @@
   // (src/doohickeys/model-picker/lineup/repair.ts). It only runs on Cloudflare: vite.config.ts turns
   // remote bindings off, so the dev server and the prerender do without it.
   "ai": { "binding": "AI" },
+  // Browser Run, which photographs the Model Picker's social card (lineup/card.ts there).
+  "browser": { "binding": "BROWSER" },
   "env": {
     // dev.imomadjid.com: a separate Worker built with `CLOUDFLARE_ENV=dev`, from the dev branch.
     "dev": {
       "name": "imomadjid-com-dev",
       "routes": [{ "pattern": "dev.imomadjid.com", "custom_domain": true }],
       "ai": { "binding": "AI" },
+      "browser": { "binding": "BROWSER" },
       // Its own postmark ledger and Sleep Focus: bindings aren't inherited, so it repeats them.
       "durable_objects": {
         "bindings": [
