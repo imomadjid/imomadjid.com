@@ -1,3 +1,4 @@
+import { useRouter } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import type { ComponentType, PointerEvent, RefObject } from 'react'
 
@@ -26,6 +27,10 @@ export type Project = {
   preview?: ProjectPreview
   icon?: ProjectIcon
 }
+
+// An open doohickey covers the page from its address on: on a direct visit its view lands, and
+// marks the page covered, only after the list has already reported near.
+const underDoohickey = () => pageCovered() || location.pathname.startsWith('/doohickeys/')
 
 // As an app list's icons are: a column of its own beside the title and description.
 const iconClass = 'size-8 shrink-0'
@@ -155,6 +160,7 @@ function ProjectRow({
  */
 function useMediaMount(listRef: RefObject<HTMLDivElement | null>) {
   const [mounted, setMounted] = useState(false)
+  const router = useRouter()
 
   useEffect(() => {
     const list = listRef.current
@@ -162,7 +168,7 @@ function useMediaMount(listRef: RefObject<HTMLDivElement | null>) {
     const hover = matchMedia('(any-hover: hover)')
     let near = false
     const mount = () => {
-      if (near && hover.matches && !pageCovered()) setMounted(true)
+      if (near && hover.matches && !underDoohickey()) setMounted(true)
     }
     const observer = new IntersectionObserver(
       (entries) => {
@@ -175,16 +181,19 @@ function useMediaMount(listRef: RefObject<HTMLDivElement | null>) {
     )
     observer.observe(list)
     hover.addEventListener('change', mount)
-    const unsubscribe = onPageCover(mount)
+    const unsubscribeCover = onPageCover(mount)
+    // A doohickey left before its view ever covered the page changes only the address.
+    const unsubscribeRoute = router.subscribe('onResolved', mount)
     return () => {
       observer.disconnect()
       hover.removeEventListener('change', mount)
-      unsubscribe()
+      unsubscribeCover()
+      unsubscribeRoute()
     }
-  }, [listRef])
+  }, [listRef, router])
 
   const mountForKeyboard = () => {
-    if (!pageCovered()) setMounted(true)
+    if (!underDoohickey()) setMounted(true)
   }
 
   return [mounted, mountForKeyboard] as const
