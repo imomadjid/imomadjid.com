@@ -100,8 +100,13 @@ function Gallery({
   // the overlay shrinks the overlay's photos behind it the same way, a layer further back.
   const holdingTile = lightbox.holdingTile
   const receded = (overlay.open && !overlay.closing) || holdingTile !== null
+  // It brings back only a page it shrank itself: a doohickey open over the page shrinks it too, and
+  // the Gallery, which often loads after that, undid the shrink as it mounted.
+  const shrankPage = useRef(false)
   useLayoutEffect(() => {
-    if (sectionRef.current) recedePage(sectionRef.current, receded, galleryTuning.recede)
+    if (!sectionRef.current || (!receded && !shrankPage.current)) return
+    shrankPage.current = receded
+    recedePage(sectionRef.current, receded, galleryTuning.recede)
   }, [receded])
   const { listRef } = overlay
   useLayoutEffect(() => {
@@ -112,7 +117,7 @@ function Gallery({
   useLayoutEffect(() => {
     const section = sectionRef.current
     return () => {
-      if (section) recedePage(section, false, galleryTuning.recede)
+      if (section && shrankPage.current) recedePage(section, false, galleryTuning.recede)
     }
   }, [])
 
