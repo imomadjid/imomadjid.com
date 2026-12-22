@@ -38,6 +38,10 @@ function savingData() {
   )
 }
 
+// How long a row holds the preview before its video plays and its neighbours buffer, so rows
+// the pointer only sweeps past download nothing.
+const playDelayMs = 100
+
 // A theme's hidden copy has no boxes; it stays paused and unloaded.
 const visible = (element: Element) => element.getClientRects().length > 0
 
@@ -52,7 +56,7 @@ const visible = (element: Element) => element.getClientRects().length > 0
  * Only the `playing` project's video plays, from the start each time its row is entered, and only
  * the copy for the current theme; with reduced motion the poster stays still. Videos load nothing
  * until then, except that the rows on either side of the playing one start buffering, since the
- * reader is likely to move there next. Posters are lazy images under each video rather than
+ * reader is likely to move there next. Both wait until the row has held for `playDelayMs`. Posters are lazy images under each video rather than
  * `poster` attributes, which browsers fetch even for the hidden theme's copy.
  */
 export function PreviewMedia({
@@ -73,15 +77,20 @@ export function PreviewMedia({
   useEffect(() => {
     const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
     const warm = playing !== null && !savingData()
+    const plays = (video: HTMLVideoElement, index: number) =>
+      index === playing && !reduceMotion && visible(video)
+    // Stopping and rewinding don't wait: a row entered again shows its first frame at once.
     for (const [video, index] of videos.current) {
-      if (index === playing && !reduceMotion && visible(video)) {
-        video.currentTime = 0
-        video.play().catch(() => {})
-        continue
-      }
-      video.pause()
-      if (warm && Math.abs(index - playing) === 1 && visible(video)) video.preload = 'auto'
+      if (plays(video, index)) video.currentTime = 0
+      else video.pause()
     }
+    const start = setTimeout(() => {
+      for (const [video, index] of videos.current) {
+        if (plays(video, index)) video.play().catch(() => {})
+        else if (warm && Math.abs(index - playing) === 1 && visible(video)) video.preload = 'auto'
+      }
+    }, playDelayMs)
+    return () => clearTimeout(start)
   }, [playing])
 
   return previews.map((preview, index) =>
