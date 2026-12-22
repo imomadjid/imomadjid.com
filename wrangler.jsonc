@@ -36,10 +36,6 @@
     { "tag": "v3", "new_sqlite_classes": ["PickerTally"] },
     { "tag": "v4", "new_sqlite_classes": ["ModelLineup"] },
   ],
-  // Workers AI, which reads a lab's docs page when the lineup's own readers can't
-  // (src/doohickeys/model-picker/lineup/repair.ts). It only runs on Cloudflare: vite.config.ts turns
-  // remote bindings off, so the dev server and the prerender do without it.
-  "ai": { "binding": "AI" },
   // Browser Run, which photographs the Model Picker's social card (lineup/card.ts there).
   "browser": { "binding": "BROWSER" },
   "env": {
@@ -47,7 +43,6 @@
     "dev": {
       "name": "imomadjid-com-dev",
       "routes": [{ "pattern": "dev.imomadjid.com", "custom_domain": true }],
-      "ai": { "binding": "AI" },
       "browser": { "binding": "BROWSER" },
       // Its own postmark ledger and Sleep Focus: bindings aren't inherited, so it repeats them.
       "durable_objects": {

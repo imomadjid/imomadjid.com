@@ -1,8 +1,8 @@
 // Captures /dev/og from the running dev server (bun run dev) as the 1200 x 630 social card.
 // Usage: bun tools/og/shoot.ts [out]   (default public/og.jpg)
 // Env: URL (default http://localhost:3000), CHROME (default Google Chrome; any Chromium for a
-// doohickey's card, which needs no WebGPU), PAGE (the fixture,
-// default /dev/og; a doohickey's is /dev/og-doohickey?id=<id>), QUERY (/dev/og's tuning overrides,
+// doohickey's card, which needs no WebGPU), PAGE (default /dev/og;
+// a doohickey's is /card/<id>), QUERY (/dev/og's tuning overrides,
 // such as ?logo=72), AIM (the beam's aim as x,y fractions of the card).
 import { chromium } from 'playwright-core'
 

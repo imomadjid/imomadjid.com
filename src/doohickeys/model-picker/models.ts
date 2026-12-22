@@ -240,14 +240,8 @@ function effortIn(version: Version, effort: Effort | undefined) {
 /** The model a lab tells you to start with, at its default effort. */
 export function startOf(lineup: Lineup, lab: number): Pick {
   const { tiers, start } = lineup[lab]
-  const tier = Math.max(
-    0,
-    tiers.findIndex((each) => each.name === start.tier),
-  )
-  const version = Math.max(
-    0,
-    tiers[tier].versions.findIndex((each) => each.name === start.version),
-  )
+  const tier = tiers.findIndex((each) => each.name === start.tier)
+  const version = tiers[tier].versions.findIndex((each) => each.name === start.version)
   return {
     labs: lineup,
     lab,
@@ -261,10 +255,7 @@ export function startOf(lineup: Lineup, lab: number): Pick {
 export const firstOf = (lineup: Lineup): Pick =>
   startOf(
     lineup,
-    Math.max(
-      0,
-      lineup.findIndex((lab) => lab.id === 'claude'),
-    ),
+    lineup.findIndex((lab) => lab.id === 'claude'),
   )
 
 /** What the prerendered page shows. */
@@ -309,13 +300,9 @@ export const named = (pick: Pick): NamedPick => ({
  * longer has goes to its default.
  */
 export function pickNamed(lineup: Lineup, names: Partial<NamedPick>): Pick | undefined {
-  const lab = lineup.findIndex((each) => each.id === names.lab)
-  const tier = lineup.at(lab)?.tiers.findIndex((each) => each.name === names.tier) ?? -1
-  if (lab < 0 || tier < 0) return undefined
-  const { versions } = lineup[lab].tiers[tier]
-  const version = versions.findIndex((each) => each.name === names.version)
-  if (version < 0) return undefined
-  return { labs: lineup, lab, tier, version, effort: effortIn(versions[version], names.effort) }
+  const pick = nearest(lineup, names)
+  const { lab, tier, version } = named(pick)
+  return lab === names.lab && tier === names.tier && version === names.version ? pick : undefined
 }
 
 /**
@@ -323,14 +310,16 @@ export function pickNamed(lineup: Lineup, names: Partial<NamedPick>): Pick | und
  * left, or else the one its lab says to start with.
  */
 export function nearest(lineup: Lineup, names: Partial<NamedPick>): Pick {
-  const kept = pickNamed(lineup, names)
-  if (kept) return kept
   const lab = lineup.findIndex((each) => each.id === names.lab)
   if (lab < 0) return firstOf(lineup)
   const tier = lineup[lab].tiers.findIndex((each) => each.name === names.tier)
   if (tier < 0) return startOf(lineup, lab)
-  const effort = effortIn(lineup[lab].tiers[tier].versions[0], names.effort)
-  return { labs: lineup, lab, tier, version: 0, effort }
+  const { versions } = lineup[lab].tiers[tier]
+  const version = Math.max(
+    0,
+    versions.findIndex((each) => each.name === names.version),
+  )
+  return { labs: lineup, lab, tier, version, effort: effortIn(versions[version], names.effort) }
 }
 
 /** What a wheel shows, top to bottom, for `pick`: no versions where the model's name has none. */

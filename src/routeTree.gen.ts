@@ -24,7 +24,6 @@ import { Route as DevLiveGlassRouteImport } from './routes/dev/live-glass'
 import { Route as DevModelPickerTraceRouteImport } from './routes/dev/model-picker-trace'
 import { Route as DevModelPickerVideoRouteImport } from './routes/dev/model-picker-video'
 import { Route as DevOgRouteImport } from './routes/dev/og'
-import { Route as DevOgDoohickeyRouteImport } from './routes/dev/og-doohickey'
 import { Route as DevPostmarkFooterRouteImport } from './routes/dev/postmark-footer'
 import { Route as DevPostmarksRouteImport } from './routes/dev/postmarks'
 import { Route as DevSleepRouteImport } from './routes/dev/sleep'
@@ -108,11 +107,6 @@ const DevOgRoute = DevOgRouteImport.update({
   path: '/og',
   getParentRoute: () => DevRouteRoute,
 } as any)
-const DevOgDoohickeyRoute = DevOgDoohickeyRouteImport.update({
-  id: '/og-doohickey',
-  path: '/og-doohickey',
-  getParentRoute: () => DevRouteRoute,
-} as any)
 const DevPostmarkFooterRoute = DevPostmarkFooterRouteImport.update({
   id: '/postmark-footer',
   path: '/postmark-footer',
@@ -168,7 +162,6 @@ export interface FileRoutesByFullPath {
   '/dev/model-picker-trace': typeof DevModelPickerTraceRoute
   '/dev/model-picker-video': typeof DevModelPickerVideoRoute
   '/dev/og': typeof DevOgRoute
-  '/dev/og-doohickey': typeof DevOgDoohickeyRoute
   '/dev/postmark-footer': typeof DevPostmarkFooterRoute
   '/dev/postmarks': typeof DevPostmarksRoute
   '/dev/sleep': typeof DevSleepRoute
@@ -191,7 +184,6 @@ export interface FileRoutesByTo {
   '/dev/model-picker-trace': typeof DevModelPickerTraceRoute
   '/dev/model-picker-video': typeof DevModelPickerVideoRoute
   '/dev/og': typeof DevOgRoute
-  '/dev/og-doohickey': typeof DevOgDoohickeyRoute
   '/dev/postmark-footer': typeof DevPostmarkFooterRoute
   '/dev/postmarks': typeof DevPostmarksRoute
   '/dev/sleep': typeof DevSleepRoute
@@ -218,7 +210,6 @@ export interface FileRoutesById {
   '/dev/model-picker-trace': typeof DevModelPickerTraceRoute
   '/dev/model-picker-video': typeof DevModelPickerVideoRoute
   '/dev/og': typeof DevOgRoute
-  '/dev/og-doohickey': typeof DevOgDoohickeyRoute
   '/dev/postmark-footer': typeof DevPostmarkFooterRoute
   '/dev/postmarks': typeof DevPostmarksRoute
   '/dev/sleep': typeof DevSleepRoute
@@ -246,7 +237,6 @@ export interface FileRouteTypes {
     | '/dev/model-picker-trace'
     | '/dev/model-picker-video'
     | '/dev/og'
-    | '/dev/og-doohickey'
     | '/dev/postmark-footer'
     | '/dev/postmarks'
     | '/dev/sleep'
@@ -269,7 +259,6 @@ export interface FileRouteTypes {
     | '/dev/model-picker-trace'
     | '/dev/model-picker-video'
     | '/dev/og'
-    | '/dev/og-doohickey'
     | '/dev/postmark-footer'
     | '/dev/postmarks'
     | '/dev/sleep'
@@ -295,7 +284,6 @@ export interface FileRouteTypes {
     | '/dev/model-picker-trace'
     | '/dev/model-picker-video'
     | '/dev/og'
-    | '/dev/og-doohickey'
     | '/dev/postmark-footer'
     | '/dev/postmarks'
     | '/dev/sleep'
@@ -422,13 +410,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DevOgRouteImport
       parentRoute: typeof DevRouteRoute
     }
-    '/dev/og-doohickey': {
-      id: '/dev/og-doohickey'
-      path: '/og-doohickey'
-      fullPath: '/dev/og-doohickey'
-      preLoaderRoute: typeof DevOgDoohickeyRouteImport
-      parentRoute: typeof DevRouteRoute
-    }
     '/dev/postmark-footer': {
       id: '/dev/postmark-footer'
       path: '/postmark-footer'
@@ -498,7 +479,6 @@ interface DevRouteRouteChildren {
   DevModelPickerTraceRoute: typeof DevModelPickerTraceRoute
   DevModelPickerVideoRoute: typeof DevModelPickerVideoRoute
   DevOgRoute: typeof DevOgRoute
-  DevOgDoohickeyRoute: typeof DevOgDoohickeyRoute
   DevPostmarkFooterRoute: typeof DevPostmarkFooterRoute
   DevPostmarksRoute: typeof DevPostmarksRoute
   DevSleepRoute: typeof DevSleepRoute
@@ -519,7 +499,6 @@ const DevRouteRouteChildren: DevRouteRouteChildren = {
   DevModelPickerTraceRoute: DevModelPickerTraceRoute,
   DevModelPickerVideoRoute: DevModelPickerVideoRoute,
   DevOgRoute: DevOgRoute,
-  DevOgDoohickeyRoute: DevOgDoohickeyRoute,
   DevPostmarkFooterRoute: DevPostmarkFooterRoute,
   DevPostmarksRoute: DevPostmarksRoute,
   DevSleepRoute: DevSleepRoute,

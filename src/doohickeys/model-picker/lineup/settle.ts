@@ -8,7 +8,6 @@
 import type { Effort, Lab, Tier, Version } from '#/doohickeys/model-picker/models'
 
 import type { Said } from './efforts'
-import type { Listed } from './feed'
 import { families, keyOf, newestFirst } from './names'
 import type { Name } from './names'
 import type { Found, Roster } from './readers'
@@ -19,39 +18,36 @@ const day = 24 * hour
 export type Reading = {
   /** Which models its docs list; undefined if that couldn't be read. */
   roster?: Roster
-  /** Whether a language model read the roster (`repair.ts`), whose word is never enough alone. */
-  repaired?: boolean
   /** What its docs say of a model; undefined if they couldn't be read, `{}` if they don't say. */
   said: (name: Name) => Said | undefined
   /** The model its docs say to start with. */
   start?: Name
-  feed?: readonly Listed[]
+  feed?: readonly Found[]
 }
-
-/** Something held back, and for how long it has been so. */
-export type Waiting = { since: number; rounds: number }
 
 export type LabRecord = {
   lab: Lab
-  /** When it was last looked at, when its docs were last read, and what to start with, ms. */
-  checkedAt: number
+  /** When its docs were last read, what to start with was, and the lab last changed, ms. */
   readAt: number
   startAt: number
   changedAt: number
-  waiting: Record<string, Waiting>
+  /** What's held back, and since when. */
+  waiting: Record<string, number>
 }
 
 export const firstRecord = (lab: Lab, now: number): LabRecord => ({
   lab,
-  checkedAt: now,
   readAt: now,
   startAt: now,
   changedAt: now,
   waiting: {},
 })
 
-type Model = { tier: string; version: Version }
-const nameIn = ({ tier, version }: Model): Name => ({ tier, version: version.name })
+type Model = Name & Omit<Version, 'name'>
+export const modelsOf = ({ tiers }: Lab): Model[] =>
+  tiers.flatMap(({ name: tier, versions }) =>
+    versions.map(({ name: version, efforts, effort }) => ({ tier, version, efforts, effort })),
+  )
 const same = (a: readonly Effort[] | undefined, b: readonly Effort[]) => a?.join() === b.join()
 
 /** The roster's models that belong on the wheels. */
@@ -92,8 +88,8 @@ function tiersOf(models: readonly Model[], before: readonly Tier[], listed: read
       name,
       versions: models
         .filter(({ tier }) => tier === name)
-        .map(({ version }) => version)
-        .sort((a, b) => newestFirst(a.name, b.name)),
+        .sort((a, b) => newestFirst(a.version, b.version))
+        .map(({ version, efforts, effort }) => ({ name: version, efforts, effort })),
     }))
     .filter(({ versions }) => versions.length > 0)
 }
@@ -101,18 +97,15 @@ function tiersOf(models: readonly Model[], before: readonly Tier[], listed: read
 /** Settles one lab's round. */
 export function settle(record: LabRecord, reading: Reading, now: number): LabRecord {
   const { lab } = record
-  const { roster, repaired = false, said, feed } = reading
-  const waiting: Record<string, Waiting> = {}
+  const { roster, said, feed } = reading
+  const waiting: Record<string, number> = {}
   /** Holds `what` back, and says for how long it has been so. */
   const hold = (what: string) => {
-    const held = record.waiting[what] ?? { since: now, rounds: 0 }
-    waiting[what] = { since: held.since, rounds: held.rounds + 1 }
-    return { rounds: held.rounds + 1, for: now - held.since }
+    waiting[what] = record.waiting[what] ?? now
+    return now - waiting[what]
   }
   const listed = (name: Name) => feed?.find((each) => keyOf(each) === keyOf(name))
-  const current: Model[] = lab.tiers.flatMap(({ name, versions }) =>
-    versions.map((version) => ({ tier: name, version })),
-  )
+  const current = modelsOf(lab)
   const offered = roster ? wanted(roster, lab) : []
 
   // What's gone. The docs saying so is enough; only being missing takes a day, as pages lag.
@@ -120,60 +113,51 @@ export function settle(record: LabRecord, reading: Reading, now: number): LabRec
   if (roster) {
     const kept = new Set(offered.map(keyOf))
     const gone = new Set(roster.gone)
-    const out = new Set(
-      current.map((model) => keyOf(nameIn(model))).filter((key) => !kept.has(key)),
-    )
+    const out = new Set(current.map(keyOf).filter((key) => !kept.has(key)))
     const many = out.size > 2 && out.size > current.length / 3
     for (const model of current) {
-      const key = keyOf(nameIn(model))
-      if (!out.has(key) || (repaired && !gone.has(key))) continue
+      const key = keyOf(model)
+      if (!out.has(key)) continue
       const held = hold(`drop ${key}`)
-      const backed = feed !== undefined && feed.length > 0 && !listed(nameIn(model))
-      const settled = repaired
-        ? backed
-        : many
-          ? backed || held.for >= 7 * day
-          : gone.has(key) || (held.rounds >= 3 && held.for >= day)
+      const backed = feed !== undefined && feed.length > 0 && !listed(model)
+      const settled = many ? backed || held >= 7 * day : gone.has(key) || held >= day
       if (settled) leaving.add(key)
     }
   }
   // A lab is never left empty.
-  const models = current.filter((model) => !leaving.has(keyOf(nameIn(model))))
+  const models = current.filter((model) => !leaving.has(keyOf(model)))
   const next = models.length > 0 ? models : [...current]
 
   // What the models shown can do now.
   for (const [at, model] of next.entries()) {
-    const name = nameIn(model)
-    const docs = said(name)
+    const docs = said(model)
     if (!docs) continue
-    const back = listed(name)
-    const efforts = docs.efforts ?? back?.efforts ?? model.version.efforts
+    const back = listed(model)
+    const efforts = docs.efforts ?? back?.efforts ?? model.efforts
     // The feed never changes a default the docs have stopped giving: it gets some wrong.
-    const effort =
-      efforts.length > 0 ? (docs.effort ?? model.version.effort ?? back?.effort) : undefined
-    if (same(efforts, model.version.efforts) && effort === model.version.effort) continue
+    const effort = efforts.length > 0 ? (docs.effort ?? model.effort ?? back?.effort) : undefined
+    if (same(efforts, model.efforts) && effort === model.effort) continue
     if (efforts.length > 0 && (!effort || !efforts.includes(effort))) continue
-    const held = hold(`change ${keyOf(name)}: ${efforts.join(', ')}; ${effort ?? 'none'}`)
+    const held = hold(`change ${keyOf(model)}: ${efforts.join(', ')}; ${effort ?? 'none'}`)
     // The docs and the feed each saying the same of whatever differs.
     const agreed =
-      (same(efforts, model.version.efforts) || (docs.efforts && same(back?.efforts, efforts))) &&
-      (effort === model.version.effort || (docs.effort && back?.effort === effort))
-    if (agreed || (!repaired && held.for >= 7 * day))
-      next[at] = { tier: model.tier, version: { name: name.version, efforts, effort } }
+      (same(efforts, model.efforts) || (docs.efforts && same(back?.efforts, efforts))) &&
+      (effort === model.effort || (docs.effort && back?.effort === effort))
+    if (agreed || held >= 7 * day) next[at] = { ...model, efforts, effort }
   }
 
   // What's new.
-  const has = (name: Name) => next.some((model) => keyOf(nameIn(model)) === keyOf(name))
+  const has = (name: Name) => next.some((model) => keyOf(model) === keyOf(name))
   /** The newest of the same tier, or of the lab, to go by where nothing says. */
   const sibling = (tier: string) =>
     next
       .filter((model) => model.tier === tier || !next.some((each) => each.tier === tier))
-      .sort((a, b) => newestFirst(a.version.name, b.version.name))
-      .at(0)?.version
-  const add = (name: Name, docs: Said, patience: number) => {
+      .sort((a, b) => newestFirst(a.version, b.version))
+      .at(0)
+  const add = (name: Name, docs: Said) => {
     const held = hold(`add ${keyOf(name)}`)
     const back = listed(name)
-    const waited = held.for >= patience
+    const waited = held >= 2 * day
     const efforts =
       docs.efforts ?? back?.efforts ?? (waited ? (sibling(name.tier)?.efforts ?? []) : undefined)
     if (!efforts) return
@@ -183,33 +167,28 @@ export function settle(record: LabRecord, reading: Reading, now: number): LabRec
       waited ? sibling(name.tier)?.effort : undefined,
     ].filter((each) => each !== undefined && efforts.includes(each))
     if (efforts.length > 0 && !effort) return
-    next.push({ tier: name.tier, version: { name: name.version, efforts, effort } })
+    next.push({ tier: name.tier, version: name.version, efforts, effort })
     delete waiting[`add ${keyOf(name)}`]
   }
   /** Whether `name` is newer than every version of its tier shown, or of the lab for a new tier. */
   const newer = ({ tier, version }: Name) => {
     const mates = next.filter((model) => model.tier === tier)
     return (mates.length > 0 ? mates : next).every(
-      (model) => !model.version.name || newestFirst(version, model.version.name) < 0,
+      (model) => !model.version || newestFirst(version, model.version) < 0,
     )
   }
   for (const model of offered) {
     if (has(model)) continue
-    // A language model takes retired models for current ones, and the feed resells some of them, so
-    // the two agreeing is only enough for a newer one.
-    if (repaired && !(listed(model) && newer(model))) continue
-    add(
-      model,
-      { ...said(model), ...(model.efforts && { efforts: model.efforts, effort: model.effort }) },
-      2 * day,
-    )
+    add(model, {
+      ...said(model),
+      ...(model.efforts && { efforts: model.efforts, effort: model.effort }),
+    })
   }
   // Docs that can't be read for days: the feed may add a newer version of a tier already shown.
   if (!roster && now - record.readAt > 2 * day)
     for (const name of feed ?? []) {
       if (!next.some(({ tier }) => tier === name.tier) || !name.version || !newer(name)) continue
-      if (name.efforts && name.effort && hold(`feed ${keyOf(name)}`).for >= day)
-        add(name, {}, Infinity)
+      if (name.efforts && name.effort && hold(`feed ${keyOf(name)}`) >= day) add(name, {})
     }
 
   const tiers = tiersOf(next, lab.tiers, [...new Set(offered.map(({ tier }) => tier))])
@@ -229,8 +208,7 @@ export function settle(record: LabRecord, reading: Reading, now: number): LabRec
   const changed = JSON.stringify(settled) !== JSON.stringify(lab)
   return {
     lab: changed ? settled : lab,
-    checkedAt: now,
-    readAt: roster && !repaired ? now : record.readAt,
+    readAt: roster ? now : record.readAt,
     startAt,
     changedAt: changed ? now : record.changedAt,
     // Unread docs neither confirm nor deny what was waiting on them.

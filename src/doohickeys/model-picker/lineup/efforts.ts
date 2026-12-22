@@ -58,7 +58,7 @@ export function cellSays(cell: string): Said {
 }
 
 const refuses =
-  /\b(?:reject|not|n[’']t|without|unsupported|except|only)\b|\bun(?:available|supported)\b/i
+  /\b(?:rejects?|not|cannot|without|except|only|un(?:available|supported))\b|n['’]t\b/i
 
 /**
  * What a page's prose says of one model's levels: only a sentence that says it takes at least two of

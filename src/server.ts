@@ -71,16 +71,12 @@ export default {
     if (pathname === tallyPath)
       return tallyApi(request, env.PICKER_TALLY.get(env.PICKER_TALLY.idFromName('tally')))
     if (pathname === lineupPath || pathname.startsWith(`${lineupPath}/`))
-      return lineupApi(request, env.MODEL_LINEUP.get(env.MODEL_LINEUP.idFromName('lineup')), {
-        cache: await caches.open('model-lineup'),
-        waitUntil: (work) => context.waitUntil(work),
-      })
+      return lineupApi(request, env.MODEL_LINEUP.get(env.MODEL_LINEUP.idFromName('lineup')))
     // Its social card, which wrangler.jsonc routes here ahead of the built-in one.
     if (pathname === cardPath)
-      return cardApi(request, env.MODEL_LINEUP.get(env.MODEL_LINEUP.idFromName('lineup')), {
-        builtIn: () => env.ASSETS.fetch(request),
-        waitUntil: (work) => context.waitUntil(work),
-      })
+      return cardApi(env.MODEL_LINEUP.get(env.MODEL_LINEUP.idFromName('lineup')), () =>
+        env.ASSETS.fetch(request),
+      )
     if (!rangedMedia.test(pathname)) return start.fetch(request)
     const response = await withByteRange(request, await env.ASSETS.fetch(request))
     if (response.ok) response.headers.set('Cache-Control', 'public, max-age=31536000, immutable')

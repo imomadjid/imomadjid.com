@@ -7,29 +7,29 @@ import type { Lab, LabId, Lineup } from '#/doohickeys/model-picker/models'
 
 import { lineupApi } from './api'
 import { cellSays, effortsOf, proseSays } from './efforts'
-import { readLineup } from './format'
+import { feedUrl } from './feed'
+import { lineupPath, readLineup } from './format'
 import { keeper } from './keeper'
 import type { Store } from './keeper'
 import { fromHtml, tablesOf } from './markdown'
 import { nameOf, newestFirst } from './names'
 import { claudeDefaults, claudeRoster, levelsRoster } from './readers'
-import { checked, likeliest, readByModel } from './repair'
-import type { Ai, Row } from './repair'
+import { homes, likeliest } from './refresh'
 
 const fixture = (name: string) => readFileSync(new URL(`fixtures/${name}`, import.meta.url), 'utf8')
 
 const urls = {
-  feed: 'https://openrouter.ai/api/v1/models',
-  claude: 'https://platform.claude.com/docs/en/about-claude/model-deprecations.md',
-  effort: 'https://platform.claude.com/docs/en/build-with-claude/effort.md',
-  overview: 'https://platform.claude.com/docs/en/models/overview.md',
-  all: 'https://developers.openai.com/api/docs/models/all.md',
-  models: 'https://developers.openai.com/api/docs/models.md',
-  thinking: 'https://aistudio.google.com/docs/thinking.md',
-  gone: 'https://aistudio.google.com/docs/deprecations.md',
-  choosing: 'https://aistudio.google.com/docs/choosing-a-model.md',
-  reasoning: 'https://docs.grok.com/developers/model-capabilities/text/reasoning.md',
-  grok: 'https://docs.grok.com/developers/models.md',
+  feed: feedUrl,
+  claude: homes.claude.roster,
+  effort: homes.claude.defaults,
+  overview: homes.claude.start,
+  all: homes.openai.roster,
+  models: homes.openai.start,
+  thinking: homes.gemini.roster,
+  gone: homes.gemini.gone,
+  choosing: homes.gemini.start,
+  reasoning: homes.grok.roster,
+  grok: homes.grok.start,
 } as const
 
 /** The labs' sites as they were in December 2026, by address. */
@@ -53,7 +53,8 @@ const theWeb = (): Map<string, string> =>
 const day = 86_400_000
 
 /** A keeper on a pretend web and clock, its alarm rung when it's due. */
-function world({ web = theWeb(), ai }: { web?: Map<string, string>; ai?: Ai } = {}) {
+function world() {
+  const web = theWeb()
   const kept = new Map<string, string>()
   let alarm: number | null = null
   let now = Date.UTC(2026, 11, 22)
@@ -78,7 +79,6 @@ function world({ web = theWeb(), ai }: { web?: Map<string, string>; ai?: Ai } = 
       const body = web.get(url)
       return new Response(body ?? 'not found', { status: body === undefined ? 404 : 200 })
     },
-    ai,
   })
   return {
     web,
@@ -185,6 +185,12 @@ void group('effort levels', () => {
       efforts: ['Max', 'Extra high', 'High', 'Medium', 'Low'],
       effort: 'Medium',
     })
+    for (const sentence of [
+      'Grok 5 rejects requests that set effort to low or high.',
+      'Setting effort to none or minimal doesn’t work.',
+      'It cannot set effort to low or high.',
+    ])
+      assert.deepEqual(proseSays(sentence), {}, sentence)
   })
 })
 
@@ -389,150 +395,51 @@ void group('trouble', () => {
     assert.equal((await it.status()).pages['gemini roster'].state, 'moved')
   })
 
+  void test('a page out of reach is read through Jina, and its own address again once it’s back', async () => {
+    const it = world()
+    await it.pass(day)
+    const page = it.web.get(urls.reasoning) ?? ''
+    const jina =
+      'https://r.jina.ai/https://docs.grok.com/developers/model-capabilities/text/reasoning'
+    it.web.delete(urls.reasoning)
+    it.web.set(jina, page.replace('`grok-4.7` | `', '`grok-5` | `'))
+    assert.ok(has(await it.pass(day), 'grok', 'Grok 5'))
+    assert.equal((await it.status()).pages['grok roster'].url, jina)
+    it.web.set(urls.reasoning, page.replace('`grok-4.7` | `', '`grok-6` | `'))
+    assert.ok(has(await it.pass(3 * day), 'grok', 'Grok 6'))
+    assert.equal((await it.status()).pages['grok roster'].state, 'read')
+  })
+
+  void test('a page found elsewhere gives way to the real one when that comes back', async () => {
+    const it = world()
+    await it.pass(day)
+    const page = it.web.get(urls.overview) ?? ''
+    const old = 'https://platform.claude.com/docs/en/models/old/overview.md'
+    it.web.delete(urls.overview)
+    it.web.set(old, page.replaceAll('Opus 5.6', 'Opus 4.8'))
+    it.web.set(homes.claude.index, `[Old](${old})`)
+    assert.equal(startOf(await it.pass(day), 'claude'), 'Opus 4.8')
+    it.web.set(urls.overview, page)
+    assert.equal(startOf(await it.pass(day), 'claude'), 'Opus 5.6')
+  })
+
+  void test('a page rewritten past reading still lets OpenRouter add a newer model', async () => {
+    const it = world()
+    await it.pass(day)
+    it.web.set(urls.claude, 'Claude Opus 5.6 is one of our models. Claude Opus 7 is another.')
+    edit(it.web, urls.feed, (page) =>
+      page.replaceAll('"anthropic/claude-opus-5.6"', '"anthropic/claude-opus-7"'),
+    )
+    const labs = await it.pass(5 * day)
+    assert.ok(has(labs, 'claude', 'Opus 7') && has(labs, 'claude', 'Opus 5.6'))
+  })
+
   void test('indexes are searched by path', () => {
     const [first] = likeliest(
       '[a](https://x.com/docs/en/agents/overview.md) [b](https://x.com/docs/en/about/models/overview.md) [c](https://x.com/docs/en/pricing.md)',
       'https://x.com/docs/en/models/overview.md',
     )
     assert.equal(first, 'https://x.com/docs/en/about/models/overview.md')
-  })
-})
-
-void group('a language model’s reading', () => {
-  const page = `Grok 5 supports the reasoning effort levels low, medium and high, with high as the default.\n\nGrok 4.7 rejects requests that set the effort to none or low.\n\nGrok 4.3 is deprecated.`
-  const row = (model: string, levels: string[], byDefault: string, quote: string): Row => ({
-    model,
-    state: 'current',
-    levels,
-    default: byDefault,
-    quote,
-  })
-  const [first, second, third] = page.split('\n\n')
-
-  void test('counts only where its quote bears it out', () => {
-    const roster = checked('grok', page, [
-      row('Grok 5', ['low', 'medium', 'high'], 'high', first),
-      // Says the opposite of what it's quoted for.
-      row('Grok 4.7', ['none', 'low'], 'low', second),
-      // Not in the page, not named by its quote.
-      row('Grok 6', ['low', 'high'], 'high', 'Grok 6 supports low and high'),
-      row('Grok 4.9', ['low', 'high'], 'high', first),
-      { ...row('Grok 4.3', [], '', third), state: 'deprecated' },
-    ])
-    assert.deepEqual(roster, {
-      models: [
-        {
-          tier: 'Grok',
-          version: '5',
-          versionFirst: undefined,
-          efforts: ['High', 'Medium', 'Low'],
-          effort: 'High',
-        },
-        {
-          tier: 'Grok',
-          version: '4.7',
-          versionFirst: undefined,
-          efforts: undefined,
-          effort: undefined,
-        },
-      ],
-      gone: ['Grok 4.3'],
-    })
-  })
-
-  void test('is asked once per page, and believed only where OpenRouter agrees', async () => {
-    let calls = 0
-    const ai: Ai = {
-      run: async () => {
-        calls += 1
-        const rows = [
-          row('Grok 5', ['low', 'medium', 'high'], 'high', first),
-          row('Grok 8', ['low', 'high'], 'high', 'Grok 8 supports low and high.'),
-        ]
-        return { response: JSON.stringify({ rows }) }
-      },
-    }
-    const it = world({ ai })
-    await it.pass(day)
-    it.web.set(urls.reasoning, `${page}\n\nGrok 8 supports low and high.`)
-    assert.ok(!has(await it.pass(day), 'grok', 'Grok 5'))
-    edit(it.web, urls.feed, (feed) => feed.replaceAll('"x-ai/grok-4.7"', '"x-ai/grok-5"'))
-    const labs = await it.pass(5 * day)
-    assert.ok(has(labs, 'grok', 'Grok 5'))
-    assert.ok(!has(labs, 'grok', 'Grok 8'))
-    assert.ok(has(labs, 'grok', 'Grok 4.7'))
-    assert.equal(calls, 1)
-    assert.equal((await it.status()).pages['grok roster'].state, 'repaired')
-  })
-
-  void test('may wrap its answer in talk or write a row badly, and the second is asked if the first fails', async () => {
-    const rows = [row('Grok 5', ['low', 'medium', 'high'], 'high', first)]
-    let calls = 0
-    const ai: Ai = {
-      run: async () => {
-        calls += 1
-        if (calls === 1) throw new Error('retired')
-        const broken = '{"model":"Grok 8","quote":"says "so" itself"}'
-        const content = `Here it is:\n{"rows":[${broken},${JSON.stringify(rows[0])}]}`
-        return { choices: [{ message: { content } }] }
-      },
-    }
-    const { roster, tried } = await readByModel(ai, 'grok', page)
-    assert.deepEqual(
-      roster?.models.map(({ version }) => version),
-      ['5'],
-    )
-    assert.equal(tried.length, 2)
-  })
-
-  // Both models did this with Anthropic's page, and OpenRouter still sells Opus 4.1.
-  void test('can’t bring back a retired model by calling it current', async () => {
-    const quote = 'claude-opus-4-1-20250805 | Retired | June 5, 2026 | August 5, 2026'
-    const kept = 'claude-opus-4-8 | Active | N/A'
-    const roster = checked('claude', fixture('claude-deprecations.md'), [
-      row('claude-opus-4-1-20250805', [], '', quote),
-      row('claude-opus-4-1-20250805', [], '', 'claude-opus-4-1-20250805'),
-      row('claude-opus-4-8', [], '', kept),
-    ])
-    assert.deepEqual(
-      roster?.models.map(({ version }) => version),
-      ['4.8'],
-    )
-
-    // Nor where the page doesn't say it's retired.
-    const older = 'Claude Opus 4.1 is one of our models.'
-    const newer = 'Claude Opus 5.7 is one of our models.'
-    const it = world({
-      ai: {
-        run: async () => ({
-          response: { rows: [row('Opus 4.1', [], '', older), row('Opus 5.7', [], '', newer)] },
-        }),
-      },
-    })
-    await it.pass(day)
-    it.web.set(urls.claude, `${older}\n\n${newer}`)
-    edit(it.web, urls.feed, (feed) => feed.replaceAll('claude-opus-5.6', 'claude-opus-5.7'))
-    const labs = await it.pass(20 * day)
-    assert.ok(has(labs, 'claude', 'Opus 5.7'))
-    assert.ok(has(labs, 'claude', 'Opus 4.8'))
-    assert.ok(!has(labs, 'claude', 'Opus 4.1'))
-  })
-
-  void test('is asked four times a day at most when nothing comes of it', async () => {
-    let calls = 0
-    const it = world({
-      ai: {
-        run: async () => {
-          calls += 1
-          throw new Error('retired')
-        },
-      },
-    })
-    for (const url of [urls.claude, urls.all, urls.thinking, urls.reasoning])
-      it.web.set(url, `nothing readable at ${url}`)
-    await it.pass(10 * day)
-    // Two models tried per reading.
-    assert.ok(calls > 0 && calls <= 4 * 2 * 11, String(calls))
   })
 })
 
@@ -557,38 +464,14 @@ void group('what a page is sent', () => {
     assert.equal(claude(tiers.filter(({ name }) => name !== 'Opus')), undefined)
   })
 
-  void test('the API answers from its cache, and says so when it can’t', async () => {
-    const held = new Map<string, Response>()
-    let reads = 0
-    const means = {
-      cache: {
-        match: async (key: RequestInfo | URL) => held.get(new Request(key).url)?.clone(),
-        put: async (key: RequestInfo | URL, answer: Response) => {
-          held.set(new Request(key).url, answer)
-        },
-      },
-      waitUntil: () => {},
-    }
+  void test('the API answers with it and how it’s doing, and nothing else', async () => {
     const it = world()
-    await it.pass(day)
-    const stub = {
-      read: async () => {
-        reads += 1
-        return { labs: seed, checkedAt: 0, changedAt: 0 }
-      },
-      status: it.status,
-      rehearse: async () => [],
-    }
-    const url = 'https://example.com/api/model-picker/lineup'
-    for (let time = 0; time < 2; time += 1) {
-      const answer = await lineupApi(new Request(url), stub, means)
-      assert.ok(readLineup(await answer.json()))
-    }
-    assert.equal(reads, 1)
-    held.clear()
-    const down = { ...stub, read: () => Promise.reject(new Error('down')) }
-    assert.equal((await lineupApi(new Request(url), down, means)).status, 503)
-    assert.equal((await lineupApi(new Request(`${url}/status`), stub, means)).status, 200)
-    assert.equal((await lineupApi(new Request(url, { method: 'POST' }), stub, means)).status, 405)
+    const stub = { read: async () => ({ labs: await it.pass(day) }), status: it.status }
+    const ask = (path: string, init?: RequestInit) =>
+      lineupApi(new Request(`https://example.com${lineupPath}${path}`, init), stub)
+    assert.ok(readLineup(await (await ask('')).json()))
+    assert.equal((await ask('/status')).status, 200)
+    assert.equal((await ask('/nope')).status, 404)
+    assert.equal((await ask('', { method: 'POST' })).status, 405)
   })
 })

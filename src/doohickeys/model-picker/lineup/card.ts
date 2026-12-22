@@ -23,25 +23,22 @@ type Shot = {
   screenshotOptions: { type: 'jpeg'; quality: number }
 }
 
-/** How the last try went, and what the picture kept shows. */
-type CardRecord = { triedAt: number; state: string; shows?: string; at?: number }
+/** How the last try went, and what the picture kept shows and since when. */
+type CardRecord = { state: string; shows?: string; at?: number }
 
 const at = (key: string) => `v1:card ${key}`
 /** A blank wall is 5 KB at this size and quality, the card 20. */
 const leastBytes = 10_000
-/** Between tries outside the rounds. */
-const pause = 60 * 60_000
 
-export function cardKeeper(store: Store, { browser, site }: { browser?: Browser; site: string }) {
+export function cardKeeper(
+  store: Pick<Store, 'get' | 'put'>,
+  { browser, site }: { browser?: Browser; site: string },
+) {
   const recordOf = () => store.get<CardRecord>(at('record'))
 
   /** Photographs the card, whose pill should say `label` (`describe`). */
   async function shoot(label: string, now: number) {
     if (!browser) return
-    const before = await recordOf()
-    const put = (record: Partial<CardRecord> & { state: string }) =>
-      store.put<CardRecord>(at('record'), { ...before, triedAt: now, ...record })
-    await put({ state: 'started' })
     try {
       const response = await browser.quickAction('screenshot', {
         url: `${site}card/model-picker`,
@@ -65,9 +62,10 @@ export function cardKeeper(store: Store, { browser, site }: { browser?: Browser;
       if (picture[0] !== 0xff || picture[1] !== 0xd8 || picture.length < leastBytes)
         throw new Error('not a picture')
       await store.put(at('picture'), picture)
-      await put({ state: 'taken', shows: label, at: now })
+      await store.put<CardRecord>(at('record'), { state: 'taken', shows: label, at: now })
     } catch (error) {
-      await put({ state: error instanceof Error ? error.message : 'failed' })
+      const state = error instanceof Error ? error.message : 'failed'
+      await store.put<CardRecord>(at('record'), { ...(await recordOf()), state })
     }
   }
 
@@ -75,37 +73,17 @@ export function cardKeeper(store: Store, { browser, site }: { browser?: Browser;
     shoot,
     picture: () => store.get<Uint8Array>(at('picture')),
     record: recordOf,
-    /** Whether one is due before the round's: there is none, or it shows another model. */
-    async due(label: string, now: number) {
-      const record = await recordOf()
-      return record?.shows !== label && now - (record?.triedAt ?? 0) >= pause
-    },
   }
 }
 
 /** The card as the Durable Object serves it to the Worker over RPC. */
-export type CardStub = {
-  picture: () => Promise<Uint8Array | undefined>
-  shootIfDue: () => Promise<void>
-}
+export type CardStub = { picture: () => Promise<Uint8Array | undefined> }
 
-export async function cardApi(
-  request: Request,
-  store: CardStub,
-  {
-    builtIn,
-    waitUntil,
-  }: { builtIn: () => Promise<Response>; waitUntil: (work: Promise<unknown>) => void },
-) {
-  try {
-    waitUntil(store.shootIfDue().catch(() => {}))
-    const picture = await store.picture()
-    if (picture)
-      return new Response(request.method === 'HEAD' ? null : new Uint8Array(picture), {
-        headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=3600' },
-      })
-  } catch {
-    // The built-in one, then.
-  }
-  return builtIn()
+/** The picture kept, or `builtIn` until there is one. */
+export async function cardApi(store: CardStub, builtIn: () => Promise<Response>) {
+  const picture = await store.picture().catch(() => undefined)
+  if (!picture) return builtIn()
+  return new Response(new Uint8Array(picture), {
+    headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=3600' },
+  })
 }

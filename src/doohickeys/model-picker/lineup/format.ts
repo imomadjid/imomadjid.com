@@ -1,9 +1,10 @@
 /**
- * The lineup as it's kept and sent: written by the Worker, and read by the page and by the Worker
- * from its own store, each time as strictly as if a stranger had sent it. The names are drawn on a
+ * The lineup as it's kept and sent: checked by the Worker before it's kept, and by the page when it
+ * comes, each time as strictly as if a stranger had sent it. The names are drawn on a
  * canvas of a fixed width, so they have a length limit.
  */
-import type { Lab, LabId, Lineup, Version } from '#/doohickeys/model-picker/models'
+import { labs as builtIn } from '#/doohickeys/model-picker/models'
+import type { Lab, Lineup, Version } from '#/doohickeys/model-picker/models'
 
 export const lineupPath = '/api/model-picker/lineup'
 
@@ -16,7 +17,7 @@ type Loose<T> = T extends readonly (infer Each)[]
 /** An answer before it's been checked. */
 export type Sent = { labs?: Loose<Lineup> | null } | null
 
-const ids = ['openai', 'claude', 'gemini', 'grok'] as const satisfies readonly LabId[]
+const ids = builtIn.map(({ id }) => id)
 const tierName = /^[A-Z][A-Za-z]{1,11}(?:-Lite)?$/
 const versionName = /^(?:\d{1,2}(?:\.\d{1,2})?)?$/
 const effortName = /^[A-Z][a-z]{1,9}(?: high)?$/

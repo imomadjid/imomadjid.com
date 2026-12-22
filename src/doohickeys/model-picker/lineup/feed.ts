@@ -6,9 +6,8 @@
 import type { LabId } from '#/doohickeys/model-picker/models'
 
 import { levelOf, effortsOf } from './efforts'
-import type { Said } from './efforts'
-import { nameOf } from './names'
-import type { Name } from './names'
+import { keyOf, nameOf } from './names'
+import type { Found } from './readers'
 
 export const feedUrl = 'https://openrouter.ai/api/v1/models'
 
@@ -20,8 +19,7 @@ const makers = {
   grok: ['x-ai', 'xai', 'spacexai'],
 } as const satisfies Record<LabId, readonly string[]>
 
-export type Listed = Name & Said
-export type Feed = Record<LabId, readonly Listed[]>
+export type Feed = Record<LabId, readonly Found[]>
 
 export type OpenRouter = {
   data?: readonly {
@@ -34,8 +32,8 @@ export type OpenRouter = {
   }[]
 }
 
-function listed(answer: OpenRouter, lab: LabId): Listed[] {
-  const found = new Map<string, Listed>()
+function listed(answer: OpenRouter, lab: LabId): Found[] {
+  const found = new Map<string, Found>()
   for (const { id = '', architecture, reasoning } of answer.data ?? []) {
     const [maker, model = ''] = id.split('/')
     const name = nameOf(lab, model)
@@ -45,7 +43,7 @@ function listed(answer: OpenRouter, lab: LabId): Listed[] {
     const efforts = effortsOf(
       (reasoning?.supported_efforts ?? []).filter((word) => word !== 'none'),
     )
-    found.set(`${name.tier} ${name.version}`, {
+    found.set(keyOf(name), {
       ...name,
       efforts: efforts.length > 0 ? efforts : undefined,
       effort: levelOf(reasoning?.default_effort),

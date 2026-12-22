@@ -2,8 +2,7 @@ import { createFileRoute, lazyRouteComponent, notFound } from '@tanstack/react-r
 
 import { doohickeyById } from '#/doohickeys/list'
 
-// A doohickey's social card as a page, for the site to photograph
-// (src/doohickeys/model-picker/lineup/card.ts). Nothing links to it.
+// A doohickey's social card as a page, to be photographed. Nothing links to it.
 export const Route = createFileRoute('/card/$id')({
   loader: ({ params }) => {
     const doohickey = doohickeyById(params.id)
@@ -11,5 +10,5 @@ export const Route = createFileRoute('/card/$id')({
     return doohickey
   },
   head: () => ({ meta: [{ name: 'robots', content: 'noindex' }] }),
-  component: lazyRouteComponent(() => import('#/doohickeys/social-card-page'), 'SocialCardPage'),
+  component: lazyRouteComponent(() => import('#/doohickeys/social-card'), 'SocialCard'),
 })

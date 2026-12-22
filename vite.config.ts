@@ -156,9 +156,7 @@ const config = defineConfig({
   resolve: { tsconfigPaths: true },
   plugins: [
     devtools(),
-    // No remote bindings: Workers AI has no local stand-in, and opening a session to it needs a
-    // Cloudflare login, which the prerender in CI hasn't got.
-    cloudflare({ viteEnvironment: { name: 'ssr' }, remoteBindings: false }),
+    cloudflare({ viteEnvironment: { name: 'ssr' } }),
     tailwindcss(),
     wgslVitePlugin(),
     // Serve the static homepage as an asset; the Worker still handles unknown URLs.

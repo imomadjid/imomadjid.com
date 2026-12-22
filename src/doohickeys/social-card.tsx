@@ -1,7 +1,8 @@
+import { getRouteApi } from '@tanstack/react-router'
+
 import { Logo } from '#/components/logo'
 import { DoohickeyHero } from '#/doohickeys/hero'
 import { cardFill } from '#/doohickeys/list'
-import type { Doohickey } from '#/doohickeys/list'
 
 // The Sunlit wall's warm beam from the right, as the card used to render it with the scene's
 // shader (the blinds opened past their spacing, no rails or leaves, the beam aimed at 0.9, 0.4).
@@ -23,24 +24,27 @@ const sunlight = `linear-gradient(83.2deg, ${[
   'rgb(255 250.9 238.9) 1118px',
 ].join(', ')})`
 
+const route = getRouteApi('/card/$id')
+
 /**
  * A doohickey's social card, laid out as its open page is: its card with its hero on top, its name
  * under it and the logo across from the name, in the Sunlit wall's light at 1200 x 630. It's a page
- * to be photographed: `/card/<id>` by the site itself (model-picker/lineup/card.ts), and
- * `/dev/og-doohickey?id=<id>` by `tools/og/shoot.ts`.
+ * to be photographed, at `/card/<id>`: by the site itself (model-picker/lineup/card.ts), and by
+ * `PAGE=/card/<id> bun tools/og/shoot.ts public/og/doohickeys/<id>.jpg`.
  */
-export function SocialCard({ doohickey }: { doohickey: Doohickey | undefined }) {
+export function SocialCard() {
+  const doohickey = route.useLoaderData()
   return (
     <main data-og className="fixed inset-0 isolate z-50 overflow-hidden bg-surface-1">
       <div data-og-layout className="absolute top-0 left-0 h-[630px] w-[1200px]">
         <div
           className={`absolute top-10 left-1/2 h-[440px] w-[760px] -translate-x-1/2 rounded-[32px] ${cardFill}`}
         >
-          <DoohickeyHero sample={doohickey?.sample} place="cover" />
+          <DoohickeyHero sample={doohickey.sample} place="cover" />
         </div>
         <div className="absolute top-[508px] left-1/2 flex w-[760px] -translate-x-1/2 items-center justify-between">
           <span className="text-[44px] leading-[1.1] font-medium text-neutral-900">
-            {doohickey?.name}
+            {doohickey.name}
           </span>
           <Logo aria-label="Imo Madjid" className="h-6 text-neutral-500" />
         </div>
