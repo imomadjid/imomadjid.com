@@ -1,5 +1,5 @@
 import { createFileRoute, Outlet, useMatch, useRouter } from '@tanstack/react-router'
-import { lazy, Suspense, useState } from 'react'
+import { lazy, memo, Suspense, useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { loadAboutParagraphs, loadedAboutParagraphs } from '#/components/about/about-loader'
@@ -9,6 +9,7 @@ import { typeFontPreloads } from '#/components/about/type/faces'
 import { AmbientLight } from '#/components/ambient-light'
 import { BlindWand } from '#/components/blind-wand'
 import { Logo } from '#/components/logo'
+import { NearSection } from '#/components/near-section'
 import { ProfileAvatar } from '#/components/profile-avatar'
 import { AntijankDuoIcon, LukisMark, NameAWomanMark, SiliconMark } from '#/components/project-icons'
 import { ProjectList } from '#/components/project-list'
@@ -240,16 +241,34 @@ function AboutBody() {
   )
 }
 
-// Lazy, so the first load carries neither its code nor its photos.
-const GallerySection = lazy(() => import('#/components/gallery'))
+// Lazy, so the first load carries neither its code nor its photos. Loaded and hydrated as the
+// reader nears it (NearSection). The wait holds only while nothing renders it again, so it takes no
+// props and is a `memo`, as the footer below is.
+const LazyGallery = lazy(() => import('#/components/gallery'))
 
-// The postmark footer, a pile of visitors' postmarks at the foot of the page. Lazy, as the
-// Gallery is; the visitor's stamp doesn't wait for it (PostmarkStamp).
-const PostmarkFooter = lazy(() =>
+const GallerySection = memo(function GallerySection() {
+  return (
+    <NearSection>
+      <LazyGallery />
+    </NearSection>
+  )
+})
+
+// The postmark footer, a pile of visitors' postmarks at the foot of the page. Lazy and waiting, as
+// the Gallery is; the visitor's stamp doesn't wait for it (PostmarkStamp).
+const LazyPostmarkFooter = lazy(() =>
   import('#/postmarks/footer').then(({ PostmarkFooter }) => ({
     default: PostmarkFooter,
   })),
 )
+
+const FooterSection = memo(function FooterSection() {
+  return (
+    <NearSection fallback={<div className="h-32" />}>
+      <LazyPostmarkFooter />
+    </NearSection>
+  )
+})
 
 // One list names the page's sections for both their headings and the table of contents.
 const sections = [
@@ -428,15 +447,11 @@ function Home() {
           </Section>
 
           <Section id="gallery" className="mt-48">
-            <Suspense>
-              <GallerySection />
-            </Suspense>
+            <GallerySection />
           </Section>
 
           {/* The page ends at the postmark footer's foot. */}
-          <Suspense fallback={<div className="h-32" />}>
-            <PostmarkFooter />
-          </Suspense>
+          <FooterSection />
         </div>
       </div>
       {/* The postmark pile's foot blur, at the page's foot, which is the pile's, and outside the

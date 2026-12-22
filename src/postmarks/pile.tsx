@@ -23,6 +23,12 @@ function stampSize(width: number) {
 // are hidden, it takes this share of the viewport's height.
 const contentsGap = 24
 const roomShare = 0.5
+// The same room in CSS, for the pile's box until it is measured, as in the server's HTML, so the
+// page has its full length from the start: `roomShare` of the small viewport and, from `lg`, where
+// the contents show, centred, the half of it under their middle less 88 px. That is half their
+// height (the homepage's four rows of `rowHeight`, 32 px, src/lib/toc-swap.ts) and `contentsGap`.
+// Keep it in step with those; a pile with too few stamps to fill the room measures shorter.
+const unmeasuredRoom = tw('h-[50svh] lg:h-[calc(50svh-88px)]')
 
 // The foot of the pile goes out of focus and darkens a little over this share of its height.
 // The blur is skiper41's: one backdrop blur across the whole width, masked to full strength over
@@ -256,8 +262,8 @@ export function PostmarkPile({
         // Cut at the sides. The stamps run on past the foot, drawn as SVG past its box, which is
         // painted without taking up room, as the blind wand reaches past the top of the page:
         // the page ends at the pile's foot, and a scroll that bounces past it still finds stamps.
-        className="relative w-full overflow-x-clip"
-        style={{ height: width > 0 ? height : 0 }}
+        className={cn('relative w-full overflow-x-clip', unmeasuredRoom)}
+        style={{ height: width > 0 ? height : undefined }}
       >
         {width > 0 && (
           <svg width={width} height={height} className="absolute inset-0 overflow-visible">
