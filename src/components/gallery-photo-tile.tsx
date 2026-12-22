@@ -6,6 +6,7 @@ import { transitionTiming } from '#/lib/ambient-transition'
 import type { GalleryPhoto } from '#/lib/gallery'
 import { decodedImage } from '#/lib/gallery-images'
 import type { PhotoZoom, PhotoZoomTuning } from '#/lib/gallery-photo-zoom'
+import { useMediaQuery } from '#/lib/media-query'
 import { FLIGHT_PHOTO_SIZE, prepareMips, wholePhotoPlan } from '#/lib/photo-mips'
 import { TILE_RADIUS } from '#/lib/see-more-grid'
 import { tw } from '#/lib/tw'
@@ -49,7 +50,8 @@ function useZoomingPhoto({
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const zoomedInRef = useRef(false)
-  const [active, setActive] = useState(!lazy)
+  const [inUse, setInUse] = useState(false)
+  const active = inUse || !lazy
   // Without WebGPU no canvas starts, so the CSS zoom stays.
   const [unsupported, setUnsupported] = useState(false)
   const releaseTimer = useRef(0)
@@ -74,17 +76,17 @@ function useZoomingPhoto({
     rendererRef.current?.setZoomedIn(zoomedIn)
     clearTimeout(releaseTimer.current)
     if (zoomedIn) {
-      setActive(true)
+      setInUse(true)
       setUnsupported(!('gpu' in navigator))
       // Warm up the full-screen photo, and its flight's texture, while the pointer is on its way
       // to pressing. A quick click flies the tile's own copy, the sharp one not decoded yet.
       prepareFlight(photo.small)
       prepareFlight(photo.large)
-    } else if (lazy) {
-      // Once zoomed back out, the photo at rest is the image beneath, so the canvas can go.
+    } else {
+      // Once zoomed back out, the photo at rest is the image beneath, so a lazy canvas can go.
       const { duration } = transitionTiming(tuning.motion)
       releaseTimer.current = window.setTimeout(
-        () => setActive(false),
+        () => setInUse(false),
         (duration + tuning.lead) * 1000 + 100,
       )
     }
@@ -129,7 +131,9 @@ export function FeaturedPhoto({
   tuning: PhotoZoomTuning
   onOpen: OpenPhoto
 }) {
-  const zoom = useZoomingPhoto({ photo, tuning, radius: TILE_RADIUS, lazy: false })
+  // Its canvas draws a hover zoom, so without a pointer that hovers it waits for a key's focus.
+  const canHover = useMediaQuery('(any-hover: hover)')
+  const zoom = useZoomingPhoto({ photo, tuning, radius: TILE_RADIUS, lazy: !canHover })
 
   return (
     <button

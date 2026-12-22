@@ -283,9 +283,9 @@ export async function startGalleryFlight(
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
     let tuning = initialTuning
     let photoTextureFor: { photo: HTMLImageElement; gpu: GPUTexture } | null = null
-    // The cells' photos, kept across flights so an open and its close upload them once. Made on
-    // the first cells flight.
-    let cellPhotos: ReturnType<typeof photoLayerPool> | null = null
+    // The cells' photos, kept across flights so an open and its close upload them once, and how
+    // many it has room for (cellPool). Made on the first cells flight.
+    let cellPhotos: { pool: ReturnType<typeof photoLayerPool>; count: number } | null = null
     // What stays put through a cells flight: the uniforms that don't move, and the cells' poses at
     // the clip's end (see flyCells).
     let cells: {
@@ -315,7 +315,7 @@ export async function startGalleryFlight(
       cancelAnimationFrame(preparing)
       leg?.land(false)
       photoTextureFor?.gpu.destroy()
-      cellPhotos?.destroy()
+      cellPhotos?.pool.destroy()
     })
 
     function renderPhoto(values: readonly number[]) {
@@ -514,16 +514,25 @@ export async function startGalleryFlight(
       })
     }
 
-    function cellPool() {
-      if (!cellPhotos) {
-        cellPhotos = photoLayerPool(gpu, {
+    /**
+     * The pool for a flight of `cellCount` cells, with a layer for each cell's photo and one for
+     * the photo it turns into. One too small is replaced, empty, so look it up again before each
+     * use; it never shrinks.
+     */
+    function cellPool(cellCount: number) {
+      const count = 2 * Math.min(cellCount, MAX_CELLS)
+      if (!cellPhotos || cellPhotos.count < count) {
+        const outgrown = cellPhotos?.pool
+        const pool = photoLayerPool(gpu, {
           size: CELL_TEXTURE_SIZE,
-          count: 2 * MAX_CELLS,
+          count,
           label: 'gallery-cells-flight',
         })
-        cellsFlight.set({ photos: cellPhotos.layers, photoSampler: sampler })
+        cellPhotos = { pool, count }
+        cellsFlight.set({ photos: pool.layers, photoSampler: sampler })
+        outgrown?.destroy()
       }
-      return cellPhotos
+      return cellPhotos.pool
     }
 
     function loadPhoto(photo: HTMLImageElement) {
@@ -557,7 +566,7 @@ export async function startGalleryFlight(
         // One layer per distinct photo, flown or turned into.
         const unique = [...new Set([...photos, ...into])]
         const placed = new Map(
-          cellPool()
+          cellPool(photos.length)
             .place(unique)
             .map((layer, i) => [unique[i], layer]),
         )
@@ -601,7 +610,7 @@ export async function startGalleryFlight(
       },
       prepareCells(photos) {
         if (life.disposed()) return
-        const pool = cellPool()
+        const pool = () => cellPool(photos.length)
         const queue: HTMLImageElement[] = []
         cancelAnimationFrame(preparing)
         preparing = 0
@@ -612,7 +621,7 @@ export async function startGalleryFlight(
           const photo = queue.shift()
           if (!photo) return
           try {
-            if (!pool.holds(photo)) pool.place([photo])
+            if (!pool().holds(photo)) pool().place([photo])
           } catch (error) {
             life.fail(error instanceof Error ? error : new Error(String(error)))
             return
@@ -620,7 +629,7 @@ export async function startGalleryFlight(
           if (queue.length > 0) preparing = requestAnimationFrame(next)
         }
         for (const photo of photos.slice(0, MAX_CELLS)) {
-          if (pool.holds(photo)) continue
+          if (pool().holds(photo)) continue
           void prepareMips(photo, squeezedPlan(photo, CELL_TEXTURE_SIZE)).then(() => {
             queue.push(photo)
             if (!preparing) preparing = requestAnimationFrame(next)
