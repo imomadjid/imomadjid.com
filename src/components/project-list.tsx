@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import type { ComponentType, PointerEvent } from 'react'
+import type { ComponentType, PointerEvent, RefObject } from 'react'
 
 import { PreviewMedia } from '#/components/project-preview-media'
 import type { ProjectPreview } from '#/components/project-preview-media'
 import { figuresClass } from '#/lib/figures'
+import { onPageCover, pageCovered } from '#/lib/page-cover'
 import { cn } from '#/lib/utils'
 
 /**
@@ -73,7 +74,8 @@ function ProjectRow({
   index: number
   muted: boolean
   titleRef: (element: HTMLSpanElement | null) => void
-  onEnter: (index: number) => void
+  /** `keyboard` marks focus that shows a ring, which a tap's doesn't. */
+  onEnter: (index: number, keyboard?: boolean) => void
   onBlur: (next: EventTarget | null) => void
 }) {
   return (
@@ -84,7 +86,7 @@ function ProjectRow({
           // A tap navigates; there is nothing to preview first.
           if (event.pointerType !== 'touch') onEnter(index)
         }}
-        onFocus={() => onEnter(index)}
+        onFocus={(event) => onEnter(index, event.currentTarget.matches(':focus-visible'))}
         onBlur={(event) => onBlur(event.relatedTarget)}
         className="flex items-start gap-3.5 rounded-lg py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
       >
@@ -146,6 +148,49 @@ function ProjectRow({
 }
 
 /**
+ * Whether the preview's media are mounted, and a way to mount them for keyboard focus. They mount
+ * once, where the preview can show: the list near the viewport with a pointer that hovers, so
+ * posters are ready by the first hover, or a row focused from the keyboard. Never under an open
+ * doohickey. Videos load only when played.
+ */
+function useMediaMount(listRef: RefObject<HTMLDivElement | null>) {
+  const [mounted, setMounted] = useState(false)
+
+  useEffect(() => {
+    const list = listRef.current
+    if (!list) return
+    const hover = matchMedia('(any-hover: hover)')
+    let near = false
+    const mount = () => {
+      if (near && hover.matches && !pageCovered()) setMounted(true)
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return
+        near = true
+        observer.disconnect()
+        mount()
+      },
+      { rootMargin: '400px 0px' },
+    )
+    observer.observe(list)
+    hover.addEventListener('change', mount)
+    const unsubscribe = onPageCover(mount)
+    return () => {
+      observer.disconnect()
+      hover.removeEventListener('change', mount)
+      unsubscribe()
+    }
+  }, [listRef])
+
+  const mountForKeyboard = () => {
+    if (!pageCovered()) setMounted(true)
+  }
+
+  return [mounted, mountForKeyboard] as const
+}
+
+/**
  * Projects with one shared 16:9 preview that flies to the row being read. It sits just after the
  * title, its bottom on the title's text bottom, so it rises over the rows above and leaves the
  * row's description readable. The other rows mute while one is active. Keyboard focus drives it
@@ -157,26 +202,10 @@ export function ProjectList({ projects }: { projects: readonly Project[] }) {
   const boxRef = useRef<HTMLDivElement>(null)
   const titleRefs = useRef<(HTMLSpanElement | null)[]>([])
   const [preview, setPreview] = useState<Preview | null>(null)
-  // The media mounts once the list nears the viewport, so posters are ready by the first hover
-  // without loading them for visitors who never scroll this far. Videos load only when played.
-  const [mediaReady, setMediaReady] = useState(false)
+  const [mediaReady, mountForKeyboard] = useMediaMount(listRef)
 
-  useEffect(() => {
-    const list = listRef.current
-    if (!list) return
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((entry) => entry.isIntersecting)) return
-        setMediaReady(true)
-        observer.disconnect()
-      },
-      { rootMargin: '400px 0px' },
-    )
-    observer.observe(list)
-    return () => observer.disconnect()
-  }, [])
-
-  const enter = (index: number) => {
+  const enter = (index: number, keyboard = false) => {
+    if (keyboard) mountForKeyboard()
     const list = listRef.current?.getBoundingClientRect()
     const title = titleRefs.current[index]?.getBoundingClientRect()
     const box = boxRef.current
