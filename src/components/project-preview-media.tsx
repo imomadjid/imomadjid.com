@@ -46,18 +46,19 @@ const playDelayMs = 100
 const visible = (element: Element) => element.getClientRects().length > 0
 
 /**
- * Every project's media, stacked in the preview box. The `shown` project's layer is opaque and
- * the rest fade out blurred, so moving between rows crossfades through a blur. Each layer is
- * offset by `offsets[index]`, the distance from the box's spot to its own row's spot, and eases
- * there on the box's own curve and duration. The two motions cancel, so each project's media
- * holds its place on the page while the box slides over it like a window. A fresh visit
- * (`instant`) places the layers without moving them, as the box fades in where it lands.
+ * Every project's media, stacked in the preview box. The `shown` project's layer is opaque and the
+ * rest fade out blurred, so moving between rows crossfades through a blur. Each layer is offset by
+ * `offsets[index]`, the distance from the box's spot to its own row's spot, and eases there on the
+ * box's own curve and duration. The two motions cancel, so each project's media holds its place on
+ * the page while the box slides over it like a window. A fresh visit (`instant`) places the layers
+ * without moving them, as the box fades in where it lands.
  *
  * Only the `playing` project's video plays, from the start each time its row is entered, and only
  * the copy for the current theme; with reduced motion the poster stays still. Videos load nothing
  * until then, except that the rows on either side of the playing one start buffering, since the
- * reader is likely to move there next. Both wait until the row has held for `playDelayMs`. Posters are lazy images under each video rather than
- * `poster` attributes, which browsers fetch even for the hidden theme's copy.
+ * reader is likely to move there next. Both wait until the row has held for `playDelayMs`. Posters
+ * are lazy images under each video rather than `poster` attributes, which browsers fetch even for
+ * the hidden theme's copy.
  */
 export function PreviewMedia({
   previews,
