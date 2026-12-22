@@ -48,7 +48,7 @@ if (await page.locator('canvas[data-entrance]').count()) {
 // Leave out the devtools and anything else beside the card.
 await page.screenshot({
   path: out,
-  style: 'body > :not(:has([data-og])) { display: none !important }',
+  style: 'body > :not([data-og], :has([data-og])) { display: none !important }',
 })
 await browser.close()
 console.log(out)

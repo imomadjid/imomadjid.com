@@ -27,6 +27,8 @@ type Shot = {
 type CardRecord = { triedAt: number; state: string; shows?: string; at?: number }
 
 const at = (key: string) => `v1:card ${key}`
+/** A blank wall is 5 KB at this size and quality, the card 20. */
+const leastBytes = 10_000
 /** Between tries outside the rounds. */
 const pause = 60 * 60_000
 
@@ -52,13 +54,15 @@ export function cardKeeper(store: Store, { browser, site }: { browser?: Browser;
         // The pill's width settles, and the font is in.
         waitForTimeout: 1500,
         // Anything beside the card, such as the dev site's devtools.
-        addStyleTag: [{ content: 'body > :not(:has([data-og])) { display: none !important }' }],
+        addStyleTag: [
+          { content: 'body > :not([data-og], :has([data-og])) { display: none !important }' },
+        ],
         screenshotOptions: { type: 'jpeg', quality: 90 },
       })
       if (!response.ok)
         throw new Error(`${response.status} ${(await response.text()).slice(0, 200)}`)
       const picture = new Uint8Array(await response.arrayBuffer())
-      if (picture[0] !== 0xff || picture[1] !== 0xd8 || picture.length < 5000)
+      if (picture[0] !== 0xff || picture[1] !== 0xd8 || picture.length < leastBytes)
         throw new Error('not a picture')
       await store.put(at('picture'), picture)
       await put({ state: 'taken', shows: label, at: now })

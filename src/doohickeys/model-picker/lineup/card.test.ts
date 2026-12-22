@@ -7,8 +7,8 @@ import type { Browser } from './card'
 import type { Store } from './keeper'
 
 const hour = 60 * 60_000
-const jpeg = (last: number) => {
-  const picture = new Uint8Array(6000)
+const jpeg = (last: number, bytes = 20_000) => {
+  const picture = new Uint8Array(bytes)
   picture.set([0xff, 0xd8, last])
   return picture
 }
@@ -43,7 +43,9 @@ void group('the social card', () => {
 
     for (const bad of [
       () => new Response('timed out waiting for selector', { status: 422 }),
-      () => new Response('<html>'.repeat(2000)),
+      () => new Response('<html>'.repeat(4000)),
+      // Blank.
+      () => new Response(jpeg(2, 5258)),
       () => {
         throw new Error('no browser')
       },
@@ -70,7 +72,7 @@ void group('the social card', () => {
     assert.equal(await (await cardApi(request, { shootIfDue, picture }, means)).text(), 'built in')
     const taken = await cardApi(request, { shootIfDue, picture: async () => jpeg(1) }, means)
     assert.equal(taken.headers.get('Content-Type'), 'image/jpeg')
-    assert.equal((await taken.arrayBuffer()).byteLength, 6000)
+    assert.equal((await taken.arrayBuffer()).byteLength, 20_000)
   })
 
   void test('reaches the Worker, ahead of the static file', () => {
