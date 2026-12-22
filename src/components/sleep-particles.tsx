@@ -3,6 +3,7 @@ import type { AnimationPlaybackControls } from 'motion/react'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 
+import { useOnScreen } from '#/components/about/shared/on-screen'
 import { randomBetween } from '#/lib/seeded-random'
 import { wallColor } from '#/lib/sunlit-scene'
 
@@ -144,6 +145,10 @@ export default function SleepParticles({
   const { speed = 1, onFlight } = tuning ?? {}
   const reducedMotion = useReducedMotion() ?? false
   const [particles, setParticles] = useState<Particle[]>([])
+  const onScreen = useOnScreen(photo)
+  // Scrolled away, in a hidden tab or under a doohickey, the Z's in the air go at once; a waking
+  // in sight lets them float away.
+  if (!onScreen && particles.length > 0) setParticles([])
   const nextId = useRef(0)
   const ring = useRef<HTMLSpanElement>(null)
   const flew = useEffectEvent((flight: SleepFlight) => onFlight?.(flight))
@@ -161,47 +166,43 @@ export default function SleepParticles({
     return wallColor.subscribe(paint)
   }, [])
 
-  // The stream: one Z leaves the head every 1.6 to 1.9 s along this sleep's one path.
+  // The stream: one Z leaves the head every 1.6 to 1.9 s along one path, begun afresh each time the
+  // avatar comes into sight.
   useEffect(() => {
-    if (!isSleeping || reducedMotion) return
+    if (!isSleeping || !onScreen || reducedMotion) return
     const stream = createStream()
     let timer: ReturnType<typeof setTimeout>
     const emit = () => {
-      // A hidden tab lets none out, so it doesn't come back to a pile of them.
-      if (document.visibilityState === 'visible') {
-        const flight = createFlight(stream, performance.now())
-        flight.duration /= speed
-        const particle = { id: ++nextId.current, flight }
-        setParticles((list) => [...list, particle])
-        flew(flight)
-      }
+      const flight = createFlight(stream, performance.now())
+      flight.duration /= speed
+      const particle = { id: ++nextId.current, flight }
+      setParticles((list) => [...list, particle])
+      flew(flight)
       timer = setTimeout(emit, randomBetween(emitEvery.min, emitEvery.max) / speed)
     }
     timer = setTimeout(emit, 300 / speed)
     // On waking, the Z's already out float on and fade.
     return () => clearTimeout(timer)
-  }, [isSleeping, reducedMotion, speed])
+  }, [isSleeping, onScreen, reducedMotion, speed])
 
-  // Breathing: the photo swells and settles, on its own clock.
+  // Breathing: the photo swells and settles, on its own clock, while it can be seen.
   useEffect(() => {
-    if (!isSleeping || reducedMotion) return
+    if (!isSleeping || !onScreen || reducedMotion) return
     const image = photo.current
     if (!image) return
     let timer: ReturnType<typeof setTimeout>
     let breathing: AnimationPlaybackControls | undefined
     const breathe = () => {
-      if (document.visibilityState === 'visible') {
-        breathing?.stop()
-        breathing = animate(
-          image,
-          { scale: [null, swell, 1] },
-          {
-            duration: (inhale + exhale) / 1000 / speed,
-            times: [0, inhale / (inhale + exhale), 1],
-            ease: ['easeInOut', 'easeOut'],
-          },
-        )
-      }
+      breathing?.stop()
+      breathing = animate(
+        image,
+        { scale: [null, swell, 1] },
+        {
+          duration: (inhale + exhale) / 1000 / speed,
+          times: [0, inhale / (inhale + exhale), 1],
+          ease: ['easeInOut', 'easeOut'],
+        },
+      )
       timer = setTimeout(breathe, randomBetween(breathPeriod.min, breathPeriod.max) / speed)
     }
     timer = setTimeout(breathe, randomBetween(0, breathPeriod.min) / speed)
@@ -210,7 +211,7 @@ export default function SleepParticles({
       breathing?.stop()
       animate(image, { scale: 1 }, { duration: 0.6, ease: 'easeOut' })
     }
-  }, [isSleeping, reducedMotion, photo, speed])
+  }, [isSleeping, onScreen, reducedMotion, photo, speed])
 
   const land = (id: number) => setParticles((list) => list.filter((particle) => particle.id !== id))
 
