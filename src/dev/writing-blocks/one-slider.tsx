@@ -1,5 +1,5 @@
-import type { ReactNode, RefObject } from 'react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import { useMemo, useRef, useState } from 'react'
 
 import { Figure, guide, ink, useFigureClock, useReducedMotionLive } from '#/doohickeys/figures/kit'
 import { at, overshootOf, settleOf, percent, seconds } from '#/doohickeys/figures/spring-math'
@@ -7,6 +7,8 @@ import { figuresClass } from '#/lib/figures'
 import { spring } from '#/lib/transition'
 import { tw } from '#/lib/tw'
 import { cn } from '#/lib/utils'
+
+import { useWidth } from './use-width'
 
 const duration = 1.6
 const min = 0
@@ -280,17 +282,4 @@ function BounceSlider({
       </span>
     </div>
   )
-}
-
-/** An element's width in px, kept as it resizes; 0 until it's measured. */
-function useWidth(ref: RefObject<HTMLElement | null>) {
-  const [width, setWidth] = useState(0)
-  useEffect(() => {
-    const element = ref.current
-    if (!element) return
-    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width))
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [ref])
-  return width
 }

@@ -11,8 +11,11 @@ import { ABSlowMo } from './writing-blocks/ab-slow-mo'
 import { AnnotatedCapture } from './writing-blocks/annotated-capture'
 import { CurvePlot } from './writing-blocks/curve-plot'
 import { Debugger } from './writing-blocks/debugger'
+import { DragTheThing } from './writing-blocks/drag-the-thing'
 import { ExplodedAnatomy } from './writing-blocks/exploded-anatomy'
+import { MatchByEye } from './writing-blocks/match-by-eye'
 import { OneSlider } from './writing-blocks/one-slider'
+import { ResizeColumn } from './writing-blocks/resize-column'
 import { StepThrough } from './writing-blocks/step-through'
 import { Aside, DataTable, PullQuote, ScrubNumber, Sources } from './writing-blocks/text-pieces'
 
@@ -20,6 +23,8 @@ import { Aside, DataTable, PullQuote, ScrubNumber, Sources } from './writing-blo
 // from before the rules go into src/doohickeys/writing-style.md. Laid out in the open doohickey's
 // text column with its type (`DoohickeyText`, src/doohickeys/cover.tsx): paragraphs 16 px apart,
 // figures 20 px, each figure with 24 px more room above and below, as `GlassCompare` has it.
+
+const cuvii = { href: 'https://cuvii.dev/notes/typography/', label: 'Cuvii' } as const
 
 type Verdict = 'Keep' | 'Maybe' | 'Cut'
 
@@ -318,6 +323,20 @@ const comparing = {
       { href: 'https://benji.org/family-values', label: 'Benji Taylor' },
     ],
   },
+  resize: {
+    name: 'Drag the edge',
+    exists: false,
+    verdict: 'Keep',
+    for: 'How a layout answers to its width: the same text or controls set two to four ways in one column, all wrapping again as you drag its edge.',
+    wrong:
+      'When only one width matters (show that one), or the versions differ whatever the width (use drag to compare).',
+    reduced: 'Nothing moves but what you drag.',
+    touch: 'Drag the edge sideways; the page still scrolls vertically.',
+    still:
+      'The column at a width where the versions differ, its width on a dimension line and what differs in blue.',
+    rule: 'Real text, wrapped by the browser, never a drawing of it. Every version shares the one edge, each under its name, with what changed between them in blue. Starts at a width that shows the difference and fits a phone; Reset goes back to it.',
+    after: [cuvii],
+  },
 } satisfies Record<string, Spec>
 
 const takingApart = {
@@ -381,6 +400,19 @@ const takingApart = {
 } satisfies Record<string, Spec>
 
 const tuning = {
+  direct: {
+    name: 'Drag the thing itself',
+    exists: false,
+    verdict: 'Keep',
+    for: 'One value you can take hold of on the subject: a corner’s radius, a gap, the space between two letters.',
+    wrong:
+      'A value with no place on the subject to grab, such as a spring’s bounce (use the slider), or two values at once.',
+    reduced: 'Nothing moves but what you drag.',
+    touch: 'A 44 px place to grab, dragged sideways; the arrow keys move it too.',
+    still: 'The value it starts on, its handle and what the value measures drawn on the subject.',
+    rule: 'The handle sits on what it changes and moves as far as the pointer does, never jumping to it. One value, read out under the subject, with Reset under the figure.',
+    after: [cuvii],
+  },
   curve: {
     name: 'Curve plot beside a live demo',
     exists: false,
@@ -417,6 +449,19 @@ const tuning = {
       },
       { href: 'https://ciechanow.ski/cameras-and-lenses/', label: 'Bartosz Ciechanowski' },
     ],
+  },
+  match: {
+    name: 'Match it by eye',
+    exists: false,
+    verdict: 'Maybe',
+    for: 'Showing that the eye and the numbers disagree: something slightly off that the reader sets right, then checks against the answer.',
+    wrong: 'When there’s no answer to check against, or the point is plain without trying it.',
+    reduced: 'The answer shows at once, as it always does.',
+    touch: 'The slider’s own drag; Answer is a tap.',
+    still:
+      'Only where it starts, off: the answer waits for a press, so the text has to give it too. The one block here that bends the still rule.',
+    rule: 'Starts on what the numbers say, not on the answer, and shows no numbers until asked. The answer is worked out in code and drawn over the reader’s, with both values. At most one per essay.',
+    after: [cuvii],
   },
 } satisfies Record<string, Spec>
 
@@ -562,6 +607,18 @@ const groups: readonly GroupDef[] = [
           </>
         ),
       },
+      {
+        id: 'resize',
+        spec: comparing.resize,
+        demo: (
+          <>
+            <Lorem>Lorem ipsum dolor sit amet. Drag the edge and watch each last line.</Lorem>
+            <Block>
+              <ResizeColumn />
+            </Block>
+          </>
+        ),
+      },
     ],
   },
   {
@@ -622,7 +679,7 @@ const groups: readonly GroupDef[] = [
   {
     id: 'tuning',
     title: 'Tuning',
-    intro: 'How a value shapes a motion, plotted or put on a slider.',
+    intro: 'How a value shapes a motion or a shape: plotted, on a slider or in the reader’s hand.',
     entries: [
       {
         id: 'curve',
@@ -644,6 +701,32 @@ const groups: readonly GroupDef[] = [
             <Lorem>Lorem ipsum dolor sit amet. Try a little more bounce.</Lorem>
             <Block>
               <OneSlider />
+            </Block>
+          </>
+        ),
+      },
+      {
+        id: 'direct',
+        spec: tuning.direct,
+        demo: (
+          <>
+            <Lorem>Lorem ipsum dolor sit amet. Drag the dot to round the corners.</Lorem>
+            <Block>
+              <DragTheThing />
+            </Block>
+          </>
+        ),
+      },
+      {
+        id: 'match',
+        spec: tuning.match,
+        demo: (
+          <>
+            <Lorem>
+              Lorem ipsum dolor sit amet. Nudge the triangle until it looks centred, then check.
+            </Lorem>
+            <Block>
+              <MatchByEye />
             </Block>
           </>
         ),
